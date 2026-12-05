@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "dependencies": {
+    "dialkit": "^2.2.1"
+  }
+}

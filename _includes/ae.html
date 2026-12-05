@@ -1,18 +1,25 @@
 <article class="ae">
 	<header class="ae-hero">
-		<img class="ae-hero__cover" src="/assets/images/ae/ae-cover.png?v=6" alt="Product listing with a shopping guide and bag-size prompts" width="1440" height="813">
+		<div class="ae-hero__frame">
+			<img class="ae-hero__cover" src="/assets/images/ae/ae-cover.png?v=6" alt="Product listing with a shopping guide and bag-size prompts" width="1440" height="813">
+		</div>
 		<div class="ae-hero__copy">
-			<h1 class="type-display">Building an Adaptable <span class="ae-hero__next">Shopping Experience</span></h1>
+			<h1 class="type-display-m">Building an Adaptable <span class="ae-hero__next">Shopping Experience</span></h1>
 		</div>
 	</header>
 
 	<div class="ae-wrap">
-		<section class="ae-section" aria-labelledby="ae-about">
+		<section class="ae-section" aria-labelledby="ae-problem">
 			<div class="ae-group">
 				<div class="ae-block ae-block--tight">
-					<h2 id="ae-about" class="type-title">About</h2>
+					<p id="ae-about" class="type-label ae-label">About</p>
 					<p class="type-body">As more and more customers turn to online retailer for their shopping needs, especially during the past few years, Tapestry needed to fully reimagine the shopping experience of our sites. By delivering a digital experience that is more personalized and curated to each of our customers, we believe that it would be the key differentiator for our brands from their competitors.</p>
 				</div>
+				<div class="ae-block">
+					<h2 id="ae-problem" class="type-display-xs">Problem Statement</h2>
+					<p class="type-body">The lack of personalized experiences for customers visiting our sites is impeding their ability to quickly and confidently find products, leading to extended search times. This deficiency in personalized guidance may potentially result in decreased conversions for our sites.</p>
+				</div>
+				<p class="type-body-xl type-italic ae-hmw">How might we <em class="type-italic">tailor the shopping experience</em> specific to each customer based on their unique <em class="type-italic">needs and preferences?</em></p>
 			</div>
 
 			<div class="ae-meta">
@@ -41,21 +48,12 @@
 					</ul>
 				</div>
 			</div>
-
-			<div class="ae-group">
-				<div class="ae-block ae-block--tight">
-					<h3 class="type-heading">Problem Statement</h3>
-					<p class="type-body">The lack of personalized experiences for customers visiting our sites is impeding their ability to quickly and confidently find products, leading to extended search times. This deficiency in personalized guidance may potentially result in decreased conversions for our sites.</p>
-				</div>
-
-				<p class="type-body-xl type-italic ae-hmw">How might we <em class="type-italic">tailor the shopping experience</em> specific to each customer based on their unique <em class="type-italic">needs and preferences?</em></p>
-			</div>
 		</section>
 
 		<section class="ae-section">
 			<div class="ae-group">
-				<div class="ae-block ae-block--tight">
-					<h3 class="type-heading">Focus area</h3>
+				<div class="ae-block">
+					<h3 class="type-display-xs">Focus area</h3>
 					<p class="type-body">Utilizing insights from previous research studies, the UXR team has identified four primary Customer Purchase Missions. Our focus for the upcoming two quarters was on the <strong class="type-strong">“I’m looking for a specific product functionality”</strong> purchase mission.</p>
 				</div>
 
@@ -136,24 +134,24 @@
 
 			<div class="ae-group">
 				<div class="ae-block">
-				<h3 class="type-heading">Data</h3>
-				<blockquote class="type-body type-italic ae-callout">About 60% of customers made a transaction after 2 or more sessions. However, the largest bucket is customers who made a transaction on their first session</blockquote>
-				<p class="type-body">Based on this insight, it is imperative to address the needs of both <strong class="type-strong">in-session users</strong> and <strong class="type-strong">returning customers,</strong> making sure that all customers get a personalized experience as soon as they land on our sites.</p>
+					<h3 class="type-display-xs">Data</h3>
+					<blockquote class="type-body type-italic">About 60% of customers made a transaction after 2 or more sessions. However, the largest bucket is customers who made a transaction on their first session</blockquote>
+					<p class="type-body">Based on this insight, it is imperative to address the needs of both <strong class="type-strong">in-session users</strong> and <strong class="type-strong">returning customers,</strong> making sure that all customers get a personalized experience as soon as they land on our sites.</p>
+				</div>
 			</div>
 
 			<aside class="ae-sprints">
-				<h3 class="type-heading">Learning Sprints</h3>
+				<h3 class="type-display-xs">Learning Sprints</h3>
 				<p class="type-body">During the same time, the Product and UX team also introduced a new way of working called “Learning Sprints”. The goal is to ideate and test different concepts with our customers and get learnings from them every week. These insights will then guide our decisions on which concepts to incorporate into A/B tests for potential launch.</p>
-				</aside>
-			</div>
+			</aside>
 		</section>
 
 		<section class="ae-section" aria-labelledby="ae-solutions">
-			<h2 id="ae-solutions" class="type-title">Design solutions</h2>
+			<h2 id="ae-solutions" class="type-display-s">Design solutions</h2>
 
 			<article class="ae-solution">
 				<div class="ae-block">
-					<h3 class="type-heading">Shopping Guide</h3>
+					<h3 class="type-display-xs">Shopping Guide</h3>
 					<p class="type-body">We often relate to how in-store sale associates are able to guide customers to find the right product for themselves and think about how we can bring a similar experience to our sites.</p>
 					<p class="type-body">One way to accomplish that is to have a shopping guide widget that asks customers what they’re looking for and shows relevant products as they answer.</p>
 				</div>
@@ -178,7 +176,7 @@
 
 			<article class="ae-solution">
 				<div class="ae-block">
-					<h3 class="type-heading">Similar Options</h3>
+					<h3 class="type-display-xs">Similar Options</h3>
 					<p class="type-body">After conducting both qualitative and quantitative research, we identified two primary issues with our current recommendation container on the Product Listing Page:</p>
 					<ol>
 						<li class="type-body">Customers generally find the recommendation container on our Product Page unhelpful and lacking personalization.</li>
@@ -206,7 +204,7 @@
 
 			<article class="ae-solution">
 				<div class="ae-block">
-					<h3 class="type-heading">Enhanced Recommendation Modules</h3>
+					<h3 class="type-display-xs">Enhanced Recommendation Modules</h3>
 					<p class="type-body">A common piece of feedback we've received regarding recommendation modules is that customers don’t fully trust the modules to provide personalized recommendations. Besides improving our recommendation algorithm, I also wanted to build trust through the design of the modules.</p>
 					<p class="type-body">One way to achieve this was by specifying why we’re recommending particular products. Using copy like "Because you viewed..." and a thumbnail of a previously viewed product gives customers more context on why certain products are being recommended to them, which in turn builds their trust.</p>
 				</div>
@@ -224,7 +222,7 @@
 
 		<section class="ae-section" aria-labelledby="ae-takeaways">
 			<div class="ae-group">
-				<h2 id="ae-takeaways" class="type-title">Takeaways</h2>
+				<h2 id="ae-takeaways" class="type-display-s">Takeaways</h2>
 				<ul>
 				<li class="type-body">The velocity of the Learning Sprint, which required rapid solutioning and iteration, forced me to really hone into each customer problem we’re trying to solve.</li>
 				<li class="type-body">Due to the expectation of high velocity, a tight collaboration between UX, Research and Product was essential for this project to be successful.</li>
