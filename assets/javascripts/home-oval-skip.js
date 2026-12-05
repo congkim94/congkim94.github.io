@@ -235,7 +235,11 @@ function hideHint(immediate) {
 }
 
 function msUntilLastWord() {
-	const char = document.querySelector(".hero-oval__tagline .hero-v2__word:last-child .hero-v2__char");
+	// The last word of the line, not :last-child. "product designer" is
+	// wrapped so it stays together, which also makes "designer" a last child.
+	const words = document.querySelectorAll(".hero-oval__tagline .hero-v2__word");
+	const word = words[words.length - 1];
+	const char = word ? word.querySelector(".hero-v2__char") : null;
 	if (!char) return null;
 	const anim = char.getAnimations().find((item) => item.animationName === "oval-char-in");
 	if (!anim || anim.currentTime == null || !anim.effect) return null;
