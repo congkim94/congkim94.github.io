@@ -35,7 +35,7 @@
 	width: 100%;
 	margin: 0;
 	padding: 88px 24px 96px;
-	color: #272727;
+	color: var(--day-ink);
 
 	@include tablet1 {
 		padding: 80px 16px 48px;
@@ -47,15 +47,14 @@
 }
 
 body:has(.travel) header.site-nav--overlay {
-	background-color: #fff;
+	background-color: var(--day-page);
 }
 
-.travel :is(h1, h2, h3, p, li, dt, dd, a) {
+.travel :is(h1, h2, h3, p, li, dt, dd, a, span, div) {
 	color: inherit;
 }
 
 body.site-v2 .travel :is(h1, h2, h3) {
-	font-weight: 500;
 }
 
 .travel__intro {
@@ -84,30 +83,15 @@ body.site-v2 .travel :is(h1, h2, h3) {
 	}
 }
 
-.travel__intro :is(h1, h2, p) {
+.travel__intro :is(h1, p) {
 	margin: 0;
 }
 
-.travel__intro h2 {
-	font-size: 20px;
-	line-height: 28px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 20, "slnt" 0, "wdth" 100, "wght" 500;
-}
-
 .travel .travel__intro :is(p, li, dd) {
-	font-size: 14px;
-	font-weight: 430;
-	line-height: 22px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 14, "slnt" 0, "wdth" 100, "wght" 430;
 }
 
 .travel h1 {
 	margin: 0;
-	font-size: 40px;
-	font-weight: 500;
-	line-height: 48px;
-	letter-spacing: -0.8px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 40, "slnt" 0, "wdth" 100, "wght" 500;
 }
 
 .travel__story {
@@ -138,48 +122,26 @@ body.site-v2 .travel :is(h1, h2, h3) {
 
 .travel p.travel__label {
 	margin: 0;
-	color: #707070;
-	font-size: 14px;
-	font-weight: 500;
-	line-height: 20px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 14, "slnt" 0, "wdth" 100, "wght" 500;
+	color: var(--day-muted);
 }
 
 .travel h2 {
 	margin: 0;
-	font-size: 28px;
-	font-weight: 500;
-	line-height: 36px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 28, "slnt" 0, "wdth" 100, "wght" 500;
 
 	@include phone {
-		font-size: 24px;
-		line-height: 32px;
-		font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 24, "slnt" 0, "wdth" 100, "wght" 500;
 	}
 }
 
 .travel h3 {
 	margin: 0;
-	font-size: 20px;
-	font-weight: 500;
-	line-height: 28px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 20, "slnt" 0, "wdth" 100, "wght" 500;
 }
 
 .travel p,
 .travel li,
 .travel dd {
 	margin: 0;
-	font-size: 18px;
-	font-weight: 430;
-	line-height: 28px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 18, "slnt" 0, "wdth" 100, "wght" 430;
 
 	@include phone {
-		font-size: 16px;
-		line-height: 24px;
-		font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 16, "slnt" 0, "wdth" 100, "wght" 430;
 	}
 }
 
@@ -187,6 +149,11 @@ body.site-v2 .travel :is(h1, h2, h3) {
 .travel__meta ul {
 	margin: 0;
 	padding-left: 1.25em;
+}
+
+.travel__meta ul {
+	padding-left: 0;
+	list-style: none;
 }
 
 .travel__copy li + li,
@@ -198,7 +165,7 @@ body.site-v2 .travel :is(h1, h2, h3) {
 	text-underline-offset: 3px;
 
 	&:focus-visible {
-		outline: 2px solid #282828;
+		outline: 2px solid var(--day-ink);
 		outline-offset: 3px;
 		border-radius: 2px;
 	}
@@ -225,11 +192,7 @@ body.site-v2 .travel :is(h1, h2, h3) {
 
 .travel__meta dt {
 	margin: 0 0 8px;
-	color: #707070;
-	font-size: 14px;
-	font-weight: 500;
-	line-height: 20px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 14, "slnt" 0, "wdth" 100, "wght" 500;
+	color: var(--day-muted);
 }
 
 .travel-shot {
@@ -238,7 +201,7 @@ body.site-v2 .travel :is(h1, h2, h3) {
 	width: 100%;
 	margin: 0;
 	padding: 28px;
-	background-color: #faf9f8;
+	background-color: var(--case-well, var(--day-page));
 
 	@include phone {
 		padding: 20px;
@@ -257,7 +220,7 @@ body.site-v2 .travel :is(h1, h2, h3) {
 	gap: 32px;
 	margin: 0;
 	padding: 28px;
-	background-color: #faf9f8;
+	background-color: var(--case-well, var(--day-page));
 
 	@media (max-width: #{$screen-md1 - 1px}) {
 		grid-template-columns: 1fr;
@@ -287,7 +250,7 @@ body.site-v2 .travel :is(h1, h2, h3) {
 	position: relative;
 	width: 100%;
 	aspect-ratio: 16 / 9;
-	background-color: #faf9f8;
+	background-color: var(--case-well, var(--day-page));
 
 	iframe {
 		position: absolute;

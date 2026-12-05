@@ -1,212 +1,156 @@
-<!--------------------- HEADER ---------------------->
+<article class="ds">
+	<header class="ds-hero" id="ds-header">
+		<h1 class="type-display">Creating a Multi-Brand Design System</h1>
+		<span class="ds-hero__mark" role="img" aria-label="Tapestry, Coach, Kate Spade, and Stuart Weitzman"></span>
+	</header>
 
-<div id="ds-header">
-	<h1>Creating a Multi-Brand Design System</h1>
-    <img src="/assets/images/tapestry.png" />
-</div>
+	<div class="ds-wrap">
+		<section class="ds-section" aria-labelledby="ds-overview">
+			<h2 id="ds-overview" class="type-heading">Overview</h2>
 
-<!--------------------- HEADER END ---------------------->
-<section id="ds-content">
-<!--------------------- OVERVIEW ---------------------->
+			<div class="ds-block">
+				<p class="type-body">Since the beginning of 2020 the main objective for Tapestry’s digital team has been to bring all of its brands onto a unified backend codebase, where brands can leverage shared feature sets, streamlined support, and simplified growth, change, and improvement. Part of this effort is to create a design system that can accommodate all of Tapestry’s brands.</p>
+				<p class="type-body">A well implemented design system is meant to increase efficiency and consistency when building products at scale by utilizing reusable components and patterns that are guided by clear standards.</p>
+			</div>
 
-<div id="ds-overview">
-    <div class="project-section-title">
-        <h2>
-            Overview
-            <span class="project-section-title-bar"></span>
-        </h2>
-    </div>
+			<p class="type-body-xl type-italic ds-hmw">Now, how can we achieve that with not one but 3+ unique brands? <strong class="type-strong">How do we rework the current system for it to be flexible enough to accommodate multiple brands and at the same time maintain efficiency by having a unified source of truth?</strong></p>
 
-    <div class="project-section-content">
-        <p class="overview-text">
-            Since the beginning of 2020 the main objective for Tapestry’s digital team has been to bring all 
-            of its brands onto a unified backend codebase, where brands can leverage shared feature sets, 
-            streamlined support, and simplified growth, change, and improvement. Part of this effort is to create 
-            a design system that can accommodate all of Tapestry’s brands. <br/> <br/>
-            A well implemented design system is meant to increase efficiency and consistency when building 
-            products at scale by utilizing reusable components and patterns that are guided by clear standards. 
-            Now, how can we achieve that with not one but 3+ unique brands? <strong>How do we rework the current system 
-            for it to be flexible enough to accommodate multiple brands and at the same time maintain efficiency 
-            by having a unified source of truth?</strong>
+			<div class="ds-meta">
+				<div>
+					<h3 class="type-label ds-label">Role</h3>
+					<p class="type-body">Product Designer</p>
+				</div>
+				<div>
+					<h3 class="type-label ds-label">Project status</h3>
+					<p class="type-body">In Progress</p>
+				</div>
+				<div>
+					<h3 class="type-label ds-label">Team</h3>
+					<ul class="ds-team">
+						<li class="type-body">UX Architect</li>
+						<li class="type-body">Developer</li>
+					</ul>
+				</div>
+			</div>
+		</section>
 
-        </p>
+		<section class="ds-section" aria-labelledby="ds-motivation">
+			<h2 id="ds-motivation" class="type-heading">Motivation &amp; User Insights</h2>
 
-        <div class="project-background">
-            <div class="role">
-                <h4>ROLE</h4>
-                <ul>
-                    <li>Product Designer</li>
-                </ul>
-            </div>
+			<div class="ds-block">
+				<p class="type-body">During my first few months at Tapestry, I primarily worked on building out the component library and page templates for Coach using the existing library that was built for Stuart Weitzman (the first brand that got migrated to the codebase). During that process, I noticed some inefficiencies and drawbacks with the current approach.</p>
+				<p class="type-body">In theory, Coach would reuse the same base components and templates as Stuart Weitzman. However, due to major brand identity differences, we created new component sets and templates to accommodate all of Coach's styling differences.</p>
+				<p class="type-body">Before looking into a new solution, I wanted to get more insights and feedback from other users of the design system. After talking to a range of developers and designers, these are the main <strong class="type-strong">pain points</strong> we've identified.</p>
+			</div>
 
-            <div class="tasks">
-                <h4>PROJECT STATUS</h4>
-                <ul>
-                    <li>In Progress</li>
-                </ul>
-            </div>
+			<ul>
+				<li class="type-body">Having to build and rebuild common components for each brand is time consuming and redundant</li>
+				<li class="type-body">Spending more time on maintenance and upkeep of separate component libraries and less time working on impactful enhancements</li>
+				<li class="type-body">No clear central source of truth</li>
+			</ul>
+		</section>
 
-            <div class="team">
-                <h4>TEAM</h4>
-                <ul>
-                    <li>UX Architect</li>
-                    <li>Developer</li>
-                </ul>
-            </div>
-        </div>
-    </div>
-</div>
+		<section class="ds-section" aria-labelledby="ds-tokens">
+			<h2 id="ds-tokens" class="type-heading">Design Tokens as the Foundation</h2>
 
-<!--------------------- OVERVIEW END ---------------------->
+			<div class="ds-block">
+				<p class="type-body">The solution we worked on was to create a centralized component library that could be used across all brands, by implementing a multi-tier design token setup.</p>
+				<p class="type-body">The first token tier is called Core Tokens. They refer to the core brand’s UI attributes and usually point to a static value. The name refers to the value itself, such as <strong class="type-strong">“color-green”</strong>. Each brand has their own unique set of Core Color Tokens, which include all available color options for that brand.</p>
+				<p class="type-body">The next tier is Semantic Tokens. These tokens define a specific design decision and are mapped back to the Core Tokens. They are named based on their specific usage and are referenced by components for styling.</p>
+			</div>
 
+			<img class="ds-figure" src="/assets/images/design-system/button-specs.jpg" alt="A button color traced from the value #427E2B through the core token color-green to a semantic token" width="1032" height="762">
 
-<!------------------- Motivation & User Insights -------------------->
-<div id="ds-research-phase">
+			<p class="type-body">As an example, when we define the background color of a primary button component we would use a Semantic Token named <strong class="type-strong">“action-bg-primary-default”</strong>. Then, we can map that token to a Core Token that is unique to each brand. That way we can accommodate unique design differences of each brand without changing a component property.</p>
 
+			<img class="ds-figure" src="/assets/images/design-system/theming.gif" alt="Coach button annotated with the tokens for its label, foreground color, and background color" width="1586" height="1168">
+		</section>
 
-    <div class="project-section-title">
-        <h2>
-            Motivation & User Insights
-            <span class="project-section-title-bar"></span>
-        </h2>
-    </div>
+		<section class="ds-section" aria-labelledby="ds-next">
+			<h2 id="ds-next" class="type-heading">Impact &amp; Next Steps</h2>
 
-    <div class="project-section-content">
-        <p>
-            During my first few months at Tapestry, I primarily worked on building out the component 
-            library and page templates for Coach using the existing library that was built for Stuart Weitzman 
-            (the first brand that got migrated to the codebase). 
-            During that process, I noticed some inefficiencies and drawbacks with the current approach.
-            <br /><br />
+			<p class="type-body">Setting up this multi-tiered design token system gives us a strong foundation as we continue to enhance our multi-brand design system. With this setup, our shared component library can act as the source of truth and can be used by all brands. Furthermore, we can start to focus more on enhancing our centralised libraries instead of spending time upkeeping separate libraries. This has significantly changed the way we work and increased productivity across the board.</p>
 
-            In theory, Coach would reuse the same base components and templates as Stuart Weitzman. 
-            However, due to major brand identity differences, we created new component sets and templates to accommodate all of Coach's
-            styling differences. 
-            <br/> <br/>
-        </p>
+			<figure class="ds-map">
+				<figcaption class="ds-map__caption">Brand token sets for Stuart Weitzman, Coach, Kate Spade, and other brands each become a theme, then feed one shared component library and its page templates.</figcaption>
+				<div class="ds-map__system">
+					<ul class="ds-map__brands">
+						<li class="ds-map__brand" style="--brand: #1a3278">
+							<span class="ds-map__tokens">
+								<span class="ds-map__grid" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+								<span class="type-body-sm">Tokens</span>
+							</span>
+							<span class="ds-map__arrow" aria-hidden="true"></span>
+							<span class="ds-map__identity">
+								<span class="type-body">Stuart Weitzman</span>
+								<span class="type-body-sm">Brand identity</span>
+							</span>
+						</li>
+						<li class="ds-map__brand" style="--brand: #1a1a1a">
+							<span class="ds-map__tokens">
+								<span class="ds-map__grid" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+								<span class="type-body-sm">Tokens</span>
+							</span>
+							<span class="ds-map__arrow" aria-hidden="true"></span>
+							<span class="ds-map__identity">
+								<span class="type-body">Coach</span>
+								<span class="type-body-sm">Brand identity</span>
+							</span>
+						</li>
+						<li class="ds-map__brand" style="--brand: #1f7a38">
+							<span class="ds-map__tokens">
+								<span class="ds-map__grid" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+								<span class="type-body-sm">Tokens</span>
+							</span>
+							<span class="ds-map__arrow" aria-hidden="true"></span>
+							<span class="ds-map__identity">
+								<span class="type-body">Kate Spade</span>
+								<span class="type-body-sm">Brand identity</span>
+							</span>
+						</li>
+						<li class="ds-map__brand" style="--brand: #e2b000">
+							<span class="ds-map__tokens">
+								<span class="ds-map__grid" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+								<span class="type-body-sm">Tokens</span>
+							</span>
+							<span class="ds-map__arrow" aria-hidden="true"></span>
+							<span class="ds-map__identity">
+								<span class="type-body">Other brands</span>
+								<span class="type-body-sm">Brand identity</span>
+							</span>
+						</li>
+					</ul>
+					<div class="ds-map__bus" aria-hidden="true"><span></span></div>
+					<div class="ds-map__library">
+						<p class="type-body">Shared component libraries</p>
+						<p class="type-body-sm">Amplience, Browse, Purchase…</p>
+					</div>
+					<div class="ds-map__to-pages" aria-hidden="true"><span></span></div>
+					<div class="ds-map__pages">
+						<p class="type-body">Page templates</p>
+						<div class="ds-map__sheets" aria-hidden="true">
+							<span></span><span></span><span></span><span></span><span></span><span></span>
+						</div>
+					</div>
+				</div>
+			</figure>
 
+			<p class="type-body">With that said, we are still in the initial stages. Below are some of the main objectives on our roadmap that we plan to address.</p>
 
-        <p>
-            Before looking into a new solution, I wanted to get more insights and feedback from other users of the design system. After talking to a range of developers and designers, these are the main <strong>pain points</strong> we've identified.
-            <br /><br />
-        </p>
-
-        <ul>
-            <li>Having to build and rebuild common components for each brand is time consuming and redundant</li>
-            <li>Spending more time on maintenance and upkeep of separate component libraries and less time working on impactful enhancements </li>
-            <li>No clear central source of truth</li>
-        </ul>
-    </div>
-
-    
-
-    </div>
-
-    <!------------------- Motivation & User Insights END -------------------->
-
-
-<!------------------- Design Token -------------------->
-<div id="design-token">
-
-
-    <div class="project-section-title">
-        <h2>
-            Design Tokens as the Foundation
-            <span class="project-section-title-bar"></span>
-        </h2>
-    </div>
-
-    <div class="project-section-content">
-        <p>
-            The solution we worked on was to create a centralized component library that could 
-            be used across all brands, by implementing a multi-tier design token setup.
-            <br /><br />
-
-            The first token tier is called Core Tokens. They refer to the core brand’s UI 
-            attributes and usually point to a static value. The name refers to the value 
-            itself, such as <span style="font-weight: 600;">“color-green”</span>. Each brand has their 
-            own unique set of Core Color Tokens, which include all available color 
-            options for that brand. 
-            <br/> <br/>
-
-            The next tier is Semantic Tokens. These tokens define a specific design decision 
-            and are mapped back to the Core Tokens. They are named based on their specific
-             usage and are referenced by components for styling. </p>
-
-             <img src="/assets/images/design-system/button-specs.jpg" />
-             
-             <p>
-             As an example, when we define the background
-              color of a primary button component we would use a Semantic Token named
-              <span style="font-weight: 600;">“action-bg-primary-default”</span>. Then, we can map that token to 
-               a Core Token that is unique to each brand. That way we can
-                accommodate unique design differences of each brand without changing a component property.
-            </p>
-
-    </div>
-    <img class="theming" src="/assets/images/design-system/theming.gif" />
-
-    </div>
-
-    <!------------------- DESIGN TOKEN END -------------------->
-
-
-
-<!------------------- NEXT STEPS -------------------->
-
-    <div id="next-steps">
-		<div class="project-section-title">
-			<h2>
-				Impact & Next Steps
-				<span class="project-section-title-bar"></span>
-			</h2>
-		</div>
-
-		<div class="project-section-content">
-            		
-        <P>
-        
-            Setting up this multi-tiered design token system gives us a strong foundation as
-             we continue to enhance our multi-brand design system. With this setup, our shared component library can act as the source of truth and can be used by all brands. Furthermore, we can start to focus more on enhancing our centralised libraries instead of spending time upkeeping separate libraries. This has significantly changed the way we work and increased productivity across the board.
-            
-        </P>
-      
-        <img class="theming" src="/assets/images/design-system/ds-mapping.jpg" />
-
-        <div class="paragraphs">
-            
-            <p>With that said, we are still in the initial stages. Below are some of the main objectives on our roadmap that we plan to address. </p>
-
-            <div class="paragraph">
-                
-                <h3>Design token integration with Figma</h3>
-                <p> We're currently exploring the idea of a direct integration 
-                    from Figma to our Design Token repository - making Figma our main source of truth for tokens.</p>
-                    </div>
-
-            <div class="paragraph">
-			<h3>Onboard the rest of the brands to the system </h3>
-			<p>
-				We started the token implementation with Coach and are currently working on bringing on the rest of the brands into the new design token ecosystem.
-			</p>
-            </div>
-
-            <div class="paragraph">
-            <h3>Introduce new theming capabilities</h3>
-			<p>
-				During the first phase, we introduced the capability to theme Color, Typography, and Logos. We plan to introduce theming capability for other properties such as Border Radius, Border Width, Spacing, and Shadow.
-			</p>
-            </div>
-				
-			</p>
-            </div>
-		</div>
-
-        </div>
-    </div>
-
-
-        <!------------------- NEXT STEPS -------------------->
-
-
-</section>
+			<div class="ds-steps">
+				<div class="ds-block ds-block--tight">
+					<h3 class="type-heading">Design token integration with Figma</h3>
+					<p class="type-body">We're currently exploring the idea of a direct integration from Figma to our Design Token repository - making Figma our main source of truth for tokens.</p>
+				</div>
+				<div class="ds-block ds-block--tight">
+					<h3 class="type-heading">Onboard the rest of the brands to the system</h3>
+					<p class="type-body">We started the token implementation with Coach and are currently working on bringing on the rest of the brands into the new design token ecosystem.</p>
+				</div>
+				<div class="ds-block ds-block--tight">
+					<h3 class="type-heading">Introduce new theming capabilities</h3>
+					<p class="type-body">During the first phase, we introduced the capability to theme Color, Typography, and Logos. We plan to introduce theming capability for other properties such as Border Radius, Border Width, Spacing, and Shadow.</p>
+				</div>
+			</div>
+		</section>
+	</div>
+</article>

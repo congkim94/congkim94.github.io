@@ -163,6 +163,7 @@ if (root.classList.contains("oval-landing") && button && cursor) {
 	// if that click never comes, so the following click still works.
 	let skipPointerId = null;
 	document.addEventListener("pointerdown", (event) => {
+		if (event.target.closest && event.target.closest(".day-scrub")) return;
 		if (root.classList.contains("is-rest-started")) return;
 		if (!root.classList.contains("is-skip-ready")) return;
 		if (!root.classList.contains("oval-landing")) return;

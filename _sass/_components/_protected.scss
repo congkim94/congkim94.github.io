@@ -5,6 +5,16 @@ html:has(.gate-page) {
 	// The root otherwise scrolls smoothly, so a correction on load slides the copy.
 	scroll-behavior: auto;
 	overscroll-behavior: none;
+	background-color: var(--day-page);
+	background-image: none;
+	scrollbar-color: color-mix(in srgb, var(--day-ink) 35%, transparent) transparent;
+	caret-color: var(--day-ink);
+}
+
+html[data-time-of-day="evening"]:has(.gate-page),
+html[data-time-of-day="evening"] body.site-v2:has(.gate-page) {
+	background-image: linear-gradient(180deg, var(--day-sky) 0px, var(--day-page) 280px);
+	background-repeat: no-repeat;
 }
 
 body.site-v2:has(.gate-page) {
@@ -31,12 +41,26 @@ body.site-v2:has(.gate-page) {
 	}
 }
 
+body.site-v2:has(.gate-page) {
+	background-color: var(--day-page);
+	color: var(--day-ink);
+}
+
 body.site-v2:has(.gate-page) main {
 	display: flex;
 	flex-direction: column;
 	flex: 1 1 auto;
 	min-height: 0;
 	padding-bottom: 0;
+	background-color: transparent;
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+	color: var(--day-ink);
+}
+
+body.site-v2:has(.gate-page) ::selection {
+	background-color: var(--day-ink);
+	color: var(--day-page);
 }
 
 .gate-page {
@@ -107,6 +131,11 @@ body.site-v2:has(.gate-page) .footer-v2 {
 	// The rotated fallback is bigger than the ellipse. Clipping it here keeps
 	// that box from growing the page as the glow scales in.
 	overflow: clip;
+	background-color: var(--day-paper);
+	background-image: url("/assets/images/home-v2/oval-glow-fallback.png?v=1");
+	background-repeat: no-repeat;
+	background-position: center;
+	background-size: 100% 100%;
 	-webkit-mask-image: $oval-mask;
 	mask-image: $oval-mask;
 	-webkit-mask-repeat: no-repeat;
@@ -117,27 +146,24 @@ body.site-v2:has(.gate-page) .footer-v2 {
 	mask-size: 100% 100%;
 }
 
-.gate-page__spin {
+// The photographed still is the homepage noon glow. Other hours use the same colors as the shader.
+.gate-page__disc::before {
+	content: "";
 	position: absolute;
-	left: 50%;
-	top: 50%;
-	width: 58.64%;
-	height: 82.78%;
-	transform: translate(-50%, -50%) rotate(45deg);
-}
-
-.gate-page__fallback {
-	position: absolute;
-	top: -8.47%;
-	left: -11.96%;
-	display: block;
-	width: 123.92%;
-	height: 116.94%;
-	max-width: none;
+	inset: 0;
+	z-index: 0;
+	background-color: var(--day-paper);
+	background-image:
+		radial-gradient(ellipse at 81% 19%, var(--day-paper-b) 0%, transparent 52%),
+		radial-gradient(ellipse at 68% 64%, var(--day-warmth) 0%, transparent 56%),
+		radial-gradient(ellipse at 23% 48%, var(--day-highlight) 0%, transparent 44%);
+	opacity: calc(1 - var(--day-still, 1));
+	pointer-events: none;
 }
 
 .gate-page__shader-frame {
 	position: absolute;
+	z-index: 1;
 	inset: 0;
 }
 
@@ -152,10 +178,6 @@ body.site-v2:has(.gate-page) .footer-v2 {
 	visibility: visible;
 }
 
-.gate-page.is-shader .gate-page__fallback {
-	visibility: hidden;
-}
-
 .gate-page__panel {
 	position: relative;
 	z-index: 1;
@@ -168,33 +190,48 @@ body.site-v2:has(.gate-page) .footer-v2 {
 
 .gate-page__line {
 	display: block;
+	color: inherit;
 }
 
 .gate-page__copy {
 	margin: 0;
-	color: #000;
-	font-size: 16px;
-	font-weight: 400;
-	line-height: 1.4;
-	letter-spacing: 0;
+	color: var(--day-ink);
 	text-align: center;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 16, "slnt" 0, "wdth" 100, "wght" 400;
 
 	a {
-		color: #000;
+		color: inherit;
 		text-decoration: underline;
 		text-decoration-thickness: from-font;
 		text-underline-offset: from-font;
 
 		&:hover {
-			color: #000;
+			color: inherit;
 		}
 
 		&:focus-visible {
-			outline: 2px solid #282828;
+			outline: 2px solid var(--day-ink);
 			outline-offset: 3px;
 		}
 	}
+}
+
+// The glow crosses these lines. On the dark themes the page ink is already
+// light, but pure white holds up where the glow is brightest. On the light
+// themes the dark ink holds up on the peach and yellow.
+html[data-time-of-day="dawn"] .gate-page__copy,
+html[data-time-of-day="dawn"] .gate__error,
+html[data-time-of-day="evening"] .gate-page__copy,
+html[data-time-of-day="evening"] .gate__error {
+	color: #fff;
+}
+
+html[data-time-of-day="sunrise"] .gate-page__copy,
+html[data-time-of-day="sunrise"] .gate__error,
+html[data-time-of-day="noon"] .gate-page__copy,
+html[data-time-of-day="noon"] .gate__error,
+html[data-time-of-day="sunset"] .gate-page__copy,
+html[data-time-of-day="sunset"] .gate__error {
+	color: #272727;
 }
 
 .gate {
@@ -205,14 +242,17 @@ body.site-v2:has(.gate-page) .footer-v2 {
 	height: 44px;
 	margin-top: 16px;
 	padding: 0 8px 0 14px;
-	border: 1px solid #d7d7d7;
-	background: rgba(255, 255, 255, 0.76);
+	// Opaque page color, and a border that stays at least 3:1 on every theme.
+	border: 1px solid color-mix(in srgb, var(--day-ink) 58%, var(--day-page));
+	background: var(--day-page);
+	color: var(--day-ink);
 	-webkit-backdrop-filter: blur(45px);
 	backdrop-filter: blur(45px);
 	box-sizing: border-box;
 
 	&:focus-within {
-		border-color: #282828;
+		border-color: var(--day-ink);
+		outline: none;
 	}
 
 	input {
@@ -223,23 +263,26 @@ body.site-v2:has(.gate-page) .footer-v2 {
 		padding: 0;
 		border: 0;
 		background: transparent;
-		color: #000;
-		font-size: 16px;
-		font-weight: 400;
-		line-height: normal;
-		letter-spacing: 0;
+		color: var(--day-ink);
 		text-align: left;
-		caret-color: #000;
+		caret-color: var(--day-ink);
 		appearance: none;
-		font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 16, "slnt" 0, "wdth" 100, "wght" 400;
 
 		&:focus {
 			outline: none;
 		}
 
 		&::placeholder {
-			color: #707070;
+			color: var(--day-muted);
 			opacity: 1;
+		}
+
+		&:-webkit-autofill,
+		&:-webkit-autofill:hover,
+		&:-webkit-autofill:focus {
+			-webkit-text-fill-color: var(--day-ink);
+			caret-color: var(--day-ink);
+			box-shadow: 0 0 0 1000px var(--day-page) inset;
 		}
 	}
 }
@@ -258,7 +301,7 @@ body.site-v2:has(.gate-page) .footer-v2 {
 	cursor: pointer;
 	appearance: none;
 
-	img {
+	svg {
 		display: block;
 		width: 24px;
 		height: 24px;
@@ -268,8 +311,9 @@ body.site-v2:has(.gate-page) .footer-v2 {
 		outline: none;
 	}
 
-	&:hover {
-		opacity: 0.7;
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: 2px;
 	}
 }
 
@@ -280,10 +324,7 @@ body.site-v2:has(.gate-page) .footer-v2 {
 	width: 100%;
 	max-width: 322px;
 	margin: 0;
-	color: #282828;
-	font-size: 14px;
-	font-weight: 400;
-	line-height: 1.4;
+	color: var(--day-ink);
 	text-align: left;
 	transform: translateX(-50%);
 }
@@ -296,7 +337,7 @@ body.site-v2:has(.gate-page) .footer-v2 {
 
 @media (prefers-reduced-transparency: reduce) {
 	.gate {
-		background: #fff;
+		background: var(--day-page);
 		-webkit-backdrop-filter: none;
 		backdrop-filter: none;
 	}

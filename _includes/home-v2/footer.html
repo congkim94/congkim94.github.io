@@ -13,17 +13,23 @@
 			>
 		</div>
 		<div class="footer-v2__copy">
-			<p>My core mission as a designer is to problem solve for the user. I think in systems while ensuring every touchpoint is intuitive and helpful. I value discernment and intentionality, cutting through the noise to bring experiences that are truly meaningful.</p>
-			<p>Outside of work , you’ll likely find me hanging out with my family and hitting some tennis balls :)</p>
+			<p class="type-body-xl">My core mission as a designer is to problem solve for the user. I think in systems while ensuring every touchpoint is intuitive and helpful. I value discernment and intentionality, cutting through the noise to bring experiences that are truly meaningful.</p>
+			<p class="type-body-xl">Outside of work , you’ll likely find me hanging out with my family and hitting some tennis balls :)</p>
 		</div>
 	</div>
 	{% endif %}
 	<div class="footer-v2__bar">
-		<p class="footer-v2__name">Kim Hoàng Công</p>
-		<p class="footer-v2__year">© 2026</p>
+		<p class="type-cta footer-v2__name">Kim Hoàng Công</p>
+		<p class="type-cta footer-v2__year">© {{ site.time | date: "%Y" }}</p>
+		<script>
+			(function () {
+				var year = document.querySelector(".footer-v2__year");
+				if (year) year.textContent = "© " + new Date().getFullYear();
+			})();
+		</script>
 		<nav class="footer-v2__links" aria-label="Contact">
-			<a href="https://www.linkedin.com/in/cong-k-04618a63/" target="_blank" rel="noopener noreferrer"><span class="footer-v2__label"><span>Linkedin</span></span></a>
-			<a href="mailto:congkim94@gmail.com"><span class="footer-v2__label"><span>Email</span></span></a>
+			<a class="type-cta" href="https://www.linkedin.com/in/cong-k-04618a63/" target="_blank" rel="noopener noreferrer" aria-label="Linkedin"><span class="footer-v2__label" aria-hidden="true"><span class="site-nav__char" style="--i:0">L</span><span class="site-nav__char" style="--i:1">i</span><span class="site-nav__char" style="--i:2">n</span><span class="site-nav__char" style="--i:3">k</span><span class="site-nav__char" style="--i:4">e</span><span class="site-nav__char" style="--i:5">d</span><span class="site-nav__char" style="--i:6">i</span><span class="site-nav__char" style="--i:7">n</span></span></a>
+			<a class="type-cta" href="mailto:congkim94@gmail.com" aria-label="Email"><span class="footer-v2__label" aria-hidden="true"><span class="site-nav__char" style="--i:0">E</span><span class="site-nav__char" style="--i:1">m</span><span class="site-nav__char" style="--i:2">a</span><span class="site-nav__char" style="--i:3">i</span><span class="site-nav__char" style="--i:4">l</span></span></a>
 		</nav>
 	</div>
 </footer>

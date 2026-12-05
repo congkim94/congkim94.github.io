@@ -132,19 +132,47 @@ body.home-v2.home-oval > header.site-nav {
 	}
 }
 
-body.home-v2.home-oval > header.site-nav {
+body.home-v2.home-oval > header.site-nav.site-nav--clock,
+body.site-v2:has(.gate-page) > header.site-nav.site-nav--clock,
+body.site-v2:has(.ae) > header.site-nav.site-nav--clock {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	align-items: center;
+	column-gap: 16px;
+
+	.site-nav__start {
+		justify-self: start;
+	}
+
+	.site-nav__links {
+		justify-self: center;
+		width: max-content;
+	}
+
+	.site-nav__end {
+		justify-self: end;
+	}
+
+	@include phone {
+		column-gap: 8px;
+	}
+}
+
+body.home-v2.home-oval > header.site-nav,
+body.site-v2:has(.ae) > header.site-nav,
+body.site-v2:has(.ds) > header.site-nav {
 	background-color: transparent;
 	transition: background-color 0.3s ease, backdrop-filter 0.3s ease, -webkit-backdrop-filter 0.3s ease;
 
 	&.is-scrolled {
-		background-color: rgba(255, 255, 255, 0.72);
+		background-color: color-mix(in srgb, var(--day-page) 78%, transparent);
 		-webkit-backdrop-filter: blur(20px);
 		backdrop-filter: blur(10px);
 	}
 
 	@media (prefers-reduced-transparency: reduce) {
 		&.is-scrolled {
-			background-color: #fff;
+			background-color: var(--day-page);
 			-webkit-backdrop-filter: none;
 			backdrop-filter: none;
 		}
@@ -153,6 +181,11 @@ body.home-v2.home-oval > header.site-nav {
 	@media (prefers-reduced-motion: reduce) {
 		transition: none;
 	}
+}
+
+.site-nav__links {
+	display: flex;
+	align-items: center;
 }
 
 .site-nav__links ul {
@@ -166,6 +199,11 @@ body.home-v2.home-oval > header.site-nav {
 	list-style: none;
 }
 
+.site-nav__links li {
+	display: flex;
+	align-items: center;
+}
+
 .site-nav__pill {
 	display: inline-flex;
 	align-items: center;
@@ -174,10 +212,6 @@ body.home-v2.home-oval > header.site-nav {
 	border-radius: 24px;
 	background: rgba(0, 0, 0, 0.34);
 	color: #fff;
-	font-family: $font-sans;
-	font-size: 16px;
-	font-weight: 500;
-	line-height: 1.25;
 	text-decoration: none;
 	white-space: nowrap;
 	transition: background 0.2s ease;
@@ -194,7 +228,6 @@ body.home-v2.home-oval > header.site-nav {
 
 	@include phone {
 		padding: 8px 14px;
-		font-size: 14px;
 	}
 }
 
@@ -297,11 +330,6 @@ body.site-v2 .footer-v2 {
 	background-color: #2b2b2b;
 	box-sizing: border-box;
 	color: #fff;
-	font-family: $font-sans;
-	font-size: 24px;
-	font-weight: 400;
-	line-height: normal;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 24, "slnt" 0, "wdth" 100, "wght" 400;
 
 	&:focus-within {
 		z-index: 2;
@@ -364,22 +392,12 @@ body.site-v2 .footer-v2 {
 	width: 100%;
 	max-width: 739px;
 	color: #fff;
-	font-family: $font-sans;
-	font-size: 20px;
-	font-weight: 400;
-	line-height: normal;
 	text-align: left;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 20, "slnt" 0, "wdth" 100, "wght" 400;
 
 	p {
 		margin: 0;
-		font-family: inherit;
-		font-size: inherit;
-		font-weight: 400;
-		line-height: inherit;
 		color: inherit;
 		text-align: inherit;
-		font-variation-settings: inherit;
 	}
 
 	p + p {
@@ -388,14 +406,10 @@ body.site-v2 .footer-v2 {
 
 	@include tablet1 {
 		max-width: none;
-		font-size: 20px;
-		font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 20, "slnt" 0, "wdth" 100, "wght" 400;
 	}
 
 	@include phone {
 		max-width: none;
-		font-size: 18px;
-		font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 18, "slnt" 0, "wdth" 100, "wght" 400;
 	}
 }
 
@@ -405,22 +419,12 @@ body.site-v2 .footer-v2 .footer-v2__bar {
 	justify-content: space-between;
 	width: 100%;
 	color: #fff;
-	font-family: $font-sans;
-	font-size: 16px;
-	font-weight: 400;
-	line-height: normal;
 	white-space: nowrap;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 16, "slnt" 0, "wdth" 100, "wght" 400;
 
 	p,
 	a {
 		margin: 0;
-		font-family: inherit;
-		font-size: 16px;
-		font-weight: inherit;
-		line-height: inherit;
 		color: inherit;
-		font-variation-settings: inherit;
 	}
 
 	a {
@@ -475,15 +479,50 @@ body.site-v2 .footer-v2 .footer-v2__bar {
 	text-align: center;
 }
 
-// Homepage oval: the afternoon light sits in a tilted ellipse
-// between the name and the tagline, on a warm sand page.
-$oval-ink: #272727;
-$oval-page: #ffffff;
+// Homepage oval. Noon is the original white page; home-day.js repaints these
+// tokens as the day moves from sunrise through evening.
+$oval-ink: var(--day-ink);
+$oval-page: var(--day-page);
+
+@mixin day-canvas {
+	background-color: var(--day-page);
+	background-image: none;
+}
+
+html:has(body.site-v2) {
+	--day-page: #ffffff;
+	--day-sky: #ffffff;
+	--day-ink: #272727;
+	--day-muted: #707070;
+	--day-tile: #f0eeeb;
+	--day-on-tile: #272727;
+	--day-on-tile-muted: #6b6b6b;
+	--day-paper: #e6f5ef;
+	--day-paper-b: #e6f5ef;
+	--day-warmth: #ffa861;
+	--day-paper-d: #e6f5ef;
+	--day-highlight: #ffdb4d;
+	--day-still: 1;
+}
 
 html:has(body.home-oval),
 body.home-v2.home-oval {
-	background-color: $oval-page;
-	background-image: none;
+	@include day-canvas;
+	scrollbar-color: color-mix(in srgb, var(--day-ink) 35%, transparent) transparent;
+	caret-color: var(--day-ink);
+}
+
+body.home-v2.home-oval ::selection {
+	background-color: var(--day-ink);
+	color: var(--day-page);
+}
+
+// Daytime stays a flat field. Evening keeps a short sky wash.
+html[data-time-of-day="evening"]:has(body.home-oval),
+html[data-time-of-day="evening"] body.home-v2.home-oval,
+html[data-time-of-day="evening"] body.home-v2.home-oval .hero-v2__banner {
+	background-image: linear-gradient(180deg, var(--day-sky) 0px, var(--day-page) 280px);
+	background-repeat: no-repeat;
 }
 
 body.home-v2.home-oval main {
@@ -528,8 +567,8 @@ body.home-v2.home-oval .hero-v2__banner {
 	min-height: 0;
 	margin: 0;
 	border-radius: 0;
-	// Opaque so the type's multiply blend has the page to darken.
-	background: $oval-page;
+	// Opaque, matching the page, so the sticky footer cannot show through.
+	@include day-canvas;
 
 	// Landscape tablets are short enough that the scaled copy would meet the
 	// cards. Pull the block up; the oval stays centered on the lines.
@@ -581,7 +620,7 @@ body.home-v2.home-oval .hero-oval__disc {
 	// Still of the watercolor field, shown until the shader paints and when
 	// it cannot. The stage's blur turns this into the cream, yellow, and
 	// peach light. A flat fill read as grey.
-	background-color: #f3e4b4;
+	background-color: var(--day-paper);
 	background-image: url("/assets/images/home-v2/oval-glow-fallback.png?v=1");
 	background-repeat: no-repeat;
 	background-position: center;
@@ -594,6 +633,26 @@ body.home-v2.home-oval .hero-oval__disc {
 	mask-position: center;
 	-webkit-mask-size: 100% 100%;
 	mask-size: 100% 100%;
+
+	// The photographed still is the noon orb. Other hours crossfade to a
+	// gradient built from the same colors the shader is using.
+	&::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		background-color: var(--day-paper);
+		background-image:
+			radial-gradient(ellipse at 81% 19%, var(--day-paper-b) 0%, transparent 52%),
+			radial-gradient(ellipse at 68% 64%, var(--day-warmth) 0%, transparent 56%),
+			radial-gradient(ellipse at 23% 48%, var(--day-highlight) 0%, transparent 44%);
+		opacity: calc(1 - var(--day-still));
+		pointer-events: none;
+	}
+}
+
+body.home-v2.home-oval .hero-oval__shader {
+	z-index: 1;
 }
 
 body.home-v2.home-oval > header.site-nav,
@@ -602,125 +661,100 @@ body.site-v2:not(.home-v2) header.site-nav {
 	flex-wrap: nowrap;
 
 	.site-nav__links ul {
+		flex-wrap: nowrap;
 		gap: 24px;
+
+		@include phone {
+			gap: 12px;
+		}
+	}
+
+	.site-nav__start,
+	.site-nav__end {
+		display: flex;
+		align-items: center;
+		gap: 24px;
+
+		@include phone {
+			gap: 12px;
+		}
 	}
 
 	.site-nav__pill {
 		padding: 0;
 		background: transparent;
-		color: #282828;
+		color: var(--day-ink);
 
 		&:hover,
 		&:focus-visible {
 			background: transparent;
-			color: #282828;
+			color: var(--day-ink);
 		}
 
 		&:focus-visible {
-			outline-color: #282828;
+			outline-color: var(--day-ink);
 		}
 	}
 
-	// Hover roll: the label slides up out of its window while a copy (its
-	// text-shadow, one line below) slides in. The arrow flies out to the
-	// top right as a copy (its drop-shadow) arrives from the bottom left.
-	.site-nav__label,
-	.site-nav__ext {
+	// Same reveal as the landing line: each letter fades out of a blur, and
+	// the next starts before the last has finished. The arrow follows the
+	// last letter.
+	.site-nav__char {
 		display: inline-block;
-		overflow: hidden;
-		height: 20px;
-		vertical-align: top;
-	}
-
-	.site-nav__label > span {
-		display: block;
-		text-shadow: 0 20px currentColor;
-		transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
 	}
 
 	.site-nav__ext svg {
 		width: 20px;
 		height: 20px;
-		filter: drop-shadow(-20px 20px 0 currentColor);
-		transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1) 50ms;
 	}
 
-	// The back chevron rolls with the word: both slide straight up, and a
-	// copy of the chevron arrives from below.
 	.site-nav__pill--back .site-nav__ext svg {
-		filter: drop-shadow(0 20px 0 currentColor);
+		--i: 0;
 	}
 
-	// On a phone the word is 14px inside the 20px roll window, so the arrow
-	// sits high. Shift it up until its bottom corner meets the text baseline.
-	// The hover still travels 20px, so the roll stays lined up. The back
-	// chevron is already centered, so it stays put.
-	@include phone {
-		.site-nav__pill--external .site-nav__ext svg {
-			transform: translateY(-2.4px);
-		}
+	.site-nav__pill--external .site-nav__ext svg {
+		--i: 6;
 	}
 
 	@media (hover: hover) and (pointer: fine) {
 		.site-nav__pill:hover,
 		.site-nav__pill:focus-visible {
-			.site-nav__label > span {
-				transform: translateY(-20px);
-			}
-
+			.site-nav__char,
 			.site-nav__ext svg {
-				transform: translate(20px, -20px);
-			}
-		}
-
-		.site-nav__pill--back:hover,
-		.site-nav__pill--back:focus-visible {
-			.site-nav__ext svg {
-				transform: translateY(-20px);
-			}
-		}
-
-		@include phone {
-			.site-nav__pill--external:hover,
-			.site-nav__pill--external:focus-visible {
-				.site-nav__ext svg {
-					transform: translate(20px, -22.4px);
-				}
+				animation: nav-char-in var(--nav-char-duration, 360ms) cubic-bezier(0.23, 1, 0.32, 1) backwards;
+				animation-delay: calc(var(--i) * var(--nav-char-stagger, 32ms));
 			}
 		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.site-nav__pill--back .site-nav__ext svg,
-		.site-nav__label > span,
-		.site-nav__ext svg {
-			text-shadow: none;
-			filter: none;
-			transition: none;
-		}
-
 		.site-nav__pill:hover,
 		.site-nav__pill:focus-visible,
 		.site-nav__pill--back:hover,
 		.site-nav__pill--back:focus-visible {
-			.site-nav__label > span {
-				transform: none;
+			.site-nav__char,
+			.site-nav__ext svg {
+				animation: none;
+				filter: none;
+			}
+
+			.site-nav__label {
 				text-decoration: underline;
 				text-underline-offset: 2px;
 			}
-
-			.site-nav__ext svg {
-				transform: none;
-			}
 		}
+	}
+}
 
-		@include phone {
-			.site-nav__pill--external .site-nav__ext svg,
-			.site-nav__pill--external:hover .site-nav__ext svg,
-			.site-nav__pill--external:focus-visible .site-nav__ext svg {
-				transform: translateY(-2.4px);
-			}
-		}
+@keyframes nav-char-in {
+	from {
+		opacity: 0;
+		filter: blur(var(--nav-char-blur, 4px));
+	}
+
+	to {
+		opacity: 1;
+		filter: blur(0);
 	}
 }
 
@@ -729,7 +763,7 @@ body.home-v2.home-oval .hero-oval__tagline {
 	z-index: 2;
 	margin: 0;
 	padding: 0;
-	color: #282828;
+	color: var(--day-ink);
 	text-wrap: pretty;
 }
 
@@ -741,11 +775,6 @@ body.home-v2.home-oval .hero-oval__tagline {
 	top: calc(var(--copy-top) + var(--hero-shift));
 	left: var(--copy-left);
 	width: var(--copy-w);
-	font-family: $font-sans;
-	font-size: clamp(22px, calc(22px + (100vw - 550px) * 12 / 920), 34px);
-	font-weight: 400;
-	line-height: 1.3;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "wdth" 100, "wght" 400;
 
 	@include phone {
 		// 440×956 landing frame: 23px copy, 354px wide, 13px from the left, 471px down.
@@ -754,8 +783,6 @@ body.home-v2.home-oval .hero-oval__tagline {
 		left: calc(13 / 440 * 100%);
 		width: calc(354 / 440 * 100%);
 		max-width: none;
-		font-size: 23px;
-		line-height: 1.4;
 	}
 }
 
@@ -773,6 +800,7 @@ body.home-v2.home-oval .hero-oval__tagline .hero-v2__word {
 
 body.home-v2.home-oval .hero-oval__tagline .hero-v2__char {
 	display: inline-block;
+	color: var(--day-ink);
 }
 
 html.oval-landing body.home-v2.home-oval .hero-oval__tagline .hero-v2__char {
@@ -847,15 +875,9 @@ html.oval-landing body.home-v2.home-oval {
 	left: 0;
 	z-index: 7;
 	color: $oval-ink;
-	font-family: $font-sans;
-	font-size: 14px;
-	font-weight: 500;
-	line-height: 1;
-	letter-spacing: 0;
 	white-space: nowrap;
 	pointer-events: none;
 	opacity: 0;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 14, "slnt" 0, "wdth" 100, "wght" 500;
 }
 
 html.oval-landing.is-skip-ready.is-skip-cursor .landing-skip-cursor {
@@ -867,6 +889,15 @@ html.oval-landing.is-skip-ready.is-skip-cursor .landing-skip-cursor {
 	html.oval-landing.is-skip-ready.is-skip-cursor * {
 		cursor: none !important;
 	}
+
+	html.oval-landing.is-skip-ready.is-skip-cursor .day-scrub,
+	html.oval-landing.is-skip-ready.is-skip-cursor .day-scrub * {
+		cursor: auto !important;
+	}
+
+	html.oval-landing.is-skip-ready.is-skip-cursor .day-scrub__range {
+		cursor: pointer !important;
+	}
 }
 
 .landing-skip {
@@ -876,11 +907,6 @@ html.oval-landing.is-skip-ready.is-skip-cursor .landing-skip-cursor {
 	bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 	margin: 0;
 	color: $oval-ink;
-	font-family: $font-sans;
-	font-size: 16px;
-	font-weight: 500;
-	line-height: 20px;
-	letter-spacing: 0;
 	white-space: nowrap;
 	pointer-events: none;
 	opacity: 0;
@@ -888,7 +914,6 @@ html.oval-landing.is-skip-ready.is-skip-cursor .landing-skip-cursor {
 	transition:
 		opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
 		transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 16, "slnt" 0, "wdth" 100, "wght" 500;
 }
 
 @media (hover: none) and (pointer: coarse) {
@@ -974,7 +999,7 @@ body.home-v2.home-oval #my-work.work-v2 {
 	text-decoration: none;
 
 	&:focus-visible {
-		outline: 2px solid #282828;
+		outline: 2px solid var(--day-ink);
 		outline-offset: 3px;
 	}
 
@@ -1006,7 +1031,7 @@ body.home-v2.home-oval #my-work.work-v2 {
 		width: 100%;
 		height: auto;
 		aspect-ratio: var(--tile-ratio);
-		background-color: #f0eeeb;
+		background-color: var(--day-tile);
 	}
 }
 
@@ -1018,13 +1043,13 @@ body.home-v2.home-oval #my-work.work-v2 {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: 6px;
-	color: #000;
-	font-family: $font-sans;
-	font-size: 14px;
-	font-weight: 400;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 14, "slnt" 0, "wdth" 100, "wght" 400;
-	line-height: 1;
+	gap: 2px;
+	color: var(--day-on-tile);
+
+	.bento__name,
+	.bento__tag {
+		line-height: 1.2;
+	}
 
 	@include phone {
 		position: static;
@@ -1041,8 +1066,25 @@ body.home-v2.home-oval #my-work.work-v2 {
 	}
 }
 
+// The global span color would otherwise pin every project name to #2b2b2b.
+.bento__name {
+	color: inherit;
+}
+
 .bento__tag {
-	color: #707070;
+	color: var(--day-on-tile-muted);
+}
+
+// On a phone the caption sits on the page, under the image.
+@include phone {
+	body.home-v2.home-oval .bento__label,
+	body.home-v2.home-oval .bento__name {
+		color: var(--day-ink);
+	}
+
+	body.home-v2.home-oval .bento__tag {
+		color: var(--day-muted);
+	}
 }
 
 // Names stay in the link for assistive tech. On a pointer they rise into
@@ -1082,7 +1124,7 @@ body.home-v2.home-oval #my-work.work-v2 {
 
 .bento__tile--checkout {
 	--tile-ratio: 466 / 527;
-	background-color: #f0eeeb;
+	background-color: var(--day-tile);
 
 	// The modifier color is declared after the shared phone rule, so it has
 	// to be cleared here or the caption sits on the thumbnail's fill.
@@ -1093,7 +1135,7 @@ body.home-v2.home-oval #my-work.work-v2 {
 
 .bento__tile--ae {
 	--tile-ratio: 588 / 527;
-	background-color: #f0eeeb;
+	background-color: var(--day-tile);
 
 	@include phone {
 		background-color: transparent;
@@ -1102,25 +1144,58 @@ body.home-v2.home-oval #my-work.work-v2 {
 
 .bento__tile--tapestry {
 	--tile-ratio: 466 / 527;
-	background-color: #f0eeeb;
+	background-color: var(--day-tile);
 
 	@include phone {
+		--tile-ratio: 3 / 2;
 		background-color: transparent;
+	}
+}
+
+// Original lockup, used as a silhouette so each theme can recolor it
+// without redrawing the letters.
+.bento__mark {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	background-color: var(--day-tile);
+
+	&::before {
+		content: "";
+		width: 76%;
+		aspect-ratio: 394 / 118;
+		background-color: var(--day-on-tile);
+		mask-image: url("/assets/images/home-v2/bento/ds-mark.svg?v=1");
+		mask-repeat: no-repeat;
+		mask-position: center;
+		mask-size: contain;
+		mask-mode: alpha;
+		-webkit-mask-image: url("/assets/images/home-v2/bento/ds-mark.svg?v=1");
+		-webkit-mask-repeat: no-repeat;
+		-webkit-mask-position: center;
+		-webkit-mask-size: contain;
+	}
+
+	@include phone {
+		position: relative;
+		aspect-ratio: var(--tile-ratio);
 	}
 }
 
 .bento__tile--travel {
 	--tile-ratio: 466 / 527;
-	background-color: #f0eeeb;
+	background-color: var(--day-tile);
 
 	@include phone {
+		--tile-ratio: 1 / 1;
 		background-color: transparent;
 	}
 }
 
 .bento__tile--wallo {
 	--tile-ratio: 823 / 527;
-	background-color: #f0eeeb;
+	background-color: var(--day-tile);
 
 	@include phone {
 		background-color: transparent;
@@ -1150,6 +1225,13 @@ body.site-v2:not(.home-v2) .footer-v2 .footer-v2__bar {
 	color: $oval-ink;
 }
 
+// The base element color is #2b2b2b. Link letters are spans, so on dawn and
+// evening that gray sits on the dark page and drops out. Theme ink covers
+// every footer text node, including those letters.
+body.site-v2 .footer-v2 :is(p, a, span, div) {
+	color: var(--day-ink);
+}
+
 // Subpages keep the bar only, so the about block's top space comes out.
 body.site-v2:not(.home-v2) .footer-v2 {
 	gap: 0;
@@ -1166,8 +1248,6 @@ body.site-v2:not(.home-v2) .footer-v2 {
 
 body.home-v2.home-oval .footer-v2 .footer-v2__bar,
 body.site-v2:not(.home-v2) .footer-v2 .footer-v2__bar {
-	font-weight: 500;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 16, "slnt" 0, "wdth" 100, "wght" 500;
 
 	a:hover {
 		text-decoration: none;
@@ -1179,45 +1259,339 @@ body.site-v2:not(.home-v2) .footer-v2 .footer-v2__bar a:focus-visible {
 	outline-color: $oval-ink;
 }
 
-// Same roll as the nav: the label slides up and the copy below it slides in.
+// Same letter reveal as the nav. The homepage dials write the shared timing.
 body.home-v2.home-oval .footer-v2__label,
 body.site-v2:not(.home-v2) .footer-v2__label {
 	display: inline-block;
-	overflow: hidden;
-	height: 20px;
-	line-height: 20px;
 	vertical-align: top;
 }
 
-body.home-v2.home-oval .footer-v2__label > span,
-body.site-v2:not(.home-v2) .footer-v2__label > span {
-	display: block;
-	text-shadow: 0 20px currentColor;
-	transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+body.home-v2.home-oval .footer-v2__label .site-nav__char,
+body.site-v2:not(.home-v2) .footer-v2__label .site-nav__char {
+	display: inline-block;
 }
 
 @media (hover: hover) and (pointer: fine) {
-	body.home-v2.home-oval .footer-v2__links a:hover .footer-v2__label > span,
-	body.home-v2.home-oval .footer-v2__links a:focus-visible .footer-v2__label > span,
-	body.site-v2:not(.home-v2) .footer-v2__links a:hover .footer-v2__label > span,
-	body.site-v2:not(.home-v2) .footer-v2__links a:focus-visible .footer-v2__label > span {
-		transform: translateY(-20px);
+	body.home-v2.home-oval .footer-v2__links a:hover .site-nav__char,
+	body.home-v2.home-oval .footer-v2__links a:focus-visible .site-nav__char,
+	body.site-v2:not(.home-v2) .footer-v2__links a:hover .site-nav__char,
+	body.site-v2:not(.home-v2) .footer-v2__links a:focus-visible .site-nav__char {
+		animation: nav-char-in var(--nav-char-duration, 360ms) cubic-bezier(0.23, 1, 0.32, 1) backwards;
+		animation-delay: calc(var(--i) * var(--nav-char-stagger, 32ms));
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	body.home-v2.home-oval .footer-v2__label > span,
-	body.site-v2:not(.home-v2) .footer-v2__label > span {
-		text-shadow: none;
-		transition: none;
+	body.home-v2.home-oval .footer-v2__links a:hover .site-nav__char,
+	body.home-v2.home-oval .footer-v2__links a:focus-visible .site-nav__char,
+	body.site-v2:not(.home-v2) .footer-v2__links a:hover .site-nav__char,
+	body.site-v2:not(.home-v2) .footer-v2__links a:focus-visible .site-nav__char {
+		animation: none;
+		filter: none;
 	}
 
-	body.home-v2.home-oval .footer-v2__links a:hover .footer-v2__label > span,
-	body.home-v2.home-oval .footer-v2__links a:focus-visible .footer-v2__label > span,
-	body.site-v2:not(.home-v2) .footer-v2__links a:hover .footer-v2__label > span,
-	body.site-v2:not(.home-v2) .footer-v2__links a:focus-visible .footer-v2__label > span {
-		transform: none;
+	body.home-v2.home-oval .footer-v2__links a:hover .footer-v2__label,
+	body.home-v2.home-oval .footer-v2__links a:focus-visible .footer-v2__label,
+	body.site-v2:not(.home-v2) .footer-v2__links a:hover .footer-v2__label,
+	body.site-v2:not(.home-v2) .footer-v2__links a:focus-visible .footer-v2__label {
 		text-decoration: underline;
 		text-underline-offset: 2px;
 	}
 }
+
+// The clock sits on the right edge. The slider hangs under it, aligned to
+// that edge so it stays on screen, and only while the time is hovered or focused.
+.day-scrub {
+	position: relative;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	color: var(--day-ink);
+	user-select: none;
+
+	@include phone {
+	}
+}
+
+.day-scrub .day-scrub__clock {
+	position: relative;
+	z-index: 1;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--day-muted);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	cursor: pointer;
+
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: 3px;
+		border-radius: 4px;
+	}
+
+	@include phone {
+		gap: 3px;
+	}
+
+	@media (max-width: 349px) {
+		gap: 3px;
+		letter-spacing: -0.03em;
+
+		&:focus-visible {
+			outline-offset: 2px;
+		}
+	}
+}
+
+// One drawing. home-day.js morphs the disc, the mask bite, and the rays
+// on the same 680ms smootherstep as the theme. Noon coordinates live in
+// the markup for the first paint, before that script runs.
+.day-scrub__time,
+.day-scrub__sky {
+	color: inherit;
+}
+
+.day-scrub__sky {
+	display: grid;
+	flex: none;
+	width: 16px;
+	height: 16px;
+
+	@include phone {
+		width: 13px;
+		height: 13px;
+	}
+}
+
+.day-scrub__icon {
+	grid-area: 1 / 1;
+	display: block;
+	width: inherit;
+	height: inherit;
+}
+
+// The panel stays flush with the clock and does not move. It used to rise 4px
+// as it opened, and that gap sat outside the clock, so a quick move down left
+// the hover and the slider closed before the pointer arrived. The track still
+// eases up. The clock stays above the panel so the time remains the click target.
+.day-scrub__panel {
+	position: absolute;
+	z-index: 0;
+	top: 100%;
+	right: 0;
+	width: 200px;
+	padding-top: 8px;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1);
+
+	@include phone {
+		width: #{"min(180px, calc(100vw - 48px))"};
+	}
+}
+
+.day-scrub:focus-within .day-scrub__panel,
+.day-scrub.is-open .day-scrub__panel,
+.day-scrub.is-dragging .day-scrub__panel {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.day-scrub:hover .day-scrub__panel {
+		opacity: 1;
+		pointer-events: auto;
+	}
+}
+
+// On a wide screen the track is much wider than the time and hangs to its
+// left. Overlap that corner so a move toward the track does not leave the
+// control. The extra padding keeps the track where it was. Narrow widths
+// skip this so the bridge cannot sit on Resume or Contact.
+@media (hover: hover) and (pointer: fine) and (min-width: 720px) {
+	.day-scrub__panel {
+		top: calc(100% - 22px);
+		padding-top: 30px;
+	}
+}
+
+.day-scrub__track {
+	position: relative;
+	translate: 0 4px;
+	transition: translate 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.day-scrub:focus-within .day-scrub__track,
+.day-scrub.is-open .day-scrub__track,
+.day-scrub.is-dragging .day-scrub__track {
+	translate: 0 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.day-scrub:hover .day-scrub__track {
+		translate: 0 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.day-scrub__track {
+		translate: 0 0;
+		transition: none;
+	}
+}
+
+.day-scrub__range {
+	display: block;
+	width: 100%;
+	height: 28px;
+	margin: 0;
+	padding: 0;
+	background: transparent;
+	cursor: pointer;
+	touch-action: none;
+	-webkit-appearance: none;
+	appearance: none;
+
+	&:focus {
+		outline: none;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: 3px;
+		border-radius: 6px;
+	}
+}
+
+// Sits on the real current time once the thumb has moved clear of it.
+.day-scrub__now {
+	position: absolute;
+	z-index: 1;
+	top: 1px;
+	left: calc(7px + (100% - 14px) * var(--now, 0));
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	transform: translate(-50%, -50%);
+	cursor: pointer;
+
+	&::before {
+		content: "";
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		width: 2px;
+		height: 10px;
+		border-radius: 999px;
+		background: #fff;
+		box-shadow: 0 0 0 1px #1a1a1a;
+		transform: translate(-50%, -50%);
+	}
+
+	&:hover::before,
+	&:focus-visible::before {
+		height: 12px;
+	}
+
+	&:focus {
+		outline: none;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: 2px;
+		border-radius: 4px;
+	}
+
+	@supports (-moz-orient: inline) {
+		top: 14px;
+	}
+}
+
+.day-scrub__range::-webkit-slider-runnable-track {
+	height: 2px;
+	border-radius: 999px;
+	background: linear-gradient(
+		90deg,
+		#101218 0%,
+		#12141c 15%,
+		#d7e3f1 22%,
+		#f6eee6 32%,
+		#ffffff 46%,
+		#ffffff 60%,
+		#f3c3a0 70%,
+		#fff2e5 78%,
+		#1a1822 86%,
+		#1a1822 96%,
+		#12141c 100%
+	);
+}
+
+.day-scrub__range::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 14px;
+	height: 14px;
+	margin-top: -6px;
+	border: 1.5px solid #1a1a1a;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+.day-scrub__range::-moz-range-track {
+	height: 2px;
+	border: 0;
+	border-radius: 999px;
+	background: linear-gradient(
+		90deg,
+		#101218 0%,
+		#12141c 15%,
+		#d7e3f1 22%,
+		#f6eee6 32%,
+		#ffffff 46%,
+		#ffffff 60%,
+		#f3c3a0 70%,
+		#fff2e5 78%,
+		#1a1822 86%,
+		#1a1822 96%,
+		#12141c 100%
+	);
+}
+
+.day-scrub__range::-moz-range-thumb {
+	width: 14px;
+	height: 14px;
+	border: 1.5px solid #1a1a1a;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+@media (forced-colors: active) {
+	.day-scrub__range::-webkit-slider-runnable-track,
+	.day-scrub__range::-moz-range-track {
+		background: CanvasText;
+	}
+
+	.day-scrub__range::-webkit-slider-thumb,
+	.day-scrub__range::-moz-range-thumb {
+		background: Canvas;
+		border: 2px solid CanvasText;
+		box-shadow: none;
+	}
+
+	.day-scrub__now::before {
+		background: CanvasText;
+		box-shadow: none;
+	}
+}
+
