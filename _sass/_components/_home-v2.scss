@@ -1623,7 +1623,9 @@ body.site-v2:not(.home-v2) .footer-v2__label .site-nav__char {
 .day-scrub__now {
 	position: absolute;
 	z-index: 1;
-	top: 1px;
+	// The native track is centered in the 28px input. A top edge of 1px
+	// parked the tick above that line in every browser except Firefox.
+	top: 50%;
 	left: calc(7px + (100% - 14px) * var(--now, 0));
 	width: 16px;
 	height: 16px;
@@ -1660,10 +1662,6 @@ body.site-v2:not(.home-v2) .footer-v2__label .site-nav__char {
 		outline: 2px solid var(--day-ink);
 		outline-offset: 2px;
 		border-radius: 4px;
-	}
-
-	@supports (-moz-orient: inline) {
-		top: 14px;
 	}
 }
 

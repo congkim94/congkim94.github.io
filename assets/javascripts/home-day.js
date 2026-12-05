@@ -602,7 +602,37 @@
 			if (!scrub.classList.contains("is-open")) return;
 			if (scrub.contains(event.target)) return;
 			scrub.classList.remove("is-open");
+			// The clock stays focused after the tap that opened it, and
+			// :focus-within would keep the track on screen.
+			if (coarse.matches) releaseFocus();
 		});
+
+		// A swipe that starts on the clock still scrolls the page. Close the
+		// track once that scroll is real, but not while the thumb is down.
+		var scrubbingRange = false;
+		if (input) {
+			input.addEventListener("pointerdown", function () {
+				scrubbingRange = true;
+			});
+		}
+		function endRangeScrub() {
+			scrubbingRange = false;
+		}
+		document.addEventListener("pointerup", endRangeScrub);
+		document.addEventListener("pointercancel", endRangeScrub);
+		var lastScrollY = window.scrollY;
+		window.addEventListener("scroll", function () {
+			var y = window.scrollY;
+			if (!coarse.matches || scrubbingRange) {
+				lastScrollY = y;
+				return;
+			}
+			if (Math.abs(y - lastScrollY) < 8) return;
+			lastScrollY = y;
+			if (!scrub.classList.contains("is-open") && !scrub.matches(":focus-within")) return;
+			scrub.classList.remove("is-open");
+			releaseFocus();
+		}, { passive: true });
 
 		// A drag focuses the range, and that focus would keep the panel open
 		// after the pointer leaves. Hold it only while the button is down,
