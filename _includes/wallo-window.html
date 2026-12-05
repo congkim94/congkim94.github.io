@@ -2,7 +2,7 @@
 	<div class="wallo-window__frame" role="dialog" aria-modal="true" aria-labelledby="wallo-title" tabindex="-1">
 		<div class="wallo-window__scroll">
 			<div class="wallo-window__bar">
-				<button type="button" class="wallo-window__close" data-case-close>Close</button>
+				<button type="button" class="type-cta wallo-window__close" data-case-close>Close</button>
 			</div>
 			{% include wallo.html %}
 		</div>
@@ -13,7 +13,7 @@
 	<div class="wallo-window__frame" role="dialog" aria-modal="true" aria-labelledby="travel-title" tabindex="-1">
 		<div class="wallo-window__scroll">
 			<div class="wallo-window__bar">
-				<button type="button" class="wallo-window__close" data-case-close>Close</button>
+				<button type="button" class="type-cta wallo-window__close" data-case-close>Close</button>
 			</div>
 			{% include travel.html %}
 		</div>
@@ -67,12 +67,12 @@
 	}
 
 	function pathOf(win) {
-		return win.getAttribute("data-case-path") || ("/" + keyOf(win) + "/");
+		return win.getAttribute("data-case-path") || ("/" + keyOf(win) +"/");
 	}
 
 	function onPath(win) {
 		var path = pathOf(win);
-		if (path.slice(-1) === "/") return location.pathname.indexOf("/" + keyOf(win)) !== -1;
+		if (path.slice(-1) ==="/") return location.pathname.indexOf("/" + keyOf(win)) !== -1;
 		return location.pathname === path;
 	}
 
@@ -81,9 +81,9 @@
 		document.body.classList.toggle("is-case-open", on);
 	}
 
-	var EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+	var EASE_OUT ="cubic-bezier(0.23, 1, 0.32, 1)";
 	var FRAME_MS = 260;
-	var FRAME_HIDDEN = "scale(0.45)";
+	var FRAME_HIDDEN ="scale(0.45)";
 
 	function reducedMotion() {
 		return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -98,7 +98,7 @@
 	}
 
 	function morphs() {
-		return !reducedMotion() && !isPhone() && typeof Element.prototype.animate === "function";
+		return !reducedMotion() && !isPhone() && typeof Element.prototype.animate ==="function";
 	}
 
 	function frameOf(win) {
@@ -114,14 +114,14 @@
 	// toward the cover it belongs to. Offsets ignore the in-flight transform.
 	function coverOrigin(win, frame) {
 		var tile = document.querySelector('main [data-case-open="' + keyOf(win) + '"]');
-		if (!tile) return "50% 50%";
+		if (!tile) return"50% 50%";
 		var t = tile.getBoundingClientRect();
 		var w = win.getBoundingClientRect();
 		var x = (t.left + t.right) / 2 - w.left - frame.offsetLeft;
 		var y = (t.top + t.bottom) / 2 - w.top - frame.offsetTop;
 		x = Math.min(Math.max(x, 0), frame.offsetWidth);
 		y = Math.min(Math.max(y, 0), frame.offsetHeight);
-		return x + "px " + y + "px";
+		return x +"px" + y +"px";
 	}
 
 	// Opening and closing are the same motion in reverse. Each starts from the
@@ -136,9 +136,9 @@
 		var animation = frame.animate(
 			{
 				opacity: [from.opacity, opening ? 1 : 0],
-				transform: [from.transform, opening ? "none" : FRAME_HIDDEN]
+				transform: [from.transform, opening ?"none" : FRAME_HIDDEN]
 			},
-			{ duration: FRAME_MS, easing: EASE_OUT, fill: "forwards" }
+			{ duration: FRAME_MS, easing: EASE_OUT, fill:"forwards" }
 		);
 		win._motion = [animation];
 		return animation.finished.then(function () {
@@ -174,10 +174,10 @@
 		win.classList.add("is-open");
 		if (morphs()) animateFrame(win, true).catch(function () {});
 		focusDialog(win);
-		if (keyOf(win) === "wallo") startWallo(win);
+		if (keyOf(win) ==="wallo") startWallo(win);
 		else videos(win, true);
 		if (!fromHistory && !onPath(win)) {
-			history.pushState({ case: keyOf(win) }, "", pathOf(win));
+			history.pushState({ case: keyOf(win) },"", pathOf(win));
 		}
 	}
 
@@ -189,7 +189,7 @@
 		win.classList.remove("is-open");
 		if (!fromHistory && onPath(win)) {
 			if (history.state && history.state.case === keyOf(win)) history.back();
-			else history.pushState({ case: false }, "", "/");
+			else history.pushState({ case: false },"","/");
 		}
 
 		function finish() {
@@ -200,7 +200,7 @@
 				setOpenClass(false);
 				setInert(false);
 			}
-			if (opener && typeof opener.focus === "function") opener.focus();
+			if (opener && typeof opener.focus ==="function") opener.focus();
 		}
 
 		if (morphs()) {
@@ -215,7 +215,7 @@
 
 		var frame = frameOf(win);
 		function onEnd(event) {
-			if (event.target !== frame || event.animationName !== "wallo-sheet-out") return;
+			if (event.target !== frame || event.animationName !=="wallo-sheet-out") return;
 			frame.removeEventListener("animationend", onEnd);
 			finish();
 		}
@@ -240,7 +240,7 @@
 	});
 
 	document.addEventListener("keydown", function (event) {
-		if (event.key !== "Escape") return;
+		if (event.key !=="Escape") return;
 		var openWin = windows.filter(function (win) { return !win.hidden; })[0];
 		if (!openWin) return;
 		event.preventDefault();
@@ -259,7 +259,7 @@
 		if (win.hidden) return;
 		setOpenClass(true);
 		setInert(true);
-		if (keyOf(win) === "wallo") startWallo(win);
+		if (keyOf(win) ==="wallo") startWallo(win);
 		else videos(win, true);
 		focusDialog(win);
 	});

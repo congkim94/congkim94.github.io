@@ -29,16 +29,10 @@
 
 h1 {
     padding-top: 80px;
-    font-family: $font-sans;
-    font-weight: 560;
-    font-style: normal;
-    font-size: 2.625rem;
     @include tablet1 {
-        font-size: 2.375rem;
     }
 
     @include phone {
-        font-size: 1.75rem;
     }
 }
 }
@@ -53,25 +47,11 @@ h1 {
 
     h1 {
     padding: 80px 0;
-    font-family: $font-sans;
-    font-weight: 560;
-    font-style: normal;
-    font-size: 2.625rem;
-    @include tablet1 {
-        font-size: 2.375rem;;
-    }
-
-    @include phone {
-        font-size: 1.75rem;
-    }
 }
     .project-section-title {
         h2 {
-            font-family: $font-sans;
-            font-size: 2.625rem;
 
             @include phone {
-                font-size: 1.75rem;
             }
             span {
                 background-color: #df9e85;
@@ -84,48 +64,36 @@ h1 {
     }
 
     h3 {
-        font-size: 2rem;
         margin-top: 0;
         margin-bottom: 15px;
-        font-weight: 600;
         @include phone {
-            font-size: 1.5rem;
         }
     }
 
     h4 {
-        color: #b5b5b5;
-        font-size: 1rem;
+        color: #5c5c5c;
         margin-bottom: 15px;
     }
 
     h5 {
-        font-size: 1.375rem;
-        font-weight: 700;
         margin-bottom: 15px;
         margin-top: 20px;
 
     }
 
     p {
-        font-size: 1.125rem;
-        line-height: 30px;
         margin: 0;
         @include tablet1 {
             width: 80%;
         }
         @include phone {
-            font-size: 1rem;
         }
     }
 
     ul {
         list-style: none;
         padding: 0;
-        font-size: 1.125rem;
-        line-height: 30px;
         @include phone {
-            font-size: 1rem;
             margin-top: 10px;
         }
 
@@ -153,14 +121,9 @@ h1 {
     }
 
     p {
-        font-family: $font-sans;
-        font-size: 1.5rem;
-        font-weight: 500;
         text-align: center;
-        line-height: 140%;
 
         @include phone {
-            font-size: 1.125em;
             width: 90%;
         }
     }

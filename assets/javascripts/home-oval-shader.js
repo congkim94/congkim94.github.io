@@ -8,9 +8,23 @@ if (canvas && hero && navigator.gpu && motionOk) {
 	canvas.style.width = "100%";
 	canvas.style.height = "100%";
 
+	const gradientId = "idmnj829dad4e2znhfh";
+	let shader;
+	const applyDayTheme = (colors) => {
+		if (!shader || !colors) return;
+		shader.update(gradientId, {
+			colorA: colors.paper,
+			colorB: colors.paperB,
+			colorC: colors.warmth,
+			colorD: colors.paperD,
+			colorE: colors.highlight,
+		});
+	};
+	window.addEventListener("oval-day-theme", (event) => applyDayTheme(event.detail));
+
 	try {
 		const { createShader } = await import("./shaders-js.js?v=2");
-		const shader = await createShader(canvas, {
+		shader = await createShader(canvas, {
 			components: [
 				{
 					type: "MultiPointGradient",
@@ -82,6 +96,8 @@ if (canvas && hero && navigator.gpu && motionOk) {
 		window.addEventListener("pagehide", function () {
 			shader.destroy();
 		});
+
+		applyDayTheme(window.__ovalDayTheme);
 	} catch (error) {
 		console.warn("Oval watercolor shader unavailable.", error);
 	}

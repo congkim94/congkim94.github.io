@@ -1,331 +1,332 @@
-///BASE STYLE///
-.project-section-title {
-    grid-column: 4 / span 6;
-
-    @include tablet {
-        grid-column: 3 / span 8;
-    }
-    @include tablet1 {
-        grid-column: 3 / span 8;
-    }
+// The case study rides the same day themes as the homepage. The cover
+// uses the tile color, and the lockup is a mask so it recolors with the sky.
+html:has(body.site-v2 .ds),
+body.site-v2:has(.ds) {
+	background-color: var(--day-page);
+	background-image: none;
+	scrollbar-color: color-mix(in srgb, var(--day-ink) 35%, transparent) transparent;
+	caret-color: var(--day-ink);
 }
 
-.project-section-content {
-    margin-left: auto;
-    margin-right: auto;
-    grid-column: 4 / span 6;
-    display: grid;
-
-    @include tablet {
-        grid-column: 3 / span 8;
-    }
-
-    @include tablet1 {
-        grid-column: 3 / span 8;
-    }
+html[data-time-of-day="evening"]:has(body.site-v2 .ds),
+html[data-time-of-day="evening"] body.site-v2:has(.ds) {
+	background-image: linear-gradient(180deg, var(--day-sky) 0px, var(--day-page) 280px);
+	background-repeat: no-repeat;
 }
 
-#ds-header{
-
-    h1 {
-        padding-top: 80px;
-        font-family: $font-sans;
-        font-weight: 560;
-        font-style: normal;
-        font-size: 4rem;
-        text-align: center;
-        @include tablet1 {
-            font-size: 2.375rem;
-        }
-    
-        @include phone {
-            font-size: 1.75rem;
-        }
-    }
-    }
-    
-    
-    #ds-content {
-        @include phone {
-            padding: 0 16px;
-            margin: auto;
-        }
-    
-        h1 {
-        padding: 80px 0;
-        font-family: $font-sans;
-        font-weight: 560;
-        font-style: normal;
-        font-size: 2.625rem;
-        @include tablet1 {
-            font-size: 2.375rem;;
-        }
-    
-        @include phone {
-            font-size: 1.75rem;
-        }
-    }
-        .project-section-title {
-            h2 {
-                font-family: $font-sans;
-                font-size: 2.625rem;
-    
-                @include phone {
-                    font-size: 1.75rem;
-                }
-                span {
-                    background-color: #FFCD00;
-                    height: 5px;
-                    display: block;
-                    width: 15%;
-                    margin-top: 5px;
-                }
-            }
-        }
-    
-        h3 {
-            font-size: 2rem;
-            margin-top: 0;
-            margin-bottom: 15px;
-            font-weight: 600;
-            @include phone {
-                font-size: 1.5rem;
-            }
-        }
-    
-        h4 {
-            color: #b5b5b5;
-            font-size: 1rem;
-            margin-bottom: 8px;
-
-            @include phone {
-                font-size: .8rem;}
-        }
-    
-        h5 {
-            font-size: 1.375rem;
-            font-weight: 700;
-            margin-bottom: 15px;
-            margin-top: 20px;
-    
-        }
-    
-        p {
-            font-size: 1.125rem;
-            line-height: 30px;
-            margin: 0;
-            @include tablet1 {
-                width: 80%;
-            }
-            @include phone {
-                font-size: 1rem;
-            }
-        }
-    
-        ul {
-            list-style: none;
-            padding: 0;
-            font-size: 1.125rem;
-            line-height: 30px;
-            @include phone {
-                font-size: 1rem;
-                margin-top: 10px;
-            }
-    
-            li {
-                margin-bottom: 10px;
-                @include phone {
-                    margin-bottom: 0;
-                }
-            }
-        }
-    }
-
-    ///HEADER////
-
-#ds-header {
-    background-color: #FFCD00;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding-right: 20%;
-    padding-left: 20%;
-    height: 90vh;
-    position: relative;
-
-    @include phone {
-        height: 60vh;
-        padding: 16px;
-    }
-    
-    h1{
-        margin: 0;
-        padding: 0;
-        color: black;
-    }
-
-    img{
-        position: absolute;
-        bottom: 12px;
-        width: 180px;
-        @include phone {
-            width: 140px;
-            
-        }
-       
-    }
-
-
-
+body.site-v2:has(.ds) {
+	color: var(--day-ink);
 }
 
-///PROJECT OVERVIEW///
-
-#ds-overview {
-    display: grid;
-    grid-template-columns: repeat(12, 1fr);
-    grid-gap: 10px;
-    margin: auto;
-    margin-top: 80px;
-    margin-bottom: 50px;
-
-    @include phone {
-        display: block;
-    }
-
-
-    .project-section-content {
-
-        .overview-text {
-            margin-bottom: 30px;
-        }
-
-
-        .project-background {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            margin-top: 20px;
-
-            @include phone {
-                
-            }
-        }
-    }
+body.site-v2:has(.ds) main {
+	background-color: transparent;
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+	color: var(--day-ink);
 }
 
-///PROJECT OVERVIEW END///
-
-//// RESEARCH PHASE /////
-
-#ds-research-phase {
-    display: grid;
-    grid-template-columns: repeat(12, 1fr);
-    grid-gap: 10px;
-    margin: auto;
-    margin-bottom: 100px;
-
-    @include phone {
-        display: block;
-    }
-
-
-    .competitors-homepage {
-        margin-top: 30px;
-        margin-bottom: 50px;
-        grid-column: 3 / span 8;
-        display: flex;
-        justify-content: space-between;
-
-        img {
-            width: 25%;
-        }
-    }
-
-
-    ul {
-        margin: 10px 20px;
-        margin-bottom: 20px;
-
-        li {
-            list-style-image: url(../images/design-system/bulletpoints.jpg);
-        }
-    }
-
+body.site-v2:has(.ds) ::selection {
+	background-color: var(--day-ink);
+	color: var(--day-page);
 }
 
-//// RESEARCH PHASE END /////
+// Same frame as the Adaptable Experience cover: inset to the back button
+// and the clock, short enough to fit under the nav.
+.ds-hero {
+	--cover-inset: 24px;
+	position: relative;
+	top: auto;
+	left: auto;
+	z-index: auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	width: calc(100% - var(--cover-inset) * 2);
+	height: #{'min(calc((100vw - var(--cover-inset) * 2) * 1626 / 2880), calc(100svh - 80px))'};
+	margin: 56px var(--cover-inset) 0;
+	padding: 0 12%;
+	overflow: hidden;
+	background-color: var(--day-tile);
+	container-type: inline-size;
 
+	@include tablet1 {
+		--cover-inset: 16px;
+		margin-top: 48px;
+	}
 
-//// DESIGN TOKEN /////
+	@include phone {
+		--cover-inset: 12px;
+		height: 60vh;
+		margin-top: 44px;
+		padding: 16px;
+	}
 
-#design-token {
-    display: grid;
-    grid-template-columns: repeat(12, 1fr);
-    grid-gap: 10px;
-    margin: auto;
-    margin-bottom: 100px;
+	h1 {
+		position: relative;
+		z-index: 1;
+		width: 100%;
+		margin: 0;
+		padding: 0;
+		color: var(--day-on-tile);
+		text-align: center;
+		text-wrap: balance;
 
-    @include phone {
-        display: block;
-    }
+		@include tablet1 {
+		}
 
-    .project-section-content{
-        img{
-            margin-top: 40px;
-            margin-bottom: 40px;
-            width: 100%;
-        }
-    }
-
-
-    .theming {
-        grid-column: 4 / span 6;
-        width: 100%;
-        margin-top: 50px;
-        @include tablet {
-            grid-column: 3 / span 8;
-        }
-    
-        @include tablet1 {
-            grid-column: 3 / span 8;
-        }
-    }
-
+		@include phone {
+		}
+	}
 }
 
-//// DESIGN TOKEN END /////
+.ds-hero__mark {
+	position: absolute;
+	right: 0;
+	bottom: 12px;
+	left: 0;
+	display: grid;
+	place-items: center;
 
-//// NEXT STEPS /////
+	&::before {
+		content: "";
+		width: 180px;
+		aspect-ratio: 394 / 118;
+		background-color: var(--day-on-tile);
+		mask-image: url("/assets/images/home-v2/bento/ds-mark.svg?v=1");
+		mask-repeat: no-repeat;
+		mask-position: center;
+		mask-size: contain;
+		mask-mode: alpha;
+		-webkit-mask-image: url("/assets/images/home-v2/bento/ds-mark.svg?v=1");
+		-webkit-mask-repeat: no-repeat;
+		-webkit-mask-position: center;
+		-webkit-mask-size: contain;
+	}
 
-#next-steps {
-    display: grid;
-    grid-template-columns: repeat(12, 1fr);
-    grid-gap: 10px;
-    margin: auto;
-    margin-bottom: 100px;
-
-    @include phone {
-        display: block;
-    }
-
-    img {
-
-        margin-top: 50px;
-        margin-bottom: 50px;
-        width: 100%     ;
-    }
-
-    .paragraphs{
-        margin-top: 40px;
-        display: flex;
-        flex-direction: column;
-        row-gap: 40px;
-    }
-
+	@include phone {
+		&::before {
+			width: 140px;
+		}
+	}
 }
 
+.ds-figure {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: 12px;
+}
 
-//// NEXT STEPS END /////
+// Brand tokens converge on one library, then on page templates.
+// The case column stays narrow, so the path reads top to bottom.
+.ds-map {
+	--ds-line: color-mix(in srgb, var(--day-on-tile) 75%, transparent);
+	position: relative;
+	margin: 0;
+	padding: 16px;
+	border-radius: 12px;
+	background: var(--day-tile);
+
+	:is(p, span, li) {
+		color: inherit;
+	}
+}
+
+.ds-map__caption {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.ds-map__system {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 4px;
+}
+
+.ds-map__brands {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ds-map__brand {
+	display: grid;
+	grid-template-columns: auto 18px minmax(0, 1fr);
+	gap: 8px;
+	align-items: center;
+	position: relative;
+}
+
+.ds-map__tokens {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	color: var(--day-on-tile-muted);
+
+	.type-body-sm {
+		color: var(--day-on-tile-muted);
+	}
+}
+
+.ds-map__grid {
+	display: grid;
+	grid-template-columns: 12px 12px;
+	gap: 3px;
+}
+
+.ds-map__grid span {
+	width: 12px;
+	height: 12px;
+	border-radius: 2px;
+	background: var(--brand);
+
+	&:nth-child(1) {
+		background: color-mix(in srgb, var(--brand) 72%, black);
+	}
+
+	&:nth-child(3) {
+		background: color-mix(in srgb, var(--brand) 78%, white);
+	}
+
+	&:nth-child(4) {
+		background: color-mix(in srgb, var(--brand) 52%, white);
+	}
+}
+
+.ds-map__arrow,
+.ds-map__bus,
+.ds-map__to-pages {
+	position: relative;
+	background: var(--ds-line);
+}
+
+.ds-map__arrow {
+	width: 18px;
+	height: 1px;
+}
+
+.ds-map__arrow::after,
+.ds-map__bus span,
+.ds-map__to-pages span {
+	content: "";
+	position: absolute;
+	width: 6px;
+	height: 6px;
+	border-top: 1px solid var(--ds-line);
+	border-right: 1px solid var(--ds-line);
+}
+
+.ds-map__arrow::after {
+	top: 50%;
+	right: 0;
+	transform: translateY(-50%) rotate(45deg);
+}
+
+.ds-map__identity,
+.ds-map__library,
+.ds-map__pages {
+	min-width: 0;
+}
+
+.ds-map__identity {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 8px 10px;
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--brand) 22%, var(--day-page));
+	color: var(--day-ink);
+
+	.type-body {
+		color: var(--day-ink);
+	}
+
+	.type-body-sm {
+		color: color-mix(in srgb, var(--day-ink) 90%, var(--day-page));
+	}
+}
+
+.ds-map__library,
+.ds-map__pages {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 14px;
+	border: 1px solid color-mix(in srgb, var(--day-on-tile) 22%, transparent);
+	border-radius: 12px;
+	background: var(--day-page);
+	color: var(--day-ink);
+
+	p {
+		margin: 0;
+	}
+
+	p.type-body-sm {
+		color: var(--day-muted);
+	}
+}
+
+body.site-v2 .ds .ds-map__library p.type-body-sm,
+body.site-v2 .ds .ds-map__pages p.type-body-sm {
+	color: var(--day-muted);
+}
+
+.ds-map__bus,
+.ds-map__to-pages {
+	width: 1px;
+	height: 22px;
+	margin-inline: auto;
+	background: transparent;
+}
+
+.ds-map__bus::before,
+.ds-map__to-pages::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: 6px;
+	left: 0;
+	width: 1px;
+	background: var(--ds-line);
+}
+
+.ds-map__bus span,
+.ds-map__to-pages span {
+	bottom: 1px;
+	left: 0;
+	transform: translateX(-2.5px) rotate(135deg);
+}
+
+.ds-map__sheets {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 6px;
+}
+
+.ds-map__sheets span {
+	height: 22px;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--day-warmth) 42%, var(--day-page));
+
+	html[data-time-of-day="dawn"] & {
+		background: color-mix(in srgb, var(--day-muted) 55%, white);
+	}
+
+	&:nth-child(n + 5) {
+		grid-column: span 2;
+		height: 28px;
+	}
+}

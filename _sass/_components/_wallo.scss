@@ -7,7 +7,7 @@
 	width: 100%;
 	margin: 0;
 	padding: 88px 24px 96px;
-	color: #272727;
+	color: var(--day-ink);
 
 	@include tablet1 {
 		padding: 80px 16px 48px;
@@ -18,16 +18,14 @@
 	}
 }
 
-.wallo :is(h1, h2, p, button) {
+.wallo :is(h1, h2, p, button, span, div) {
 	color: inherit;
 }
 
 body.site-v2 .wallo h1 {
-	font-weight: 500;
 }
 
 body.site-v2 .wallo h2 {
-	font-weight: 500;
 }
 
 .wallo__intro {
@@ -65,30 +63,17 @@ body.site-v2 .wallo h2 {
 
 .wallo__kicker {
 	margin: 0;
-	color: #707070;
-	font-size: 14px;
-	font-weight: 450;
-	line-height: 20px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 14, "slnt" 0, "wdth" 100, "wght" 450;
+	color: var(--day-muted);
 }
 
 .wallo h1 {
 	margin: 0;
-	font-size: 40px;
-	font-weight: 500;
-	line-height: 48px;
-	letter-spacing: -0.8px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 40, "slnt" 0, "wdth" 100, "wght" 500;
 }
 
 .wallo .wallo__hint {
 	display: none;
 	margin: 0 0 0 auto;
-	color: #707070;
-	font-size: 14px;
-	font-weight: 500;
-	line-height: 20px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 14, "slnt" 0, "wdth" 100, "wght" 500;
+	color: var(--day-muted);
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -109,7 +94,7 @@ body.site-v2 .wallo h2 {
 	scroll-snap-type: x mandatory;
 	scroll-padding-inline: 4px;
 	scrollbar-width: thin;
-	scrollbar-color: rgba(39, 39, 39, 0.35) transparent;
+	scrollbar-color: color-mix(in srgb, var(--day-ink) 35%, transparent) transparent;
 }
 
 .wallo__section {
@@ -195,25 +180,15 @@ body.site-v2 .wallo h2 {
 }
 
 .wallo .wallo__copy p {
-	color: #707070;
-	font-weight: 380;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 14, "slnt" 0, "wdth" 100, "wght" 380;
+	color: var(--day-muted);
 }
 
 .wallo h2 {
 	margin: 0;
-	font-size: 14px;
-	font-weight: 500;
-	line-height: 20px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 14, "slnt" 0, "wdth" 100, "wght" 500;
 }
 
 .wallo p {
 	margin: 0;
-	font-size: 14px;
-	font-weight: 430;
-	line-height: 20px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 14, "slnt" 0, "wdth" 100, "wght" 430;
 }
 
 .wallo p:last-child {
@@ -221,9 +196,6 @@ body.site-v2 .wallo h2 {
 }
 
 .wallo__intro p {
-	font-size: 14px;
-	line-height: 22px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 14, "slnt" 0, "wdth" 100, "wght" 430;
 }
 
 .wallo__meta {
@@ -238,12 +210,8 @@ body.site-v2 .wallo h2 {
 	display: inline-block;
 	padding: 2px 8px;
 	border-radius: 999px;
-	background-color: #f0eeeb;
-	color: #272727;
-	font-size: 13px;
-	font-weight: 500;
-	line-height: 20px;
-	font-variation-settings: "GRAD" 0, "ROND" 0, "opsz" 13, "slnt" 0, "wdth" 100, "wght" 500;
+	background-color: var(--day-tile);
+	color: var(--day-on-tile);
 }
 
 .wallo-shot {
@@ -315,7 +283,10 @@ body.is-case-open {
 // The left column is tinted edge to edge: 24px of page padding, the column,
 // then 32px before the tint stops and 40px more before the story starts.
 // Both the frame and its sticky bar paint it, so it runs the full height.
-$case-surface: linear-gradient(to right, #faf9f8 calc(var(--case-side, -56px) + 56px), #fff 0);
+// The tint is a step from the page toward the tile, so Day stays near the
+// original warm white and every other hour uses that theme's surfaces.
+// Sunset is the exception: its page and tile are almost the same peach, so
+// the sidebar deepens toward the muted warm stone instead of the orange light.
 
 @media (min-width: #{$screen-md1}) {
 	.wallo-window[data-case="travel"] {
@@ -332,18 +303,28 @@ $case-surface: linear-gradient(to right, #faf9f8 calc(var(--case-side, -56px) + 
 }
 
 .wallo-window {
+	--case-well: color-mix(in srgb, var(--day-tile) 34%, var(--day-page));
+	--case-surface: linear-gradient(to right, var(--case-well) calc(var(--case-side, -56px) + 56px), var(--day-page) 0);
 	position: fixed;
 	z-index: 30;
 	inset: 0;
 	display: flex;
 	padding: 20px;
 	box-sizing: border-box;
+	color: var(--day-ink);
+
+	// Sunset's page and tile are almost the same peach, so the usual step
+	// disappears. A little of the muted brown deepens the sidebar without
+	// pulling in the saturated orange light.
+	html[data-time-of-day="sunset"] & {
+		--case-well: color-mix(in srgb, var(--day-muted) 14%, var(--day-page));
+	}
 
 	&::before {
 		content: "";
 		position: absolute;
 		inset: 0;
-		background: rgba(39, 39, 39, 0.85);
+		background: color-mix(in srgb, var(--day-sky) 28%, rgba(20, 18, 16, 0.82));
 		pointer-events: none;
 		opacity: 0;
 		transition: opacity 260ms cubic-bezier(0.23, 1, 0.32, 1);
@@ -377,7 +358,7 @@ $case-surface: linear-gradient(to right, #faf9f8 calc(var(--case-side, -56px) + 
 	height: 100%;
 	overflow: hidden;
 	border-radius: 0;
-	background: $case-surface;
+	background: var(--case-surface);
 	box-shadow: 0 24px 80px rgba(0, 0, 0, 0.16);
 
 	@include phone {
@@ -437,6 +418,7 @@ $case-surface: linear-gradient(to right, #faf9f8 calc(var(--case-side, -56px) + 
 	min-height: 0;
 	overflow: auto;
 	overscroll-behavior: contain;
+	scrollbar-color: color-mix(in srgb, var(--day-ink) 35%, transparent) transparent;
 	container: case / inline-size;
 }
 
@@ -449,7 +431,7 @@ $case-surface: linear-gradient(to right, #faf9f8 calc(var(--case-side, -56px) + 
 	align-items: center;
 	justify-content: flex-end;
 	padding: 20px 24px 12px;
-	background: $case-surface;
+	background: var(--case-surface);
 
 	@include min-width-from($screen-md1) {
 		justify-content: flex-start;
@@ -473,16 +455,12 @@ $case-surface: linear-gradient(to right, #faf9f8 calc(var(--case-side, -56px) + 
 	padding: 0;
 	border: 0;
 	background: transparent;
-	color: #282828;
-	font-family: $font-sans;
-	font-size: 16px;
-	font-weight: 500;
-	line-height: 1.25;
+	color: var(--day-ink);
 	cursor: pointer;
 	caret-color: transparent;
 
 	&:focus-visible {
-		outline: 2px solid #282828;
+		outline: 2px solid var(--day-ink);
 		outline-offset: 3px;
 		border-radius: 4px;
 	}
@@ -510,6 +488,12 @@ $case-surface: linear-gradient(to right, #faf9f8 calc(var(--case-side, -56px) + 
 
 	.wallo-window .travel__intro {
 		top: 68px;
+	}
+
+	// The story column shares this scrollport. Paint the bar only over the
+	// sidebar so the story can travel up to the frame's top edge.
+	.wallo-window[data-case="travel"] .wallo-window__bar {
+		background: linear-gradient(to right, var(--case-well) calc(var(--case-side, -56px) + 56px), transparent 0);
 	}
 }
 

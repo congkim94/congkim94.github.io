@@ -56,30 +56,28 @@
 	}
 
 	.name {
-		font-family: starling, serif;
 		position: relative;
 		z-index: 2;
-		font-weight: 700;
-		line-height: 1;
-		font-style: normal;
-		font-size: 15vw;
 		padding: 80px 0;
 		margin: 0.1em;
-		font-style: italic;
 		visibility: hidden;
-
+		font-family: starling, "Iowan Old Style", Palatino, serif;
+		font-weight: 700;
+		font-style: italic;
+		font-size: 15vw;
+		line-height: 1;
+		text-wrap: balance;
 		color: transparent;
 		-webkit-text-stroke: 2px #ffcb78;
 
 
 		@include tablet1 {
 			padding:0;
-			line-height: 1;
 		}
 		@include phone {
-			font-size: 7.5rem;
 			padding-top: 50px;
 			padding-bottom: 0px;
+			font-size: 7.5rem;
 		}
 
 		@include mq-between($screen-tablet1-mid-min, $screen-tablet1-mid-max) {
@@ -88,7 +86,6 @@
 
 		@include mq-between($screen-s, $screen-header-short-max) {
 			font-size: 7.5rem;
-			line-height: 1;
 		}
 	}
 
@@ -108,44 +105,31 @@
 
 
 		.title {
-			font-family: "starling", serif;
-			font-style: normal;
-			font-size: 4.5vw;
 			margin: 0.1em;
 			margin-left: 0px;
-			font-weight: 200;
 
 			@include phone {
-				font-size: 2.5rem;
 			}
 
 			@include mq-between($screen-tablet1-mid-min, $screen-tablet1-mid-max) {
-				font-size: 3rem;
 			}
 		}
 
 		.bio {
-			font-size: 2vw;
-			font-weight: 400;
 			width: 100%;
-			line-height: 1.5;
 			margin-top: 10px;
 
 			@include tablet1 {
-				font-size: 1.2rem;
 			}
 
 			@include phone {
-				font-size: 1.125rem;
 				width: 100%;
 			}
 
 			@include mq-between($screen-tablet1-mid-min, $screen-tablet1-mid-max) {
-				font-size: 1.2rem;
 			}
 
 			@include mq-between($screen-s, $screen-header-short-max) {
-				font-size: 1.125rem;
 			}
 		}
 	}
