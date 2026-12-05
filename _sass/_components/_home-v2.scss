@@ -931,6 +931,22 @@ body.home-v2.home-oval .hero-oval__tagline {
 	}
 }
 
+// A return from another page skips the landing. Ease the finished page in
+// so it doesn't pop. Opacity only, so reduced motion keeps the same fade.
+html.oval-return body.home-v2.home-oval {
+	animation: oval-return-in 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes oval-return-in {
+	from {
+		opacity: 0;
+	}
+
+	to {
+		opacity: 1;
+	}
+}
+
 // Landing. Letters fade in from a blur; the last starts at 2.55s.
 // The glow, nav, cards, and footer start at 3.2s. flip.js drops .oval-landing after.
 html.oval-landing body.home-v2.home-oval .hero-oval:not(.is-flip-ready) .hero-oval__stage {
