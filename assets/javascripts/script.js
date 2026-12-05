@@ -12,11 +12,33 @@ runWhenDomReady(function () {
     return;
   }
   var scrollThresholdPx = 16;
+  var hideDeltaPx = 8;
+  var lastScrollY = window.scrollY;
+  var hidesOnScroll = siteHeader.classList.contains("site-nav");
+
   function syncNavScrollBackground() {
-    siteHeader.classList.toggle(
-      "is-scrolled",
-      window.scrollY > scrollThresholdPx
-    );
+    var y = Math.max(window.scrollY, 0);
+    var delta = y - lastScrollY;
+
+    siteHeader.classList.toggle("is-scrolled", y > scrollThresholdPx);
+
+    if (!hidesOnScroll) {
+      lastScrollY = y;
+      return;
+    }
+
+    if (y <= scrollThresholdPx) {
+      siteHeader.classList.remove("is-nav-hidden");
+      lastScrollY = y;
+      return;
+    }
+
+    // Ignore a twitch. Leaving lastScrollY in place lets the next event
+    // include that movement, so a steady scroll still crosses the threshold.
+    if (Math.abs(delta) < hideDeltaPx) return;
+
+    lastScrollY = y;
+    siteHeader.classList.toggle("is-nav-hidden", delta > 0);
   }
   syncNavScrollBackground();
   window.addEventListener("scroll", syncNavScrollBackground, { passive: true });

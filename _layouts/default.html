@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>Cong Kim</title>
-    <link href="/assets/stylesheets/main.css?v=289" rel="stylesheet">
+    <link href="/assets/stylesheets/main.css?v=291" rel="stylesheet">
     {% if page.oval or page.gate or page.day %}
     <script src="/assets/javascripts/home-day.js?v=50"></script>
     {% endif %}
@@ -43,7 +43,7 @@
 
     <script src="/assets/javascripts/TweenMax.min.js"></script>
     <script src="/assets/javascripts/anime.min.js"></script>
-    <script src="/assets/javascripts/script.js"></script>
+    <script src="/assets/javascripts/script.js?v=2"></script>
   </body>
   {% else %}
   <body class="site-v2{% if page.body_class %} {{ page.body_class }}{% endif %}">
@@ -63,7 +63,7 @@
     {% include wallo-window.html %}
     {% endif %}
 
-    <script src="/assets/javascripts/script.js"></script>
+    <script src="/assets/javascripts/script.js?v=2"></script>
   </body>
   {% endif %}
 </html>

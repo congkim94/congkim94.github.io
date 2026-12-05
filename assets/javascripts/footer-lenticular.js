@@ -21,9 +21,12 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
   const ORIENT_Y = 22;
   const ORIENT_DEAD = 2.5;
   const coarse = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+  // requestPermission exists on iOS. Don't also require a coarse pointer:
+  // iPad Safari in desktop mode still needs the prompt, and reports a fine pointer.
   const needsPermission =
-    coarse && typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function";
-  const canOrient = coarse && typeof DeviceOrientationEvent !== "undefined" && (window.isSecureContext || needsPermission);
+    typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function";
+  const canOrient =
+    typeof DeviceOrientationEvent !== "undefined" && (coarse || needsPermission) && (window.isSecureContext || needsPermission);
   const ADULT_ZOOM = 1.4;
   const ADULT_ORIGIN_X = 0.34;
   const ADULT_ORIGIN_Y = 0.45;
@@ -257,20 +260,37 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
     aimFromPoint(event.clientX, event.clientY);
   };
 
-  const onPointerDown = (event) => {
-    if (event.pointerType === "mouse") return;
-    // iOS only reveals device tilt after a tap. Ask on the portrait, then
-    // let the phone angle take over. Until permission, a drag still scrubs.
-    if (needsPermission && !orientationListening && !permissionAsked) {
-      permissionAsked = true;
-      DeviceOrientationEvent.requestPermission()
-        .then((state) => {
-          if (state === "granted") attachOrientation();
-        })
-        .catch(() => {});
+  // A touch pointerdown is not a user activation in Safari. Motion access
+  // only sticks when requestPermission runs from the click that follows the
+  // tap. Asking on pointerdown rejects, and latching that attempt meant every
+  // later tap skipped the prompt.
+  const askOrientation = () => {
+    if (!needsPermission || orientationListening || permissionAsked) return;
+    const activation = navigator.userActivation;
+    if (activation && !activation.isActive) return;
+    permissionAsked = true;
+    let pending;
+    try {
+      pending = DeviceOrientationEvent.requestPermission();
+    } catch (error) {
+      permissionAsked = false;
       return;
     }
+    pending
+      .then((state) => {
+        if (state === "granted") attachOrientation();
+      })
+      .catch(() => {
+        permissionAsked = false;
+      });
+  };
+
+  const onPointerDown = (event) => {
+    if (event.pointerType === "mouse") return;
     if (orientationOn) return;
+    try {
+      card.setPointerCapture(event.pointerId);
+    } catch (error) {}
     touching = true;
     demoOn = false;
     aimFromPoint(event.clientX, event.clientY);
@@ -378,6 +398,9 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     card.addEventListener("pointerdown", onPointerDown);
+    card.addEventListener("pointerup", endTouch);
+    card.addEventListener("pointercancel", endTouch);
+    card.addEventListener("click", askOrientation);
     window.addEventListener("pointerup", endTouch);
     window.addEventListener("pointercancel", endTouch);
     card.addEventListener("keydown", onKeyDown);
