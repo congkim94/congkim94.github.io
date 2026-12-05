@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>Cong Kim</title>
-    <link href="/assets/stylesheets/main.css?v=292" rel="stylesheet">
+    <link href="/assets/stylesheets/main.css?v=294" rel="stylesheet">
     {% if page.oval or page.gate or page.day %}
     <script src="/assets/javascripts/home-day.js?v=51"></script>
     {% endif %}
@@ -20,6 +20,25 @@
     {% endif %}
     <link rel="icon" type="image/png" href="/favicon.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    {% if page.oval %}
+    <script>
+      (function () {
+        var skip = false;
+        try {
+          var nav = performance.getEntriesByType("navigation")[0];
+          if (nav && nav.type === "back_forward") skip = true;
+          if (sessionStorage.getItem("oval-return") === "1") skip = true;
+          if (document.referrer) {
+            var from = new URL(document.referrer);
+            var path = from.pathname.replace(/\/+$/, "") || "/";
+            var home = path === "/" || path === "/index.html" || path === "/oval.html";
+            if (from.origin === location.origin && !home) skip = true;
+          }
+        } catch (e) {}
+        if (skip) document.documentElement.classList.add("oval-return");
+      })();
+    </script>
+    {% endif %}
     {% unless page.oval %}
     <script>
       try { sessionStorage.setItem("oval-return", "1"); } catch (e) {}
