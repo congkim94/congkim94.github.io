@@ -113,7 +113,7 @@ body.site-v2 .ae h1 {
 	color: var(--day-ink);
 }
 
-// The screens stay in their original places. The field is the theme tile,
+// On wider screens the screens stay in their original places. The field is the theme tile,
 // not the sage from the reference. The band matches that frame: it starts
 // under the nav and stays short enough that the whole cover fits on screen.
 // Position resets the global header rule that would pin this block.
@@ -141,6 +141,27 @@ body.site-v2 .ae h1 {
 		--cover-inset: 12px;
 		height: auto;
 		margin-top: 44px;
+		overflow: visible;
+		container-type: normal;
+		background-color: transparent;
+	}
+}
+
+// Desktop fills the hero. On a phone the frame crops to the two screens,
+// which sit on the right of the 2880×1626 artwork (x 1400–2788). The same
+// 92px of clear space on each side makes the crop 1572 wide, so aligning
+// the image to the right centers that pair.
+.ae-hero__frame {
+	position: absolute;
+	inset: 0;
+
+	@include phone {
+		position: relative;
+		inset: auto;
+		width: 100%;
+		aspect-ratio: 1572 / 1626;
+		overflow: hidden;
+		background-color: var(--day-tile);
 	}
 }
 
@@ -154,9 +175,7 @@ body.site-v2 .ae h1 {
 	object-position: center;
 
 	@include phone {
-		position: relative;
-		inset: auto;
-		height: auto;
+		object-position: right center;
 	}
 }
 
@@ -238,20 +257,38 @@ body.site-v2 .ae .ae-hero h1 {
 	margin-bottom: -24px;
 }
 
-// Chapters sit further apart than the groups inside them. A lone section
-// title pulls back toward the work that follows it.
+// Spacing. 8 label-to-text, 12 heading-to-text, 24 inside a group,
+// 48 between groups, 64 / 96 between chapters.
 .ae-group {
 	display: flex;
 	flex-direction: column;
-	gap: 28px;
+	gap: 24px;
 }
 
 body.site-v2 .ae .ae-section {
-	gap: 72px;
+	gap: 48px;
 }
 
 body.site-v2 .ae .ae-section > h2 {
 	margin-bottom: -40px;
+}
+
+// The solutions are one chapter. The title leads into the first entry.
+// Later entries share one rule, with the same space above and below it.
+body.site-v2 .ae .ae-section:has(.ae-solution) {
+	gap: 0;
+}
+
+body.site-v2 .ae .ae-section:has(.ae-solution) > h2 {
+	margin-bottom: 32px;
+	padding-bottom: 0;
+	border-bottom: 0;
+}
+
+.ae-solution + .ae-solution {
+	margin-top: 24px;
+	padding-top: 24px;
+	border-top: 1px solid color-mix(in srgb, var(--day-ink) 14%, transparent);
 }
 
 .ae-meta,
@@ -259,6 +296,10 @@ body.site-v2 .ae .ae-section > h2 {
 	display: flex;
 	justify-content: space-between;
 	gap: 32px;
+}
+
+body.site-v2 .ae .ae-meta {
+	gap: 24px;
 }
 
 .ae-meta__col,
@@ -314,14 +355,14 @@ body.site-v2 .ds .ds-hmw {
 
 body.site-v2 .ae .ae-missions {
 	display: flex;
-	width: 900px;
-	margin-left: -150px;
-	padding: 0;
+	flex-direction: column;
+	width: 100%;
+	margin: 0;
+	padding: 6px;
+	gap: 2px;
+	border-radius: 16px;
+	background: color-mix(in srgb, var(--day-ink) 8%, var(--day-page));
 	list-style: none;
-}
-
-body.site-v2 .ae .ae-missions {
-	gap: 26px;
 }
 
 .ae-missions {
@@ -330,15 +371,15 @@ body.site-v2 .ae .ae-missions {
 
 body.site-v2 .ae .ae-missions li {
 	display: flex;
-	flex: 1;
+	flex: none;
 	align-items: center;
-	justify-content: center;
-	min-height: 240px;
-	padding: 12px 12px 32px;
-	border-radius: 12px;
-	background: color-mix(in srgb, var(--day-ink) 8%, var(--day-page));
+	justify-content: flex-start;
+	min-height: 0;
+	padding: 12px 14px;
+	border-radius: 10px;
+	background: transparent;
 	color: var(--day-muted);
-	text-align: center;
+	text-align: left;
 }
 
 body.site-v2 .ae .ae-missions .is-focus {
@@ -398,7 +439,7 @@ body.site-v2 .ae .ae-journey__index {
 
 body.site-v2 .ae .ae-journey__main {
 	min-width: 0;
-	padding-bottom: 28px;
+	padding-bottom: 24px;
 
 	> p {
 		margin-top: 8px;
@@ -422,7 +463,7 @@ body.site-v2 .ae .ae-journey__step.is-evaluation {
 body.site-v2 .ae .ae-journey__body {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
-	gap: 20px 24px;
+	gap: 16px 24px;
 	margin-top: 12px;
 	padding: 16px;
 	border-radius: 12px;
@@ -455,36 +496,33 @@ body.site-v2 .ae .ae-journey__step.is-evaluation .ae-journey__body {
 	}
 }
 
-body.site-v2 .ae .ae-callout {
+body.site-v2 .ae .ae-block blockquote {
 	margin: 0;
-	padding: 24px;
-	border-radius: 20px;
-	background: color-mix(in srgb, var(--ae-glow-hot) 22%, var(--day-page));
-	color: var(--day-ink);
 }
 
 body.site-v2 .ae .ae-sprints {
-	padding: 32px;
-	border: 5px solid color-mix(in srgb, var(--ae-glow-hot) 45%, var(--day-ink));
-	border-radius: 12px;
-
-	h3 {
-	}
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin: 0;
+	padding: 20px 24px;
+	border-radius: 16px;
+	background: color-mix(in srgb, var(--ae-glow) 34%, var(--day-page));
 
 	p {
-		margin-top: 12px;
+		margin: 0;
 	}
 }
 
 .ae-solution {
-	gap: 32px;
+	gap: 24px;
 	padding: 0;
 }
 
 .ae-phone,
 .ae-phones img {
 	display: block;
-	width: 212px;
+	width: 100%;
 	height: auto;
 	border-radius: 10px;
 	box-shadow:
@@ -492,20 +530,28 @@ body.site-v2 .ae .ae-sprints {
 		0 5px 11px rgba(105, 105, 105, 0.1);
 }
 
-.ae-phone,
-.ae-proto {
+.ae-phone {
+	width: #{'min(100%, 280px)'};
 	align-self: center;
 }
 
 .ae-phones {
 	display: flex;
-	gap: 24px;
+	gap: 16px;
 	align-items: center;
 	justify-content: center;
+	width: 100%;
+}
+
+.ae-phones img {
+	flex: 0 1 280px;
+	width: #{'min(100%, 280px)'};
+	max-width: 280px;
 }
 
 .ae-proto {
-	width: #{'min(280px, calc(100vw - 48px))'};
+	align-self: center;
+	width: #{'min(100%, 320px)'};
 	aspect-ratio: 375 / 812;
 	overflow: hidden;
 	border: 1px solid color-mix(in srgb, var(--day-ink) 18%, transparent);
@@ -562,19 +608,21 @@ body.site-v2 .ae .ae-sprints {
 
 @include phone {
 	.ae-hero__copy {
-		justify-content: flex-end;
+		position: static;
 		width: auto;
-		max-width: calc(100% - 32px);
-		padding: 16px;
+		max-width: none;
+		padding: 32px 4px 0;
+		color: var(--day-ink);
+	}
+
+	body.site-v2 .ae .ae-hero h1,
+	body.site-v2 .ae .ae-hero h1 span {
+		color: var(--day-ink);
 	}
 
 	body.site-v2 .ae .ae-hero h1 {
 		width: auto;
 		max-width: 100%;
-	}
-
-	.ae-hero__next {
-		display: block;
 	}
 
 	body.site-v2 .ae {
@@ -593,6 +641,7 @@ body.site-v2 .ae .ae-sprints {
 		gap: 64px;
 		width: #{'min(640px, calc(100% - 32px))'};
 		margin-top: 48px;
+		padding-bottom: 64px;
 	}
 
 	body.site-v2 .ds {
@@ -609,35 +658,9 @@ body.site-v2 .ae .ae-sprints {
 
 	.ae-meta,
 	.ds-meta,
-	.ae-missions,
 	.ae-journey,
 	.ae-phones {
 		flex-direction: column;
-	}
-
-	body.site-v2 .ae .ae-missions,
-	body.site-v2 .ae .ae-journey {
-		width: 100%;
-		max-width: none;
-		margin-left: 0;
-		transform: none;
-	}
-
-	body.site-v2 .ae .ae-missions {
-		gap: 2px;
-		padding: 6px;
-		border-radius: 16px;
-		background: color-mix(in srgb, var(--day-ink) 8%, var(--day-page));
-	}
-
-	body.site-v2 .ae .ae-missions li {
-		flex: none;
-		justify-content: flex-start;
-		min-height: 0;
-		padding: 12px 14px;
-		border-radius: 10px;
-		background: transparent;
-		text-align: left;
 	}
 
 	body.site-v2 .ae .ae-journey__step.is-browsing,
@@ -648,6 +671,7 @@ body.site-v2 .ae .ae-sprints {
 
 	.ae-phone,
 	.ae-phones img {
-		width: #{'min(240px, 100%)'};
+		width: #{'min(100%, 280px)'};
+		max-width: 280px;
 	}
 }

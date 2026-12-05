@@ -3,15 +3,23 @@
 	{% if page.oval %}
 	<div class="footer-v2__intro">
 		<div class="footer-v2__portrait">
-			<img
-				src="/assets/images/home-v2/portrait.png"
-				alt="Cong Kim"
-				width="145"
-				height="193"
-				decoding="async"
-				loading="lazy"
-			>
+			<div class="footer-v2__card" data-left="/assets/images/home-v2/portrait-young.jpg" data-right="/assets/images/home-v2/portrait-street.jpg">
+				<canvas class="footer-v2__lenticular" aria-hidden="true"></canvas>
+				<img
+					src="/assets/images/home-v2/portrait.png"
+					alt="Cong Kim"
+					width="145"
+					height="193"
+					decoding="async"
+					loading="lazy"
+				>
+				<div class="footer-v2__lens" aria-hidden="true"></div>
+				<div class="footer-v2__foil" aria-hidden="true"></div>
+				<div class="footer-v2__foil footer-v2__foil--cross" aria-hidden="true"></div>
+				<div class="footer-v2__glare" aria-hidden="true"></div>
+			</div>
 		</div>
+		<script type="module" src="/assets/javascripts/footer-lenticular.js?v=5"></script>
 		<div class="footer-v2__copy">
 			<p class="type-body-xl">My core mission as a designer is to problem solve for the user. I think in systems while ensuring every touchpoint is intuitive and helpful. I value discernment and intentionality, cutting through the noise to bring experiences that are truly meaningful.</p>
 			<p class="type-body-xl">Outside of work , you’ll likely find me hanging out with my family and hitting some tennis balls :)</p>
