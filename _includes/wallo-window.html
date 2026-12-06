@@ -1,4 +1,4 @@
-<div class="wallo-window{% if page.wallo_open %} is-open{% endif %}" {% unless page.wallo_open %}hidden{% endunless %} data-case-window data-case="wallo" data-case-path="/wallo.html">
+<div class="wallo-window{% if page.wallo_open %} is-open is-landed{% endif %}" {% unless page.wallo_open %}hidden{% endunless %} data-case-window data-case="wallo" data-case-path="/wallo.html">
 	<div class="wallo-window__frame" role="dialog" aria-modal="true" aria-labelledby="wallo-title" tabindex="-1">
 		<div class="wallo-window__scroll">
 			<div class="wallo-window__bar">
@@ -9,7 +9,7 @@
 	</div>
 </div>
 
-<div class="wallo-window{% if page.travel_open %} is-open{% endif %}" {% unless page.travel_open %}hidden{% endunless %} data-case-window data-case="travel">
+<div class="wallo-window{% if page.travel_open %} is-open is-landed{% endif %}" {% unless page.travel_open %}hidden{% endunless %} data-case-window data-case="travel">
 	<div class="wallo-window__frame" role="dialog" aria-modal="true" aria-labelledby="travel-title" tabindex="-1">
 		<div class="wallo-window__scroll">
 			<div class="wallo-window__bar">
@@ -151,6 +151,7 @@
 		stopMotion(win);
 		win.classList.remove("is-open");
 		win.classList.remove("is-closing");
+		win.classList.remove("is-landed");
 		win.hidden = true;
 		videos(win, false);
 	}

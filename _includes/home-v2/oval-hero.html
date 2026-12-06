@@ -17,6 +17,7 @@
 				if (from.origin === location.origin && !home) skip = true;
 			}
 		} catch (e) {}
+		if (document.documentElement.classList.contains("oval-return")) skip = true;
 
 		window.addEventListener("pageshow", function (event) {
 			if (!event.persisted) return;
