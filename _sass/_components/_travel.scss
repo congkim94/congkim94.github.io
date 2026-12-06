@@ -200,17 +200,12 @@ body.site-v2 .travel :is(h1, h2, h3) {
 	justify-content: center;
 	width: 100%;
 	margin: 0;
-	padding: 28px;
-	background-color: var(--case-well, var(--day-page));
-
-	@include phone {
-		padding: 20px;
-	}
 
 	img {
 		display: block;
 		width: 100%;
 		height: auto;
+		border-radius: 4px;
 	}
 }
 
@@ -220,6 +215,8 @@ body.site-v2 .travel :is(h1, h2, h3) {
 	gap: 32px;
 	margin: 0;
 	padding: 28px;
+	overflow: hidden;
+	border-radius: 4px;
 	background-color: var(--case-well, var(--day-page));
 
 	@media (max-width: #{$screen-md1 - 1px}) {
@@ -250,6 +247,8 @@ body.site-v2 .travel :is(h1, h2, h3) {
 	position: relative;
 	width: 100%;
 	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	border-radius: 4px;
 	background-color: var(--case-well, var(--day-page));
 
 	iframe {
@@ -276,6 +275,8 @@ body.site-v2 .travel :is(h1, h2, h3) {
 		display: block;
 		width: 46%;
 		height: auto;
+		border-radius: 4px;
+		background-color: transparent;
 	}
 
 	@media (max-width: #{$screen-md1 - 1px}) {

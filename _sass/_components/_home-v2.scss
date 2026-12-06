@@ -407,6 +407,7 @@ body.site-v2 .footer-v2 {
 	width: 100%;
 	height: 100%;
 	overflow: hidden;
+	border-radius: 4px;
 	user-select: none;
 	-webkit-touch-callout: none;
 
@@ -931,13 +932,35 @@ body.home-v2.home-oval .hero-oval__tagline {
 	}
 }
 
-// A return from another page skips the landing. Ease the finished page in
-// so it doesn't pop. Opacity only, so reduced motion keeps the same fade.
+// A return from another page skips the landing. Hold the page, then ease it
+// up once a frame has actually painted. Starting the fade in the head let it
+// finish before the first paint, so the load still looked instant.
 html.oval-return body.home-v2.home-oval {
-	animation: oval-return-in 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+	opacity: 0;
+}
+
+html.oval-return.is-return-in body.home-v2.home-oval {
+	animation: oval-return-in 480ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+html.oval-return.is-return-reduce.is-return-in body.home-v2.home-oval {
+	animation-name: oval-return-fade;
+	animation-duration: 280ms;
 }
 
 @keyframes oval-return-in {
+	from {
+		opacity: 0;
+		translate: 0 12px;
+	}
+
+	to {
+		opacity: 1;
+		translate: 0 0;
+	}
+}
+
+@keyframes oval-return-fade {
 	from {
 		opacity: 0;
 	}
@@ -1163,6 +1186,7 @@ body.home-v2.home-oval #my-work.work-v2 {
 	display: block;
 	min-width: 0;
 	overflow: hidden;
+	border-radius: 4px;
 	text-decoration: none;
 
 	&:focus-visible {
@@ -1198,6 +1222,7 @@ body.home-v2.home-oval #my-work.work-v2 {
 		width: 100%;
 		height: auto;
 		aspect-ratio: var(--tile-ratio);
+		border-radius: 4px;
 		background-color: var(--day-tile);
 	}
 }
@@ -1347,6 +1372,7 @@ body.home-v2.home-oval #my-work.work-v2 {
 	@include phone {
 		position: relative;
 		aspect-ratio: var(--tile-ratio);
+		border-radius: 4px;
 	}
 }
 

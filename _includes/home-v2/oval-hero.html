@@ -20,9 +20,29 @@
 
 		window.addEventListener("pageshow", function (event) {
 			if (!event.persisted) return;
-			document.documentElement.classList.remove("oval-landing","is-scroll-locked");
+			document.documentElement.classList.remove("oval-landing","is-scroll-locked","oval-return","is-return-in","is-return-reduce");
 			clearTimeout(window.ovalLandingFallback);
 		});
+
+		// The fade has to start on a painted frame. If it starts in the head,
+		// a 240ms animation is already over by the time the page shows.
+		if (document.documentElement.classList.contains("oval-return")) {
+			if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+				document.documentElement.classList.add("is-return-reduce");
+			}
+			requestAnimationFrame(function () {
+				requestAnimationFrame(function () {
+					document.documentElement.classList.add("is-return-in");
+				});
+			});
+			function endReturn(event) {
+				if (event && event.animationName && event.animationName !== "oval-return-in" && event.animationName !== "oval-return-fade") return;
+				document.documentElement.classList.remove("oval-return","is-return-in","is-return-reduce");
+				document.body.removeEventListener("animationend", endReturn);
+			}
+			document.body.addEventListener("animationend", endReturn);
+			window.setTimeout(endReturn, 900);
+		}
 
 		if (skip || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
