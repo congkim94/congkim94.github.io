@@ -1,0 +1,13 @@
+---
+description: Use the site typography scale for all text
+alwaysApply: true
+---
+
+Set type with the classes in `_sass/_base/_type.scss`. Do not invent a font size, weight, line height, or letter-spacing.
+
+- Display: `type-display-xs` through `type-display-xl`
+- Body: `type-body-sm` (12), `type-body` (14), `type-body-lg` (16), `type-body-xl` (20)
+- `type-label` names a thing. `type-cta` is a button label.
+- Emphasis: `type-strong`. Italic: `type-italic`.
+
+Put the class on the element. Do not override `font-size`, `font-weight`, `line-height`, or `letter-spacing` in component CSS, including inside container queries. Layout (padding, width, color) can still change.
