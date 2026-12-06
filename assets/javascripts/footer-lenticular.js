@@ -4,6 +4,8 @@
 // that card: the strip blend has to follow the pointer continuously.
 // On a phone the same tilt comes from the device angle, measured from
 // however the phone is being held when the portrait comes into view.
+// A tap anywhere in the photo's row counts too: the row is the target,
+// and the finger is still measured from the card.
 
 const portrait = document.querySelector(".footer-v2__portrait");
 const card = portrait && portrait.querySelector(".footer-v2__card");
@@ -126,7 +128,7 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
   };
 
   const build = () => {
-    const rect = portrait.getBoundingClientRect();
+    const rect = card.getBoundingClientRect();
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(1, Math.round(rect.width * dpr));
     const h = Math.max(1, Math.round(rect.height * dpr));
@@ -231,12 +233,25 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
     frame = moving || demoOn ? requestAnimationFrame(step) : 0;
   };
 
+  // Phone layout stretches the portrait to the row and leaves the card at
+  // photo size. Desktop keeps them the same box, plus the hover pad.
+  const rowIsWide = () => {
+    const row = portrait.getBoundingClientRect();
+    const frame = card.getBoundingClientRect();
+    return row.width > frame.width + 8;
+  };
+
   const aimFromPoint = (clientX, clientY) => {
-    const rect = portrait.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
+    const frame = card.getBoundingClientRect();
+    const wide = rowIsWide();
+    const hit = wide ? portrait.getBoundingClientRect() : frame;
+    const pad = wide ? 0 : PAD;
+    const cx = frame.left + frame.width / 2;
+    const cy = frame.top + frame.height / 2;
+    const hx = hit.left + hit.width / 2;
+    const hy = hit.top + hit.height / 2;
     const inside =
-      Math.abs(clientX - cx) <= rect.width / 2 + PAD && Math.abs(clientY - cy) <= rect.height / 2 + PAD;
+      Math.abs(clientX - hx) <= hit.width / 2 + pad && Math.abs(clientY - hy) <= hit.height / 2 + pad;
     pointerInside = inside;
     if (!inside) {
       if (!touching) {
@@ -248,8 +263,8 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
       return;
     }
     demoOn = false;
-    target.x = clamp((clientX - cx) / (rect.width / 2), -1, 1);
-    target.y = clamp((clientY - cy) / (rect.height / 2), -1, 1);
+    target.x = clamp((clientX - cx) / (frame.width / 2), -1, 1);
+    target.y = clamp((clientY - cy) / (frame.height / 2), -1, 1);
     keyView = target.x < -0.34 ? 0 : target.x > 0.34 ? 2 : 1;
     kick();
   };
@@ -289,7 +304,7 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
     if (event.pointerType === "mouse") return;
     if (orientationOn) return;
     try {
-      card.setPointerCapture(event.pointerId);
+      portrait.setPointerCapture(event.pointerId);
     } catch (error) {}
     touching = true;
     demoOn = false;
@@ -397,10 +412,10 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
     adultImg.setAttribute("aria-hidden", "true");
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
-    card.addEventListener("pointerdown", onPointerDown);
-    card.addEventListener("pointerup", endTouch);
-    card.addEventListener("pointercancel", endTouch);
-    card.addEventListener("click", askOrientation);
+    portrait.addEventListener("pointerdown", onPointerDown);
+    portrait.addEventListener("pointerup", endTouch);
+    portrait.addEventListener("pointercancel", endTouch);
+    portrait.addEventListener("click", askOrientation);
     window.addEventListener("pointerup", endTouch);
     window.addEventListener("pointercancel", endTouch);
     card.addEventListener("keydown", onKeyDown);
@@ -417,7 +432,7 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
       build();
       apply();
     };
-    if (window.ResizeObserver) new ResizeObserver(resize).observe(portrait);
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(card);
     else window.addEventListener("resize", resize);
 
     const seen = new IntersectionObserver(

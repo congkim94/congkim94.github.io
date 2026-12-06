@@ -386,13 +386,24 @@ body.site-v2 .footer-v2 {
 }
 
 .footer-v2__portrait {
+	--footer-photo-scale: 1.16;
 	flex-shrink: 0;
-	width: 145px;
-	height: 193px;
+	width: calc(145px * var(--footer-photo-scale));
+	height: calc(193px * var(--footer-photo-scale));
 
 	@include min-width-from($screen-md1) {
-		width: calc(145px * 1.1);
-		height: calc(193px * 1.1);
+		width: calc(145px * 1.1 * var(--footer-photo-scale));
+		height: calc(193px * 1.1 * var(--footer-photo-scale));
+	}
+
+	// On a phone the photo sits alone in the row, with empty space beside it.
+	// That whole row is the tap target; the card stays the photo size.
+	@include phone {
+		width: 100%;
+
+		&:has(.footer-v2__card.is-live) {
+			touch-action: none;
+		}
 	}
 }
 
@@ -410,6 +421,10 @@ body.site-v2 .footer-v2 {
 	border-radius: 4px;
 	user-select: none;
 	-webkit-touch-callout: none;
+
+	@include phone {
+		width: calc(145px * var(--footer-photo-scale));
+	}
 
 	&:focus-visible {
 		outline: 2px solid var(--day-ink);
