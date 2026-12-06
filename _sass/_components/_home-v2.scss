@@ -396,14 +396,10 @@ body.site-v2 .footer-v2 {
 		height: calc(193px * 1.1 * var(--footer-photo-scale));
 	}
 
-	// On a phone the photo sits alone in the row, with empty space beside it.
-	// That whole row is the tap target; the card stays the photo size.
+	// On a phone the photo sits alone in the row. The row stays full width
+	// so the photo keeps its size, and a swipe there scrolls the page.
 	@include phone {
 		width: 100%;
-
-		&:has(.footer-v2__card.is-live) {
-			touch-action: none;
-		}
 	}
 }
 
@@ -455,7 +451,6 @@ body.site-v2 .footer-v2 {
 .footer-v2__card.is-live {
 	isolation: isolate;
 	overflow: hidden;
-	touch-action: none;
 	transform: perspective(1100px) rotateX(calc(var(--tilt-y) * -9deg)) rotateY(calc(var(--tilt-x) * 22deg));
 	box-shadow:
 		0 18px 36px rgba(0, 0, 0, calc(var(--tilt-amt) * 0.07)),
