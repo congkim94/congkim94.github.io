@@ -130,6 +130,7 @@ body.site-v2 .ae h1 {
 	margin: 56px var(--cover-inset) 0;
 	padding: 0;
 	overflow: hidden;
+	border-radius: 4px;
 	background-color: var(--day-tile);
 	container-type: inline-size;
 
@@ -162,6 +163,7 @@ body.site-v2 .ae h1 {
 		width: 100%;
 		aspect-ratio: 1572 / 1626;
 		overflow: hidden;
+		border-radius: 4px;
 		background-color: var(--day-tile);
 	}
 }
@@ -361,7 +363,7 @@ body.site-v2 .ae .ae-missions {
 	margin: 0;
 	padding: 6px;
 	gap: 2px;
-	border-radius: 16px;
+	border-radius: 4px;
 	background: color-mix(in srgb, var(--day-ink) 8%, var(--day-page));
 	list-style: none;
 }
@@ -377,7 +379,7 @@ body.site-v2 .ae .ae-missions li {
 	justify-content: flex-start;
 	min-height: 0;
 	padding: 12px 14px;
-	border-radius: 10px;
+	border-radius: 4px;
 	background: transparent;
 	color: var(--day-muted);
 	text-align: left;
@@ -467,7 +469,7 @@ body.site-v2 .ae .ae-journey__body {
 	gap: 16px 24px;
 	margin-top: 12px;
 	padding: 16px;
-	border-radius: 12px;
+	border-radius: 4px;
 	background: color-mix(in srgb, var(--ae-wash) 34%, var(--day-page));
 	color: var(--day-ink);
 
@@ -507,7 +509,7 @@ body.site-v2 .ae .ae-sprints {
 	gap: 12px;
 	margin: 0;
 	padding: 20px 24px;
-	border-radius: 16px;
+	border-radius: 4px;
 	background: color-mix(in srgb, var(--ae-glow) 34%, var(--day-page));
 
 	p {
@@ -556,6 +558,7 @@ body.site-v2 .ae .ae-sprints {
 	aspect-ratio: 375 / 812;
 	overflow: hidden;
 	border: 1px solid color-mix(in srgb, var(--day-ink) 18%, transparent);
+	border-radius: 4px;
 	container-type: inline-size;
 
 	iframe {
@@ -584,7 +587,7 @@ body.site-v2 .ae .ae-sprints {
 	margin: 0;
 	padding: 20px;
 	border: 1px solid color-mix(in srgb, var(--ae-glow-hot) 45%, var(--day-ink));
-	border-radius: 16px;
+	border-radius: 4px;
 	background: color-mix(in srgb, var(--ae-glow-hot) 18%, var(--day-page));
 
 	p {

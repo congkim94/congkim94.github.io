@@ -244,6 +244,7 @@ html[data-time-of-day="sunset"] .gate__error {
 	padding: 0 8px 0 14px;
 	// Opaque page color, and a border that stays at least 3:1 on every theme.
 	border: 1px solid color-mix(in srgb, var(--day-ink) 58%, var(--day-page));
+	border-radius: 4px;
 	background: var(--day-page);
 	color: var(--day-ink);
 	-webkit-backdrop-filter: blur(45px);

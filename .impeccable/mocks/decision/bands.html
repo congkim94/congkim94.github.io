@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Numbered bands</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&display=swap">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; background: #fff; color: #272727; font-family: "Google Sans Flex", sans-serif; }
+  .nav { height: 72px; display: flex; align-items: center; gap: 28px; padding: 0 28px; }
+  .back { width: 88px; height: 40px; border-radius: 999px; background: #f0eeeb; display: grid; place-items: center; font-size: 15px; font-weight: 560; }
+  .index { display: flex; gap: 8px; align-items: center; }
+  .index span { font-size: 15px; font-weight: 560; padding: 8px 12px; border-radius: 999px; color: #272727; }
+  .index .on { background: #272727; color: #fff; }
+  h1 { margin: 8px 48px 28px; font-size: 52px; line-height: 1.05; font-weight: 520; letter-spacing: -0.03em; max-width: 920px; }
+  .band { margin: 0 28px; background: #f0eeeb; border-radius: 28px; padding: 36px 40px 32px; display: grid; grid-template-columns: 120px 1fr; gap: 12px 28px; }
+  .num { font-size: 64px; line-height: 0.85; font-weight: 500; letter-spacing: -0.04em; color: #ffa861; }
+  .kicker { font-size: 15px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; margin: 8px 0 12px; }
+  p { margin: 0; max-width: 68ch; font-size: 22px; line-height: 1.45; font-weight: 430; }
+  .next { margin: 16px 28px 0; background: #fff2e5; border-radius: 28px 28px 0 0; padding: 28px 40px 80px; display: grid; grid-template-columns: 120px 1fr; }
+  .next .num { color: #272727; }
+</style>
+</head>
+<body>
+  <header class="nav">
+    <div class="back">Back</div>
+    <nav class="index" aria-label="Sections">
+      <span class="on">About</span>
+      <span>Problem</span>
+      <span>Focus</span>
+      <span>Journey</span>
+      <span>Data</span>
+      <span>Sprints</span>
+      <span>Solutions</span>
+      <span>Takeaways</span>
+    </nav>
+  </header>
+  <h1>Building an Adaptable Shopping Experience</h1>
+  <section class="band">
+    <div class="num">01</div>
+    <div>
+      <p class="kicker">About</p>
+      <p>As more and more customers turn to online retailer for their shopping needs, especially during the past few years, Tapestry needed to fully reimagine the shopping experience of our sites.</p>
+    </div>
+  </section>
+  <section class="next">
+    <div class="num">02</div>
+    <div>
+      <p class="kicker">Problem Statement</p>
+    </div>
+  </section>
+</body>
+</html>
