@@ -2,10 +2,9 @@
 // left rolls in a childhood photo and tilting right rolls in a street
 // photo, across vertical lens strips. The per-frame ease is 0.11, matching
 // that card: the strip blend has to follow the pointer continuously.
-// On a phone the same tilt comes from the device angle, measured from
-// however the phone is being held when the portrait comes into view.
-// A tap anywhere in the photo's row counts too: the row is the target,
-// and the finger is still measured from the card.
+// On a phone the tilt comes from the device angle, measured from however
+// the phone is being held when the portrait comes into view. A finger
+// drag scrolls the page and does not tilt the photo.
 
 const portrait = document.querySelector(".footer-v2__portrait");
 const card = portrait && portrait.querySelector(".footer-v2__card");
@@ -56,7 +55,6 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
   let demoOn = false;
   let demoStart = 0;
   let pointerInside = false;
-  let touching = false;
   let keyView = 1;
   let leftImg = null;
   let rightImg = null;
@@ -207,7 +205,7 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
   };
 
   const step = (now) => {
-    if (demoOn && !pointerInside && !touching && !orientationOn) {
+    if (demoOn && !pointerInside && !orientationOn) {
       const elapsed = now - demoStart;
       if (elapsed < 560) {
         target.x = -1;
@@ -233,32 +231,17 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
     frame = moving || demoOn ? requestAnimationFrame(step) : 0;
   };
 
-  // Phone layout stretches the portrait to the row and leaves the card at
-  // photo size. Desktop keeps them the same box, plus the hover pad.
-  const rowIsWide = () => {
-    const row = portrait.getBoundingClientRect();
-    const frame = card.getBoundingClientRect();
-    return row.width > frame.width + 8;
-  };
-
   const aimFromPoint = (clientX, clientY) => {
     const frame = card.getBoundingClientRect();
-    const wide = rowIsWide();
-    const hit = wide ? portrait.getBoundingClientRect() : frame;
-    const pad = wide ? 0 : PAD;
     const cx = frame.left + frame.width / 2;
     const cy = frame.top + frame.height / 2;
-    const hx = hit.left + hit.width / 2;
-    const hy = hit.top + hit.height / 2;
     const inside =
-      Math.abs(clientX - hx) <= hit.width / 2 + pad && Math.abs(clientY - hy) <= hit.height / 2 + pad;
+      Math.abs(clientX - cx) <= frame.width / 2 + PAD && Math.abs(clientY - cy) <= frame.height / 2 + PAD;
     pointerInside = inside;
     if (!inside) {
-      if (!touching) {
-        target.x = 0;
-        target.y = 0;
-        keyView = 1;
-      }
+      target.x = 0;
+      target.y = 0;
+      keyView = 1;
       kick();
       return;
     }
@@ -271,7 +254,7 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
 
   const onPointerMove = (event) => {
     if (orientationOn) return;
-    if (event.pointerType !== "mouse" && !touching) return;
+    if (event.pointerType !== "mouse") return;
     aimFromPoint(event.clientX, event.clientY);
   };
 
@@ -298,28 +281,6 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
       .catch(() => {
         permissionAsked = false;
       });
-  };
-
-  const onPointerDown = (event) => {
-    if (event.pointerType === "mouse") return;
-    if (orientationOn) return;
-    try {
-      portrait.setPointerCapture(event.pointerId);
-    } catch (error) {}
-    touching = true;
-    demoOn = false;
-    aimFromPoint(event.clientX, event.clientY);
-  };
-
-  const endTouch = () => {
-    if (!touching) return;
-    touching = false;
-    pointerInside = false;
-    if (orientationOn) return;
-    target.x = 0;
-    target.y = 0;
-    keyView = 1;
-    kick();
   };
 
   const readAxis = (event) => {
@@ -412,15 +373,10 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
     adultImg.setAttribute("aria-hidden", "true");
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
-    portrait.addEventListener("pointerdown", onPointerDown);
-    portrait.addEventListener("pointerup", endTouch);
-    portrait.addEventListener("pointercancel", endTouch);
     portrait.addEventListener("click", askOrientation);
-    window.addEventListener("pointerup", endTouch);
-    window.addEventListener("pointercancel", endTouch);
     card.addEventListener("keydown", onKeyDown);
     document.documentElement.addEventListener("pointerleave", () => {
-      if (touching || orientationOn) return;
+      if (orientationOn) return;
       pointerInside = false;
       target.x = 0;
       target.y = 0;
