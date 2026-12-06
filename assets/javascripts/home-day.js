@@ -230,10 +230,9 @@
 		return { theme: "evening", label: "Evening" };
 	}
 
-	function nameForSun(totalMinutes) {
+	function sunBounds() {
 		var rise = solar.sunrise;
 		var set = solar.sunset;
-		var minute = wrap(totalMinutes);
 		var sunriseEnd = rise + 90;
 		var sunsetStart = set - 210;
 		if (sunriseEnd >= sunsetStart) {
@@ -241,10 +240,22 @@
 			sunriseEnd = rise + span * 0.25;
 			sunsetStart = set - span * 0.35;
 		}
-		if (inSunRange(minute, rise - 90, rise)) return { theme: "dawn", label: "Dawn" };
-		if (inSunRange(minute, rise, sunriseEnd)) return { theme: "sunrise", label: "Sunrise" };
-		if (inSunRange(minute, sunsetStart, set)) return { theme: "sunset", label: "Sunset" };
-		if (inSunRange(minute, sunriseEnd, sunsetStart)) return { theme: "noon", label: "Day" };
+		return {
+			dawn: rise - 90,
+			sunrise: rise,
+			noon: sunriseEnd,
+			sunset: sunsetStart,
+			evening: set
+		};
+	}
+
+	function nameForSun(totalMinutes) {
+		var bounds = sunBounds();
+		var minute = wrap(totalMinutes);
+		if (inSunRange(minute, bounds.dawn, bounds.sunrise)) return { theme: "dawn", label: "Dawn" };
+		if (inSunRange(minute, bounds.sunrise, bounds.noon)) return { theme: "sunrise", label: "Sunrise" };
+		if (inSunRange(minute, bounds.sunset, bounds.evening)) return { theme: "sunset", label: "Sunset" };
+		if (inSunRange(minute, bounds.noon, bounds.sunset)) return { theme: "noon", label: "Day" };
 		return { theme: "evening", label: "Evening" };
 	}
 
@@ -253,6 +264,56 @@
 		end = wrap(end);
 		if (start <= end) return value >= start && value < end;
 		return value >= start || value < end;
+	}
+
+	// Each theme color sits at the middle of its hours, and the track blends
+	// from one into the next. Evening wraps midnight, so it anchors both ends.
+	function paintTrack() {
+		var input = document.getElementById("day-range");
+		if (!input) return;
+		var cuts;
+		if (!solar) {
+			cuts = [
+				{ at: 0, theme: "evening" },
+				{ at: 300, theme: "dawn" },
+				{ at: 390, theme: "sunrise" },
+				{ at: 480, theme: "noon" },
+				{ at: 960, theme: "sunset" },
+				{ at: 1170, theme: "evening" }
+			];
+		} else {
+			var bounds = sunBounds();
+			cuts = [
+				{ at: wrap(bounds.dawn), theme: "dawn" },
+				{ at: wrap(bounds.sunrise), theme: "sunrise" },
+				{ at: wrap(bounds.noon), theme: "noon" },
+				{ at: wrap(bounds.sunset), theme: "sunset" },
+				{ at: wrap(bounds.evening), theme: "evening" }
+			].sort(function (a, b) { return a.at - b.at; });
+			if (cuts[0].at > 0) cuts.unshift({ at: 0, theme: cuts[cuts.length - 1].theme });
+		}
+		var segments = [];
+		for (var i = 0; i < cuts.length; i++) {
+			var start = cuts[i].at;
+			var end = i + 1 < cuts.length ? cuts[i + 1].at : 1440;
+			if (end <= start) continue;
+			segments.push({
+				start: start,
+				end: end,
+				theme: cuts[i].theme,
+				color: PALETTE[cuts[i].theme].page
+			});
+		}
+		var stops = [segments[0].color + " 0%"];
+		for (var j = 0; j < segments.length; j++) {
+			var seg = segments[j];
+			var wraps = j === 0 || (j === segments.length - 1 && seg.theme === segments[0].theme);
+			if (wraps) continue;
+			var mid = (seg.start + seg.end) / 2 / 1440 * 100;
+			stops.push(seg.color + " " + mid.toFixed(3) + "%");
+		}
+		stops.push(segments[0].color + " 100%");
+		input.style.setProperty("--day-track", "linear-gradient(90deg, " + stops.join(", ") + ")");
 	}
 
 	// Local sunrise and sunset for a latitude and longitude. Returns null
@@ -541,6 +602,7 @@
 		var times = sunTimes(new Date(), place.lat, place.lon);
 		if (!times) return;
 		solar = times;
+		paintTrack();
 		apply(nowMinutes(), false);
 	});
 	window.setInterval(function () {
@@ -558,6 +620,7 @@
 		scrub.dataset.bound = "true";
 
 		var input = document.getElementById("day-range");
+		paintTrack();
 		apply(minutes, false);
 
 		if (input) {
