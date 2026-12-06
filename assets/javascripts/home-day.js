@@ -313,7 +313,10 @@
 			stops.push(seg.color + " " + mid.toFixed(3) + "%");
 		}
 		stops.push(segments[0].color + " 100%");
-		input.style.setProperty("--day-track", "linear-gradient(90deg, " + stops.join(", ") + ")");
+		var gradient = "linear-gradient(90deg, " + stops.join(", ") + ")";
+		input.style.setProperty("--day-track", gradient);
+		var bar = input.closest(".day-scrub__track");
+		if (bar) bar.style.setProperty("--day-track", gradient);
 	}
 
 	// Local sunrise and sunset for a latitude and longitude. Returns null
