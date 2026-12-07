@@ -152,17 +152,12 @@ body.home-v2.home-oval > header.site-nav.site-nav--clock,
 body.site-v2:has(.gate-page) > header.site-nav.site-nav--clock,
 body.site-v2:has(.ae) > header.site-nav.site-nav--clock {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	grid-template-columns: minmax(0, 1fr) auto;
 	align-items: center;
 	column-gap: 16px;
 
 	.site-nav__start {
 		justify-self: start;
-	}
-
-	.site-nav__links {
-		justify-self: center;
-		width: max-content;
 	}
 
 	.site-nav__end {
@@ -1636,7 +1631,7 @@ body.site-v2:not(.home-v2) .footer-v2__label .site-nav__char {
 // On a wide screen the track is much wider than the time and hangs to its
 // left. Overlap that corner so a move toward the track does not leave the
 // control. The extra padding keeps the track where it was. Narrow widths
-// skip this so the bridge cannot sit on Resume or Contact.
+// skip this on narrow widths, where the track would reach across the name.
 @media (hover: hover) and (pointer: fine) and (min-width: 720px) {
 	.day-scrub__panel {
 		top: calc(100% - 22px);
