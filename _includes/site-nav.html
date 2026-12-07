@@ -27,48 +27,16 @@
 	</div>
 	{% endif %}
 
-	{% unless include.clock %}
 	<div class="site-nav__end">
-	{% endunless %}
-	<nav class="site-nav__links" aria-label="Main">
-		<ul>
-			<li>
-				<a
-					class="type-cta site-nav__pill site-nav__pill--external"
-					href="/assets/CongKim_Resume.pdf"
-					aria-label="Resume"
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					<span class="site-nav__label" aria-hidden="true"><span class="site-nav__char" style="--i:0">R</span><span class="site-nav__char" style="--i:1">e</span><span class="site-nav__char" style="--i:2">s</span><span class="site-nav__char" style="--i:3">u</span><span class="site-nav__char" style="--i:4">m</span><span class="site-nav__char" style="--i:5">e</span></span>
-					<span class="site-nav__ext" aria-hidden="true">
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="20"
-							height="20"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2.25"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							focusable="false"
-						>
-							<path d="M7 17 17 7M7 7h10v10" />
-						</svg>
-					</span>
-				</a>
-			</li>
-			<li>
-				<a class="type-cta site-nav__pill" href="mailto:congkim94@gmail.com" aria-label="Contact"><span class="site-nav__label" aria-hidden="true"><span class="site-nav__char" style="--i:0">C</span><span class="site-nav__char" style="--i:1">o</span><span class="site-nav__char" style="--i:2">n</span><span class="site-nav__char" style="--i:3">t</span><span class="site-nav__char" style="--i:4">a</span><span class="site-nav__char" style="--i:5">c</span><span class="site-nav__char" style="--i:6">t</span></span></a>
-			</li>
-		</ul>
-	</nav>
-	{% if include.clock %}
-	<div class="site-nav__end">
+		{% if include.clock %}
 		{% include home-v2/day-scrub.html %}
+		{% endif %}
+		<nav class="site-nav__links" aria-label="Main">
+			<ul>
+				<li>
+					<a class="type-cta site-nav__pill" href="mailto:congkim94@gmail.com" aria-label="Contact"><span class="site-nav__label" aria-hidden="true"><span class="site-nav__char" style="--i:0">C</span><span class="site-nav__char" style="--i:1">o</span><span class="site-nav__char" style="--i:2">n</span><span class="site-nav__char" style="--i:3">t</span><span class="site-nav__char" style="--i:4">a</span><span class="site-nav__char" style="--i:5">c</span><span class="site-nav__char" style="--i:6">t</span></span></a>
+				</li>
+			</ul>
+		</nav>
 	</div>
-	{% else %}
-	</div>
-	{% endif %}
 </header>
