@@ -11,8 +11,8 @@ const LOOP = 12;
 // Valley still — mountains + house with grass along the base.
 const FOCUS = [0.5, 0.42];
 const WIND = (18 * Math.PI) / 180;
-const DENSITY = 0.8;
-const AMP = 1.15;
+const DENSITY = 1;
+const AMP = 1;
 
 // Kelvin / foliage notes (photography, not UI tokens):
 // dawn    ~ blue hour, sky-lit only, >10kK, blue-green, low contrast
@@ -258,9 +258,9 @@ function currentPhase() {
 async function boot() {
 	const [THREE, mapsMod, fieldMod, postMod] = await Promise.all([
 		import("/assets/javascripts/vendor/three.module.js"),
-		import("./living-ascii/maps.js?v=7"),
-		import("./living-ascii/field.js?v=7"),
-		import("./living-ascii/post.js?v=7"),
+		import("./living-ascii/maps.js?v=8"),
+		import("./living-ascii/field.js?v=8"),
+		import("./living-ascii/post.js?v=8"),
 	]);
 	const { loadImage, deriveMaps } = mapsMod;
 	const { buildField } = fieldMod;

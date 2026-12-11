@@ -2,8 +2,8 @@
 // 'flow' grades it (gamma, saturation, vignette, grain) onto the canvas;
 // 'ascii' adds the direction pass and draws stroke glyphs instead.
 import * as THREE from '/assets/javascripts/vendor/three.module.js';
-import { QUAD_VS } from './field.js?v=7';
-import { AsciiStrokes } from './ascii.js?v=7';
+import { QUAD_VS } from './field.js?v=8';
+import { AsciiStrokes } from './ascii.js?v=8';
 
 const FINAL_FS = /* glsl */`
   uniform sampler2D tScene;
