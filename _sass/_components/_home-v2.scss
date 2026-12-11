@@ -1253,6 +1253,18 @@ body.home-v2.home-oval #my-work.work-v2 {
 .bento__tile--locked {
 	isolation: isolate;
 
+	// Label is a sibling of the cover. Without a cover z-index, the label's
+	// z-index: 1 paints above the whole unlock UI. Keep the name readable on
+	// the image, but let clicks pass through to the gate hit target.
+	.bento__cover {
+		z-index: 0;
+	}
+
+	.bento__label {
+		z-index: 1;
+		pointer-events: none;
+	}
+
 	.bento__cover::after {
 		content: "";
 		position: absolute;
@@ -1270,12 +1282,18 @@ body.home-v2.home-oval #my-work.work-v2 {
 		z-index: 2;
 	}
 
+	// Raise the cover (scrim + field) above the name/tag sibling.
+	&.is-unlocking .bento__cover {
+		z-index: 2;
+	}
+
 	&.is-unlocking .bento__cover::after {
 		opacity: 1;
 	}
 
 	&.is-unlocking .bento__label {
 		opacity: 0;
+		z-index: 0;
 		pointer-events: none;
 	}
 }
@@ -1581,6 +1599,11 @@ body.home-v2.home-oval #my-work.work-v2 {
 		opacity: 1;
 		translate: none;
 		transition: none;
+	}
+
+	// Unlocking must win over the always-visible split caption rule above.
+	body.home-split .bento__tile--locked.is-unlocking .bento__label {
+		opacity: 0;
 	}
 }
 
