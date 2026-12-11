@@ -2,5 +2,11 @@
   "private": true,
   "dependencies": {
     "dialkit": "^2.2.1"
+  },
+  "devDependencies": {
+    "staticrypt": "^3.5.4"
+  },
+  "scripts": {
+    "encrypt-cases": "bash scripts/encrypt-cases.sh"
   }
 }

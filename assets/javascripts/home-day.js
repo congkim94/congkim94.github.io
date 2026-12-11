@@ -8,6 +8,7 @@
 			sky: "#0e1016",
 			ink: "#eceae4",
 			muted: "#a8a296",
+			clock: "#a8a296",
 			tile: "#e7e3dc",
 			onTile: "#2c2824",
 			onTileMuted: "#5c564e",
@@ -22,6 +23,7 @@
 			sky: "#0e1016",
 			ink: "#eceae4",
 			muted: "#a8a296",
+			clock: "#a8a296",
 			tile: "#e7e3dc",
 			onTile: "#2c2824",
 			onTileMuted: "#5c564e",
@@ -31,53 +33,61 @@
 			paperD: "#101826",
 			highlight: "#b9cce4",
 		}),
+		// Dawn pairs with the blue-hour grass grade: cool skylight, silver
+		// teal field. Glow stays mid-dark so light header ink stays legible.
 		stop(5.2, "dawn", "Dawn", {
-			page: "#1e4570",
-			sky: "#16365c",
-			ink: "#f4f7fb",
-			muted: "#c5d4e4",
-			tile: "#4e749e",
-			onTile: "#ffffff",
-			onTileMuted: "#f6f9fb",
-			paper: "#d39aae",
-			paperB: "#f9b9a0",
-			warmth: "#edbd9e",
-			paperD: "#e8c4bc",
-			highlight: "#e29386",
+			page: "#163040",
+			sky: "#0f2432",
+			ink: "#e8f0f4",
+			muted: "#9bb0bc",
+			clock: "#b7c8d2",
+			tile: "#2f4a5a",
+			onTile: "#f3f7f9",
+			onTileMuted: "#d5e0e6",
+			paper: "#2a4a5c",
+			paperB: "#3d6274",
+			warmth: "#5a6e72",
+			paperD: "#1e3a4a",
+			highlight: "#4a7084",
 		}),
+		// Sunrise pairs with honey-lit grass + cool shade: warm ivory air,
+		// peach/amber glow — not lavender, which fought the greens.
 		stop(5, "sunrise", "Early morning", {
-			page: "#f0e4f6",
-			sky: "#a888d0",
-			ink: "#3c2840",
-			muted: "#6a4a68",
-			tile: "#e7d4e1",
-			onTile: "#3c2840",
-			onTileMuted: "#6a4a68",
-			paper: "#8d62c8",
-			paperB: "#c48ad8",
-			warmth: "#ff7a48",
-			paperD: "#e08a78",
-			highlight: "#ffb06a",
+			page: "#f6f0e8",
+			sky: "#e7d2b6",
+			ink: "#2a221c",
+			muted: "#7a6558",
+			clock: "#8a6840",
+			tile: "#ebe0d4",
+			onTile: "#2a221c",
+			onTileMuted: "#7a6558",
+			paper: "#f3d7b0",
+			paperB: "#efc296",
+			warmth: "#f08a4a",
+			paperD: "#e6b484",
+			highlight: "#ffd078",
 		}),
 		stop(7.5, "sunrise", "Early morning", {
-			page: "#f0e4f6",
-			sky: "#a888d0",
-			ink: "#3c2840",
-			muted: "#6a4a68",
-			tile: "#e7d4e1",
-			onTile: "#3c2840",
-			onTileMuted: "#6a4a68",
-			paper: "#8d62c8",
-			paperB: "#c48ad8",
-			warmth: "#ff7a48",
-			paperD: "#e08a78",
-			highlight: "#ffb06a",
+			page: "#f6f0e8",
+			sky: "#e7d2b6",
+			ink: "#2a221c",
+			muted: "#7a6558",
+			clock: "#8a6840",
+			tile: "#ebe0d4",
+			onTile: "#2a221c",
+			onTileMuted: "#7a6558",
+			paper: "#f3d7b0",
+			paperB: "#efc296",
+			warmth: "#f08a4a",
+			paperD: "#e6b484",
+			highlight: "#ffd078",
 		}),
 		stop(10, "noon", "Noon", {
-			page: "#ffffff",
-			sky: "#ffffff",
+			page: "#fcfcfc",
+			sky: "#fcfcfc",
 			ink: "#272727",
 			muted: "#707070",
+			clock: "#8f6e3a",
 			tile: "#f0eeeb",
 			onTile: "#272727",
 			onTileMuted: "#6b6b6b",
@@ -88,10 +98,11 @@
 			highlight: "#ffdb4d",
 		}),
 		stop(14.5, "noon", "Noon", {
-			page: "#ffffff",
-			sky: "#ffffff",
+			page: "#fcfcfc",
+			sky: "#fcfcfc",
 			ink: "#272727",
 			muted: "#707070",
+			clock: "#8f6e3a",
 			tile: "#f0eeeb",
 			onTile: "#272727",
 			onTileMuted: "#6b6b6b",
@@ -106,6 +117,7 @@
 			sky: "#f3c3a0",
 			ink: "#2c2118",
 			muted: "#6b5142",
+			clock: "#936a35",
 			tile: "#ecd9cc",
 			onTile: "#2c2118",
 			onTileMuted: "#6b5142",
@@ -120,6 +132,7 @@
 			sky: "#f3c3a0",
 			ink: "#2c2118",
 			muted: "#6b5142",
+			clock: "#936a35",
 			tile: "#ecd9cc",
 			onTile: "#2c2118",
 			onTileMuted: "#6b5142",
@@ -132,11 +145,12 @@
 		stop(19.5, "evening", "Evening", {
 			page: "#1a1822",
 			sky: "#12131a",
-			ink: "#f4efe8",
-			muted: "#b7aea3",
+			ink: "#f4f6f8",
+			muted: "#b6bec8",
+			clock: "#b6bec8",
 			tile: "#42495b",
-			onTile: "#f4efe8",
-			onTileMuted: "#e6dfd6",
+			onTile: "#f4f6f8",
+			onTileMuted: "#d5dbe3",
 			paper: "#1a2744",
 			paperB: "#d7e6f6",
 			warmth: "#7aa4d0",
@@ -146,11 +160,12 @@
 		stop(23, "evening", "Evening", {
 			page: "#1a1822",
 			sky: "#12131a",
-			ink: "#f4efe8",
-			muted: "#b7aea3",
+			ink: "#f4f6f8",
+			muted: "#b6bec8",
+			clock: "#b6bec8",
 			tile: "#42495b",
-			onTile: "#f4efe8",
-			onTileMuted: "#e6dfd6",
+			onTile: "#f4f6f8",
+			onTileMuted: "#d5dbe3",
 			paper: "#1a2744",
 			paperB: "#d7e6f6",
 			warmth: "#7aa4d0",
@@ -159,7 +174,7 @@
 		}),
 	];
 
-	var COLOR_KEYS = ["page", "sky", "ink", "muted", "tile", "onTile", "onTileMuted", "paper", "paperB", "warmth", "paperD", "highlight"];
+	var COLOR_KEYS = ["page", "sky", "ink", "muted", "clock", "tile", "onTile", "onTileMuted", "paper", "paperB", "warmth", "paperD", "highlight"];
 
 	var PALETTE = {};
 	STOPS.forEach(function (item) {
@@ -355,9 +370,12 @@
 		var root = document.documentElement;
 		var colors = theme.colors;
 		root.style.setProperty("--day-page", colors.page);
+		root.style.backgroundColor = colors.page;
+		if (document.body) document.body.style.backgroundColor = colors.page;
 		root.style.setProperty("--day-sky", colors.sky);
 		root.style.setProperty("--day-ink", colors.ink);
 		root.style.setProperty("--day-muted", colors.muted);
+		root.style.setProperty("--day-clock", colors.clock);
 		root.style.setProperty("--day-tile", colors.tile);
 		root.style.setProperty("--day-on-tile", colors.onTile);
 		root.style.setProperty("--day-on-tile-muted", colors.onTileMuted);
@@ -840,6 +858,7 @@
 	function readableText(from, to, colors) {
 		colors.ink = pickInk(from.ink, to.ink, colors.page);
 		colors.muted = pickInk(from.muted, to.muted, colors.page);
+		colors.clock = pickInk(from.clock, to.clock, colors.page);
 		colors.onTile = pickInk(from.onTile, to.onTile, colors.tile);
 		colors.onTileMuted = pickInk(from.onTileMuted, to.onTileMuted, colors.tile);
 		nudgeSurface(colors, "page", "ink");

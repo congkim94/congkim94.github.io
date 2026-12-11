@@ -1,31 +1,33 @@
 // The case study rides the same day themes as the homepage. The cover
 // uses the tile color, and the lockup is a mask so it recolors with the sky.
-html:has(body.site-v2 .ds),
-body.site-v2:has(.ds) {
+// Standalone DS page only. The window embed keeps .ds out of main so these
+// don't restyle the homepage when the case markup is present but closed.
+html:has(body.site-v2 main > .ds),
+body.site-v2:has(main > .ds) {
 	background-color: var(--day-page);
 	background-image: none;
 	scrollbar-color: color-mix(in srgb, var(--day-ink) 35%, transparent) transparent;
 	caret-color: var(--day-ink);
 }
 
-html[data-time-of-day="evening"]:has(body.site-v2 .ds),
-html[data-time-of-day="evening"] body.site-v2:has(.ds) {
+html[data-time-of-day="evening"]:has(body.site-v2 main > .ds),
+html[data-time-of-day="evening"] body.site-v2:has(main > .ds) {
 	background-image: linear-gradient(180deg, var(--day-sky) 0px, var(--day-page) 280px);
 	background-repeat: no-repeat;
 }
 
-body.site-v2:has(.ds) {
+body.site-v2:has(main > .ds) {
 	color: var(--day-ink);
 }
 
-body.site-v2:has(.ds) main {
+body.site-v2:has(main > .ds) main {
 	background-color: transparent;
 	border-bottom-left-radius: 0;
 	border-bottom-right-radius: 0;
 	color: var(--day-ink);
 }
 
-body.site-v2:has(.ds) ::selection {
+body.site-v2:has(main > .ds) ::selection {
 	background-color: var(--day-ink);
 	color: var(--day-page);
 }
@@ -694,4 +696,55 @@ body.site-v2 .ds .ds-map__tokens .type-body-sm {
 		grid-column: span 2;
 		height: 28px;
 	}
+}
+
+// Window case: same left overview + story measure as AE / Travel.
+@media (min-width: #{$screen-md1}) {
+	.ds-case.travel {
+		grid-template-columns: var(--case-side, minmax(240px, 1fr)) minmax(0, 1fr);
+	}
+
+	.ds-case .travel__story {
+		justify-self: center;
+		width: 100%;
+		max-width: 821px;
+	}
+}
+
+.ds-case ::selection {
+	background-color: var(--day-ink);
+	color: var(--day-page);
+}
+
+.ds-case__cover {
+	display: grid;
+	place-items: center;
+	aspect-ratio: 1544 / 1054;
+	overflow: hidden;
+	border-radius: 4px;
+	background-color: var(--day-tile);
+}
+
+.ds-case__mark {
+	display: block;
+	width: #{'min(52%, 280px)'};
+	aspect-ratio: 394 / 118;
+	background-color: var(--day-on-tile);
+	mask-image: url("/assets/images/home-v2/bento/ds-mark.svg?v=1");
+	mask-repeat: no-repeat;
+	mask-position: center;
+	mask-size: contain;
+	mask-mode: alpha;
+	-webkit-mask-image: url("/assets/images/home-v2/bento/ds-mark.svg?v=1");
+	-webkit-mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	-webkit-mask-size: contain;
+}
+
+.ds-case .ds-steps {
+	gap: 24px;
+}
+
+.ds-case .ds-block--tight {
+	gap: 8px;
 }
