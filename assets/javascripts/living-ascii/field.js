@@ -1,10 +1,9 @@
 // The image rebuilt as a field of individual strands. Each strand carries the
 // slice of the image it covers at rest and points along the texture's own
-// direction. One shared heading field turns whole regions together — like a
-// school of fish — while every strand keeps a little motion of its own. Light
-// comes from a swinging sun, drifting light pools and glints that flash as the
-// strands turn. Every animated term is integer-periodic in the loop phase t,
-// so the last frame flows straight into the first.
+// direction. Motion is a single traveling wind wave down the field — no lean,
+// sub-schools, or per-strand flutter. Light stays mostly still so the wave
+// reads clearly; crest sheen follows the same phase. Every animated term is
+// integer-periodic in the loop phase t, so the last frame flows into the first.
 import * as THREE from '/assets/javascripts/vendor/three.module.js';
 
 const TAU = Math.PI * 2;
@@ -46,14 +45,14 @@ const COMMON = /* glsl */`
   vec2 isoOf(vec2 uv) { return vec2(uv.x * uRes.x / uRes.y, uv.y); }
   vec2 windFrame(vec2 q) { return vec2(dot(q, uWind), dot(q, vec2(-uWind.y, uWind.x))); }
 
-  // the sun swings around the light already in the image
+  // Fixed sun — motion lives in the grass wave, not in the light.
   vec3 sunDir() {
-    float az = uLight + 0.7 * sin(TAU * uT) + 0.15 * sin(TAU * 2.0 * uT + 1.3);
-    float el = 0.8 + 0.25 * sin(TAU * uT + 2.1);
+    float az = uLight;
+    float el = 0.85;
     return normalize(vec3(cos(az), sin(az), el));
   }
-  // warm light breaking through drifting cloud gaps, cool shade elsewhere
-  float sunPool(vec2 rq) { return smoothstep(0.32, 0.72, pfbm(rq * 1.3 + vec2(0.0, 5.1) - vec2(2.0 * uT, 0.0), vec2(2.0, 1000.0))); }
+  // Soft static pools so lighting doesn't compete with the traveling wave.
+  float sunPool(vec2 rq) { return smoothstep(0.32, 0.72, pfbm(rq * 1.3 + vec2(0.0, 5.1), vec2(2.0, 1000.0))); }
   vec3 poolTint(float sun) { return mix(vec3(0.74, 0.84, 0.72), vec3(1.25, 1.2, 0.98), sun); }
   // relight the hills: normals from the ridge and clump heights, compared
   // with how the image was lit to begin with
@@ -91,29 +90,25 @@ const STRAND_VS = /* glsl */`
     float combed = length(sv) > 1e-4 ? atan(d.y, d.x) : windAng;   // atan(0, 0) is undefined
     float base = mix(windAng + (fract(aParam.z * 0.731) - 0.5) * 0.9, combed, smoothstep(0.04, 0.3, length(sv)));
 
-    // ---- the school: one heading field turns whole regions together.
-    // A broad turning wave sweeps downwind, sub-schools drift through it and
-    // turn at their own moments, the whole field leans left and right, and
-    // each strand adds a small motion of its own
-    float sub = pfbm(rq * 2.2 - vec2(8.0 * uT, 0.0), vec2(4.0, 1000.0)) * 2.0 - 1.0;
-    float lean = 0.3 * sin(TAU * uT);
-    float gust = smoothstep(0.25, 0.9, (0.5 + 0.5 * sin(TAU * 1.6 * rq.x - TAU * 3.0 * uT))
-                 * (0.5 + 0.9 * pfbm(rq * 4.0 - vec2(8.0 * uT, 0.0), vec2(8.0, 1000.0))));
-    float amp = (1.05 + 0.6 * gust) * uAmp;
-    float own = 0.12 * sin(TAU * 6.0 * uT + aParam.z) + 0.06 * sin(TAU * 9.0 * uT + aParam.z * 1.7);
+    // One traveling wind wave along the downwind axis. Tip lags the root so
+    // the crest reads as a whip; no lean, sub-schools, or per-strand flutter.
     float L = aParam.x * (0.8 + 0.5 * m.g), W = aParam.y;
+    float amp = 1.15 * uAmp;
 
     int seg = int(aStrand.y + 0.5);
     float sHere = aStrand.y / float(SEG);
     vec2 pos = aRoot * uRes, rest = pos;
     float angHere = base, restHere = base;
+    float gust = 0.0;
     for (int i = 0; i <= SEG; i++) {
       float s = i == seg ? sHere : (float(i) + 0.5) / float(SEG);
-      // the tip lags the root, so each turn whips up the strand
-      float wave = sin(TAU * (1.25 * rq.x + 0.3 * rq.y) - TAU * 3.0 * (uT - 0.03 * s) + 2.0 * sub);
-      float heading = 0.62 * wave + 0.38 * sub + lean;
+      // Phase travels downwind; slight cross-wind tilt keeps fronts diagonal.
+      float phase = TAU * (1.1 * rq.x + 0.22 * rq.y) - TAU * 2.0 * (uT - 0.04 * s);
+      float wave = sin(phase);
+      // Crest strength for sheen — same wave, not a second gust field.
+      if (i == seg) gust = smoothstep(0.15, 0.95, 0.5 + 0.5 * wave);
       // capped so a strand never folds back over its own root
-      float bend = clamp(heading * amp + own, -1.45, 1.45) * pow(s, 1.1);
+      float bend = clamp(wave * amp, -1.35, 1.35) * pow(s, 1.15);
       float ra = base + aParam.w * s;
       if (i == seg) { angHere = ra + bend; restHere = ra; break; }
       pos += vec2(cos(ra + bend), sin(ra + bend)) * L / float(SEG);

@@ -6,13 +6,14 @@
 // the phone is being held when the portrait comes into view. A finger
 // drag scrolls the page and does not tilt the photo.
 
-const portrait = document.querySelector(".footer-v2__portrait");
-const card = portrait && portrait.querySelector(".footer-v2__card");
-const canvas = card && card.querySelector(".footer-v2__lenticular");
-const adultImg = card && card.querySelector("img");
 const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-if (portrait && card && canvas && adultImg && !motion.matches) {
+function mountLenticular(portrait) {
+  const card = portrait.querySelector(".footer-v2__card");
+  const canvas = card && card.querySelector(".footer-v2__lenticular");
+  const adultImg = card && card.querySelector("img");
+  if (!card || !canvas || !adultImg || motion.matches) return;
+
   const EASE = 0.11;
   const SETTLED = 0.004;
   const STRIP_SPREAD = 0.55;
@@ -448,3 +449,5 @@ if (portrait && card && canvas && adultImg && !motion.matches) {
 
   boot();
 }
+
+document.querySelectorAll("[data-lenticular]").forEach(mountLenticular);
