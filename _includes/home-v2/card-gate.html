@@ -1,0 +1,31 @@
+{%- comment -%}
+	Inline password unlock for a locked bento cover.
+	include.label — case study name (accessible strings)
+{%- endcomment -%}
+<button
+	type="button"
+	class="bento__gate-open"
+	aria-expanded="false"
+	aria-label="Unlock {{ include.label }}"
+></button>
+<div class="bento__gate" hidden>
+	<div class="bento__gate-panel">
+		<p class="type-label bento__gate-hint">Password protected</p>
+		<form class="bento__gate-form" action="#" method="post">
+			<input
+				class="type-body bento__gate-input"
+				type="password"
+				name="password"
+				placeholder="Password"
+				autocomplete="current-password"
+				aria-label="Password for {{ include.label }}"
+			>
+			<button class="bento__gate-submit" type="submit" aria-label="Unlock">
+				<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+					<path d="M16.175 13H4V11H16.175L10.575 5.4L12 4L20 12L12 20L10.575 18.6L16.175 13Z" fill="currentColor" />
+				</svg>
+			</button>
+		</form>
+		<p class="type-label bento__gate-error" role="alert" hidden>Wrong password</p>
+	</div>
+</div>

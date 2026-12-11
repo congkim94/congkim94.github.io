@@ -679,3 +679,304 @@ body.site-v2 .ae .ae-sprints {
 		max-width: 280px;
 	}
 }
+
+// Public Adaptable Experience study. It lives in the case window and uses
+// Travel's article layout. These rules cover the pieces that study adds:
+// missions, journey, phones, the prototype, and the impact notes.
+
+.ae-case {
+	--ae-glow: var(--day-highlight);
+	--ae-glow-hot: var(--day-warmth);
+	--ae-wash: color-mix(in srgb, var(--day-paper-b) 62%, var(--day-highlight));
+}
+
+// Let the story column fill the right panel, then center the 821px measure.
+@media (min-width: #{$screen-md1}) {
+	.ae-case.travel {
+		grid-template-columns: var(--case-side, minmax(240px, 1fr)) minmax(0, 1fr);
+	}
+
+	.ae-case .travel__story {
+		justify-self: center;
+		width: 100%;
+		max-width: 821px;
+	}
+}
+
+.ae-case ::selection {
+	background-color: var(--day-ink);
+	color: var(--day-page);
+}
+
+.ae-case :is(h4, blockquote) {
+	margin: 0;
+	color: inherit;
+}
+
+// Same art and ground as the home card cover.
+.ae-case .travel-shot {
+	overflow: hidden;
+	border-radius: 4px;
+	background-color: var(--day-tile);
+}
+
+.ae-case .travel-shot img {
+	aspect-ratio: 1544 / 1054;
+	object-fit: contain;
+	object-position: center;
+	border-radius: 0;
+}
+
+.ae-case .travel__copy ol {
+	margin: 0;
+	padding-left: 1.25em;
+}
+
+.ae-case .travel__meta {
+	grid-template-columns: 1fr;
+}
+
+@container (min-width: 420px) {
+	.ae-case .travel__meta {
+		grid-template-columns: 1fr;
+	}
+}
+
+@container (min-width: 720px) {
+	.ae-case .travel__meta {
+		grid-template-columns: auto minmax(14em, 1.1fr) minmax(16em, 1.6fr);
+		align-items: start;
+		column-gap: 32px;
+	}
+}
+
+.ae-case__missions {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: 6px;
+	list-style: none;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--day-ink) 8%, var(--day-page));
+}
+
+.ae-case__missions li {
+	margin: 0;
+	padding: 12px 14px;
+	border-radius: 4px;
+	color: var(--day-muted);
+}
+
+.ae-case__missions p {
+	margin: 0;
+}
+
+.ae-case__missions .is-focus {
+	border: 1px solid color-mix(in srgb, var(--ae-wash) 45%, var(--day-ink));
+	background: color-mix(in srgb, var(--ae-wash) 34%, var(--day-page));
+	color: var(--day-ink);
+}
+
+.ae-case__journey {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ae-case__step {
+	container-type: inline-size;
+	display: grid;
+	grid-template-columns: 28px minmax(0, 1fr);
+	column-gap: 16px;
+	position: relative;
+
+	&::before {
+		content: "";
+		position: absolute;
+		top: 32px;
+		bottom: 0;
+		left: 13px;
+		width: 1px;
+		background: color-mix(in srgb, var(--day-ink) 22%, transparent);
+	}
+
+	&:last-child::before {
+		display: none;
+	}
+
+	h3 {
+		margin: 0;
+		color: var(--day-muted);
+	}
+}
+
+.ae-case__index {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	margin-top: 4px;
+	border: 1px solid color-mix(in srgb, var(--day-ink) 28%, transparent);
+	border-radius: 50%;
+	background: var(--day-page);
+	color: var(--day-muted);
+}
+
+.ae-case__step-main {
+	min-width: 0;
+	padding-bottom: 24px;
+
+	> p {
+		margin-top: 8px;
+	}
+}
+
+.ae-case__step.is-browsing,
+.ae-case__step.is-evaluation {
+	h3 {
+		color: var(--day-ink);
+	}
+
+	.ae-case__index {
+		border-color: var(--day-ink);
+		background: var(--day-ink);
+		color: var(--day-page);
+	}
+}
+
+.ae-case__journey-body {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 16px 24px;
+	margin-top: 12px;
+	padding: 16px;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--ae-wash) 34%, var(--day-page));
+
+	> p {
+		grid-column: 1 / -1;
+		margin: 0;
+	}
+
+	ul {
+		margin: 8px 0 0;
+		padding-left: 1.1em;
+	}
+
+	li + li {
+		margin-top: 6px;
+	}
+}
+
+.ae-case__step.is-evaluation .ae-case__journey-body {
+	background: color-mix(in srgb, var(--ae-glow-hot) 28%, var(--day-page));
+}
+
+@container (max-width: 560px) {
+	.ae-case__journey-body {
+		grid-template-columns: 1fr;
+	}
+}
+
+.ae-case__note {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin: 0;
+	padding: 20px 24px;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--ae-glow) 34%, var(--day-page));
+}
+
+.ae-case__solutions {
+	display: flex;
+	flex-direction: column;
+	margin-top: 16px;
+}
+
+.ae-case__solution {
+	display: flex;
+	flex-direction: column;
+	gap: 24px;
+}
+
+.ae-case__solution + .ae-case__solution {
+	margin-top: 48px;
+	padding-top: 48px;
+	border-top: 1px solid color-mix(in srgb, var(--day-ink) 14%, transparent);
+}
+
+.ae-case__phone,
+.ae-case__phones img {
+	display: block;
+	width: #{'min(100%, 280px)'};
+	height: auto;
+	border-radius: 10px;
+	box-shadow:
+		0 21px 21px color-mix(in srgb, var(--day-ink) 9%, transparent),
+		0 5px 11px color-mix(in srgb, var(--day-ink) 10%, transparent);
+}
+
+.ae-case__phone {
+	margin-inline: auto;
+}
+
+.ae-case__phones {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	align-items: flex-start;
+	justify-content: center;
+}
+
+.ae-case__proto {
+	width: #{'min(100%, 320px)'};
+	margin-inline: auto;
+	aspect-ratio: 375 / 812;
+	overflow: hidden;
+	border: 1px solid color-mix(in srgb, var(--day-ink) 18%, transparent);
+	border-radius: 4px;
+	container-type: inline-size;
+	background: var(--day-page);
+
+	iframe {
+		display: block;
+		width: 375px;
+		height: 812px;
+		border: 0;
+	}
+}
+
+.ae-case__proto-scale {
+	width: 375px;
+	height: 812px;
+	transform: scale(calc(100cqi / 375px));
+	transform-origin: top left;
+}
+
+.ae-case__impact {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 20px;
+	border: 1px solid color-mix(in srgb, var(--ae-glow-hot) 45%, var(--day-ink));
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--ae-glow-hot) 18%, var(--day-page));
+}
+
+@include phone {
+	.ae-case__note {
+		padding: 20px;
+	}
+
+	.ae-case__journey-body {
+		grid-template-columns: 1fr;
+	}
+}

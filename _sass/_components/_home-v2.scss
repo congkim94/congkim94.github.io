@@ -171,7 +171,7 @@ body.site-v2:has(.ae) > header.site-nav.site-nav--clock {
 
 body.home-v2.home-oval > header.site-nav,
 body.site-v2:has(.ae) > header.site-nav,
-body.site-v2:has(.ds) > header.site-nav {
+body.site-v2:has(main > .ds) > header.site-nav {
 	background-color: transparent;
 	transition:
 		translate 200ms cubic-bezier(0.23, 1, 0.32, 1),
@@ -641,10 +641,11 @@ $oval-page: var(--day-page);
 }
 
 html:has(body.site-v2) {
-	--day-page: #ffffff;
-	--day-sky: #ffffff;
+	--day-page: #fcfcfc;
+	--day-sky: #fcfcfc;
 	--day-ink: #272727;
 	--day-muted: #707070;
+	--day-clock: #8f6e3a;
 	--day-tile: #f0eeeb;
 	--day-on-tile: #272727;
 	--day-on-tile-muted: #6b6b6b;
@@ -952,7 +953,7 @@ html.oval-return.is-return-in body.site-v2 {
 	animation: oval-return-fade 480ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
-html.oval-return.is-return-in body.site-v2 > :is(header.site-nav, main, .footer-v2, .wallo-window) {
+html.oval-return.is-return-in body.site-v2 > :is(header.site-nav, main, .footer-v2, .case-window) {
 	animation: oval-return-shift 480ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
@@ -960,7 +961,7 @@ html.oval-return.is-return-reduce.is-return-in body.site-v2 {
 	animation-duration: 280ms;
 }
 
-html.oval-return.is-return-reduce.is-return-in body.site-v2 > :is(header.site-nav, main, .footer-v2, .wallo-window) {
+html.oval-return.is-return-reduce.is-return-in body.site-v2 > :is(header.site-nav, main, .footer-v2, .case-window) {
 	animation: none;
 }
 
@@ -1214,6 +1215,7 @@ body.home-v2.home-oval #my-work.work-v2 {
 	overflow: hidden;
 	border-radius: 4px;
 	text-decoration: none;
+	cursor: pointer;
 
 	&:focus-visible {
 		outline: 2px solid var(--day-ink);
@@ -1229,6 +1231,242 @@ body.home-v2.home-oval #my-work.work-v2 {
 		aspect-ratio: auto;
 		overflow: visible;
 		background-color: transparent;
+	}
+}
+
+// Locked covers unlock in place: soft scrim + a short password field.
+.bento__tile--locked {
+	isolation: isolate;
+
+	&::after {
+		content: "";
+		position: absolute;
+		z-index: 2;
+		inset: 0;
+		background: color-mix(in srgb, var(--day-page) 78%, transparent);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1);
+	}
+
+	&.is-unlocking::after {
+		opacity: 1;
+	}
+
+	&.is-unlocking .bento__label {
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	@include phone {
+		&::after {
+			border-radius: 4px;
+			// Scrim only the image, not the caption under it.
+			bottom: auto;
+			height: auto;
+			aspect-ratio: var(--tile-ratio);
+		}
+	}
+}
+
+// Full-cover hit target until the field opens. Keeps the input out of a button.
+.bento__gate-open {
+	position: absolute;
+	z-index: 2;
+	inset: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: inherit;
+	background: transparent;
+	cursor: pointer;
+	appearance: none;
+
+	&:focus {
+		outline: none;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: 3px;
+	}
+
+	// Stays under the field while open so a second click on the cover closes.
+	.bento__tile--locked.is-unlocking & {
+		z-index: 2;
+	}
+
+	@include phone {
+		bottom: auto;
+		height: auto;
+		aspect-ratio: var(--tile-ratio);
+	}
+}
+
+.bento__gate {
+	position: absolute;
+	z-index: 3;
+	inset: 0;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	padding: 12px;
+	box-sizing: border-box;
+	color: var(--day-ink);
+	pointer-events: none;
+
+	// `display: flex` would otherwise override the hidden attribute.
+	&[hidden] {
+		display: none;
+	}
+
+	@include phone {
+		bottom: auto;
+		height: auto;
+		aspect-ratio: var(--tile-ratio);
+	}
+}
+
+.bento__gate-panel {
+	pointer-events: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	width: #{'min(100%, 280px)'};
+	padding: 16px;
+	border: 1px solid color-mix(in srgb, var(--day-ink) 14%, transparent);
+	border-radius: 12px;
+	background: var(--day-page);
+	box-shadow: 0 16px 40px rgba(0, 0, 0, 0.14);
+	box-sizing: border-box;
+	animation: bento-gate-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes bento-gate-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+.bento__gate-hint {
+	margin: 0;
+	color: var(--day-ink);
+}
+
+.bento__gate-form {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	height: 40px;
+	padding: 0 4px 0 12px;
+	border: 1px solid color-mix(in srgb, var(--day-ink) 28%, transparent);
+	border-radius: 8px;
+	background: color-mix(in srgb, var(--day-ink) 4%, var(--day-page));
+	box-sizing: border-box;
+
+	&:focus-within {
+		border-color: var(--day-ink);
+	}
+
+	&.is-wrong {
+		border-color: var(--day-ink);
+	}
+
+	&.is-busy {
+		opacity: 0.72;
+		pointer-events: none;
+	}
+}
+
+.bento__gate-input {
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--day-ink);
+	caret-color: var(--day-ink);
+	appearance: none;
+
+	&:focus {
+		outline: none;
+	}
+
+	&::placeholder {
+		color: var(--day-muted);
+		opacity: 1;
+	}
+
+	&:-webkit-autofill,
+	&:-webkit-autofill:hover,
+	&:-webkit-autofill:focus {
+		-webkit-text-fill-color: var(--day-ink);
+		caret-color: var(--day-ink);
+		box-shadow: 0 0 0 1000px color-mix(in srgb, var(--day-ink) 4%, var(--day-page)) inset;
+	}
+}
+
+.bento__gate-submit {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--day-ink);
+	cursor: pointer;
+	appearance: none;
+
+	svg {
+		display: block;
+		width: 20px;
+		height: 20px;
+	}
+
+	&:focus {
+		outline: none;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: 2px;
+	}
+}
+
+.bento__gate-error {
+	margin: 0;
+	color: var(--day-ink);
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.bento__tile--locked::after {
+		transition: none;
+	}
+
+	.bento__gate-panel {
+		animation: bento-gate-fade 160ms ease both;
+	}
+
+	@keyframes bento-gate-fade {
+		from { opacity: 0; }
+		to { opacity: 1; }
 	}
 }
 
@@ -1337,6 +1575,13 @@ body.home-v2.home-oval #my-work.work-v2 {
 			translate: none;
 			transition: none;
 		}
+	}
+
+	// The split covers show the name and tag without a hover.
+	body.home-split .bento__label {
+		opacity: 1;
+		translate: none;
+		transition: none;
 	}
 }
 
@@ -1542,7 +1787,7 @@ body.site-v2:not(.home-v2) .footer-v2__label .site-nav__char {
 	padding: 0;
 	border: 0;
 	background: none;
-	color: var(--day-muted);
+	color: var(--day-clock);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 	cursor: pointer;
@@ -1640,14 +1885,15 @@ body.site-v2:not(.home-v2) .footer-v2__label .site-nav__char {
 }
 
 .day-scrub__track {
-	// Clock bands: evening, dawn, sunrise, day, sunset. home-day.js
-	// replaces this once it knows local sunrise and sunset.
+	// Clock bands: evening, dawn, sunrise, day, sunset — page colors from
+	// home-day.js. That script replaces this once it mounts (and again when
+	// it knows local sunrise and sunset).
 	--day-track: linear-gradient(
 		90deg,
 		#1a1822 0%,
-		#1e4570 23.958%,
-		#f0e4f6 30.208%,
-		#ffffff 50%,
+		#163040 23.958%,
+		#f6f0e8 30.208%,
+		#fcfcfc 50%,
 		#fff2e5 73.958%,
 		#1a1822 100%
 	);
@@ -1817,6 +2063,668 @@ body.site-v2:not(.home-v2) .footer-v2__label .site-nav__char {
 	.day-scrub__now::before {
 		background: CanvasText;
 		box-shadow: none;
+	}
+}
+
+// Split homepage. Same day colors and interactions as the current homepage.
+// The right pane is the intro. The left pane is a two-column cover grid
+// that scrolls, so the projects are not all on screen at once.
+html:has(body.home-split),
+body.home-split {
+	background-color: var(--day-page);
+	background-image: none;
+	color: var(--day-ink);
+}
+
+body.home-split main {
+	background-color: var(--day-page);
+	background-image: none;
+}
+
+// On-land enter. Class-triggered so a hard reload always plays it.
+// Veil lifts, then intro + cards cascade up.
+body.home-split {
+	--land-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+body.home-split::before {
+	content: "";
+	position: fixed;
+	z-index: 80;
+	inset: 0;
+	background:
+		radial-gradient(ellipse 90% 70% at 16% 0%, var(--day-paper) 0%, transparent 55%),
+		var(--day-page);
+	opacity: 1;
+	pointer-events: none;
+	transition: opacity 900ms var(--land-ease);
+}
+
+body.home-split.is-entered::before {
+	opacity: 0;
+}
+
+body.home-split.is-landed::before {
+	display: none;
+}
+
+body.home-split .home-split__glow,
+body.home-split .home-split__bar,
+body.home-split .home-split__copy,
+body.home-split .home-split__contact,
+body.home-split .bento--masonry > .bento__tile--wallo,
+body.home-split .bento--masonry > .bento__col > .bento__tile {
+	opacity: 0;
+	transform: translateY(36px);
+	transition:
+		opacity 820ms var(--land-ease),
+		transform 820ms var(--land-ease);
+	transition-delay: 0ms;
+}
+
+body.home-split .bento--masonry > .bento__tile--wallo,
+body.home-split .bento--masonry > .bento__col > .bento__tile {
+	transform: translateY(40px) scale(0.96);
+	transition:
+		opacity 860ms var(--land-ease),
+		transform 860ms var(--land-ease);
+}
+
+body.home-split.is-entered .home-split__glow {
+	opacity: 1;
+	transform: translateY(0);
+	transition-delay: 40ms;
+}
+
+body.home-split.is-entered .home-split__bar {
+	opacity: 1;
+	transform: translateY(0);
+	transition-delay: 160ms;
+}
+
+body.home-split.is-entered .home-split__copy {
+	opacity: 1;
+	transform: translateY(0);
+	transition-delay: 280ms;
+}
+
+body.home-split.is-entered .home-split__contact {
+	opacity: 1;
+	transform: translateY(0);
+	transition-delay: 400ms;
+}
+
+body.home-split.is-entered .bento--masonry > .bento__tile--wallo,
+body.home-split.is-entered .bento--masonry > .bento__col > .bento__tile {
+	opacity: 1;
+	transform: translateY(0) scale(1);
+}
+
+body.home-split .bento--masonry > .bento__tile--wallo {
+	--land-i: 0;
+}
+
+body.home-split .bento--masonry > .bento__col:nth-child(2) > .bento__tile:nth-child(1) {
+	--land-i: 1;
+}
+
+body.home-split .bento--masonry > .bento__col:nth-child(2) > .bento__tile:nth-child(2) {
+	--land-i: 2;
+}
+
+body.home-split .bento--masonry > .bento__col:nth-child(3) > .bento__tile:nth-child(1) {
+	--land-i: 3;
+}
+
+body.home-split .bento--masonry > .bento__col:nth-child(3) > .bento__tile:nth-child(2) {
+	--land-i: 4;
+}
+
+body.home-split.is-entered .bento--masonry > .bento__tile--wallo,
+body.home-split.is-entered .bento--masonry > .bento__col > .bento__tile {
+	transition-delay: calc(360ms + (var(--land-i, 0) * 100ms));
+}
+
+@media (prefers-reduced-motion: reduce) {
+	body.home-split::before {
+		transition: opacity 180ms ease;
+	}
+
+	body.home-split .home-split__glow,
+	body.home-split .home-split__bar,
+	body.home-split .home-split__copy,
+	body.home-split .home-split__contact,
+	body.home-split .bento--masonry > .bento__tile--wallo,
+	body.home-split .bento--masonry > .bento__col > .bento__tile {
+		transform: none;
+		transition: opacity 180ms ease;
+		transition-delay: 0ms;
+	}
+
+	body.home-split.is-entered .home-split__glow,
+	body.home-split.is-entered .home-split__bar,
+	body.home-split.is-entered .home-split__copy,
+	body.home-split.is-entered .home-split__contact,
+	body.home-split.is-entered .bento--masonry > .bento__tile--wallo,
+	body.home-split.is-entered .bento--masonry > .bento__col > .bento__tile {
+		transition-delay: 0ms;
+	}
+}
+
+body.home-split #my-work.work-v2 {
+	margin: 0;
+}
+
+.home-split__rail {
+	position: relative;
+	box-sizing: border-box;
+}
+
+.home-split__panel {
+	position: relative;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-start;
+	gap: 48px;
+	margin: 0;
+	padding: 12px 20px;
+	overflow: hidden;
+	border: 1px solid var(--day-tile);
+	border-radius: 12px;
+	background-color: var(--day-page);
+	color: var(--day-ink);
+}
+
+// The shader lives inside the bordered panel and runs edge to edge.
+// It is not given its own clipping box, so the fade can finish instead of
+// stopping on a hard line.
+.home-split__glow {
+	position: absolute;
+	z-index: 0;
+	top: 0;
+	right: 0;
+	left: 0;
+	height: 0;
+	margin: 0;
+	overflow: visible;
+	pointer-events: none;
+}
+
+body.home-split .home-split {
+	position: relative;
+	z-index: 1;
+}
+
+.home-split__field {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 200px;
+	-webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.5) 36%, transparent 89%);
+	mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.5) 36%, transparent 89%);
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-size: 100% 100%;
+	mask-size: 100% 100%;
+}
+
+.home-split__disc {
+	position: absolute;
+	top: 0;
+	left: 50%;
+	// Smaller GPU canvas; scale recovers the soft spill. home-split-shader.js
+	// keeps these in sync once it mounts.
+	width: 65%;
+	aspect-ratio: 1;
+	transform: translate(-50%, -32%) scale(2.75);
+	filter: blur(35px);
+	background-color: var(--day-paper);
+	background-image: url("/assets/images/home-v2/oval-glow-fallback.png?v=1");
+	background-repeat: no-repeat;
+	background-position: center;
+	background-size: 100% 100%;
+
+	&::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		background-color: var(--day-paper);
+		background-image:
+			radial-gradient(ellipse at 60% 82%, var(--day-paper) 0%, transparent 52%),
+			radial-gradient(ellipse at 51% 59%, var(--day-warmth) 0%, transparent 56%),
+			radial-gradient(ellipse at 23% 48%, var(--day-highlight) 0%, transparent 44%);
+		opacity: calc(1 - var(--day-still, 1));
+		pointer-events: none;
+	}
+}
+
+.home-split__shader {
+	position: absolute;
+	z-index: 1;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	visibility: hidden;
+	pointer-events: none;
+}
+
+.home-split.is-shader .home-split__shader {
+	visibility: visible;
+}
+
+.home-split__bar,
+.home-split__copy {
+	position: relative;
+	z-index: 1;
+}
+
+// Live living-ascii, fitted to the bottom of the intro rail.
+.home-split__ascii {
+	position: relative;
+	z-index: 0;
+	flex: none;
+	width: calc(100% + 40px);
+	height: 256px;
+	margin: auto -20px -12px;
+	overflow: hidden;
+	pointer-events: none;
+	background-color: #1a3a28;
+
+	&::before {
+		content: "";
+		position: absolute;
+		z-index: 3;
+		top: 0;
+		right: 0;
+		left: 0;
+		height: 64%;
+		background: linear-gradient(
+			to bottom,
+			var(--day-page) 0%,
+			var(--day-page) 18%,
+			color-mix(in srgb, var(--day-page) 72%, transparent) 42%,
+			transparent 100%
+		);
+		pointer-events: none;
+	}
+
+	// Soft page-colored curtain. Covers the strip until the field is ready,
+	// then slides up once so ascii appears without flashing the source photo.
+	&::after {
+		content: "";
+		position: absolute;
+		z-index: 2;
+		top: 0;
+		right: 0;
+		left: 0;
+		height: 135%;
+		background: linear-gradient(
+			to bottom,
+			var(--day-page) 0%,
+			var(--day-page) 72%,
+			transparent 100%
+		);
+		transform: translateY(0);
+		pointer-events: none;
+	}
+}
+
+.home-split__ascii-poster {
+	display: none;
+}
+
+.home-split__ascii-canvas {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center;
+	z-index: 1;
+	visibility: hidden;
+}
+
+.home-split__ascii.is-live .home-split__ascii-canvas {
+	visibility: visible;
+}
+
+.home-split__ascii.is-revealing::after {
+	animation: home-split-ascii-reveal 900ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+
+.home-split__ascii.is-revealed::after {
+	transform: translateY(-100%);
+	animation: none;
+}
+
+@keyframes home-split-ascii-reveal {
+	from {
+		transform: translateY(0);
+	}
+
+	to {
+		transform: translateY(-100%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.home-split__ascii.is-revealing::after,
+	.home-split__ascii.is-revealed::after {
+		transform: translateY(-100%);
+		animation: none;
+	}
+}
+
+.home-split__bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	column-gap: 28px;
+}
+
+.home-split__name {
+	position: relative;
+	z-index: 1;
+	margin: 0;
+}
+
+.home-split__bar .day-scrub {
+	position: relative;
+	z-index: 1;
+}
+
+.home-split__name,
+.home-split__name a,
+.home-split__copy p {
+	color: var(--day-ink);
+}
+
+.home-split .site-nav__char {
+	display: inline-block;
+}
+
+.home-split__name a {
+	color: var(--day-ink);
+	text-decoration: none;
+
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: 3px;
+		border-radius: 4px;
+	}
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.home-split__name a:hover .site-nav__char,
+	.home-split__name a:focus-visible .site-nav__char {
+		animation: nav-char-in var(--nav-char-duration, 360ms) cubic-bezier(0.23, 1, 0.32, 1) backwards;
+		animation-delay: calc(var(--i) * var(--nav-char-stagger, 32ms));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.home-split__name a:hover .site-nav__char,
+	.home-split__name a:focus-visible .site-nav__char {
+		animation: none;
+		filter: none;
+	}
+
+	.home-split__name a:hover .site-nav__label,
+	.home-split__name a:focus-visible .site-nav__label {
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+}
+
+.home-split__copy {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin-top: 48px;
+
+	p {
+		margin: 0;
+	}
+}
+
+.home-split__contact {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-top: 4px;
+}
+
+.home-split__contact-link {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	margin: -8px;
+	color: var(--day-ink);
+	border-radius: 8px;
+	text-decoration: none;
+
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: 2px;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		&:hover .home-split__contact-icon--linkedin,
+		&:hover .home-split__contact-icon--email {
+			background-color: var(--day-muted);
+		}
+	}
+}
+
+.home-split__contact-icon {
+	display: block;
+	flex: none;
+	overflow: visible;
+}
+
+// Masked glyphs fill with day tokens so they track the scrubbed theme.
+.home-split__contact-icon--linkedin,
+.home-split__contact-icon--email {
+	width: 18px;
+	height: 18px;
+	background-color: var(--day-ink);
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: contain;
+	mask-size: contain;
+	mask-mode: alpha;
+}
+
+// Icons8 Windows Metro LinkedIn (id 446).
+.home-split__contact-icon--linkedin {
+	-webkit-mask-image: url("/assets/images/home-v2/icons/linkedin.png");
+	mask-image: url("/assets/images/home-v2/icons/linkedin.png");
+}
+
+// Gregor Cresnar / Noun Project email @ (4737548).
+.home-split__contact-icon--email {
+	-webkit-mask-image: url("/assets/images/home-v2/icons/email.png");
+	mask-image: url("/assets/images/home-v2/icons/email.png");
+}
+
+// Desktop: the page itself scrolls, the same way any other page does.
+// The intro is fixed, so it stays while the projects move.
+@include min-width-from($screen-md1) {
+	html:has(body.home-split),
+	body.home-split {
+		display: block;
+		width: 100%;
+		height: auto;
+		min-height: 100%;
+		overflow-x: clip;
+		overflow-y: visible;
+		overscroll-behavior: auto;
+		background-color: var(--day-page);
+	}
+
+	body.home-split main {
+		display: block;
+		position: relative;
+		width: 100%;
+		max-width: none;
+		height: auto;
+		min-height: 100dvh;
+		padding: 0;
+		overflow: visible;
+		transform: none;
+		background-color: var(--day-page);
+		border-bottom-left-radius: 0;
+		border-bottom-right-radius: 0;
+	}
+
+	body.home-split .home-split {
+		position: relative;
+		min-height: 100dvh;
+		overflow: visible;
+	}
+
+	.home-split__work {
+		position: relative;
+		margin-left: 458px;
+		width: auto;
+		min-width: 0;
+		overflow: visible;
+		background-color: var(--day-page);
+	}
+
+	.home-split__rail {
+		position: fixed;
+		z-index: 2;
+		top: 12px;
+		left: 12px;
+		bottom: 12px;
+		width: 434px;
+	}
+
+	.home-split__panel {
+		height: 100%;
+		margin: 0;
+	}
+}
+
+// Two independent columns. Each cover keeps its own height, from the
+// image's own proportions, so the phones are shown whole instead of cropped.
+body.home-split .bento--masonry {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+body.home-split .bento__col {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 0;
+}
+
+body.home-split .bento--masonry .bento__tile {
+	height: auto;
+	aspect-ratio: auto;
+}
+
+body.home-split .bento--masonry .bento__tile img {
+	position: relative;
+	inset: auto;
+	display: block;
+	width: 100%;
+	height: auto;
+	max-width: 100%;
+	aspect-ratio: auto;
+	object-fit: contain;
+	object-position: center;
+}
+
+@include min-width-from($screen-md) {
+	body.home-split .bento--masonry {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		align-items: start;
+		gap: 12px;
+		box-sizing: border-box;
+	}
+
+	body.home-split .bento__tile {
+		border-radius: 12px;
+	}
+
+	body.home-split .bento--masonry .bento__tile--wallo {
+		grid-column: 1 / -1;
+	}
+
+	// One ratio for every cover under Wallo, taken from the checkout image,
+	// so the four cards share a height. Contain keeps each screen whole.
+	body.home-split .bento--masonry .bento__tile--checkout,
+	body.home-split .bento--masonry .bento__tile--tapestry,
+	body.home-split .bento--masonry .bento__tile--ae,
+	body.home-split .bento--masonry .bento__tile--travel {
+		aspect-ratio: 1276 / 1054;
+	}
+
+	body.home-split .bento--masonry .bento__tile--checkout img,
+	body.home-split .bento--masonry .bento__tile--ae img,
+	body.home-split .bento--masonry .bento__tile--travel img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: contain;
+		object-position: center;
+	}
+}
+
+// Desktop split keeps a 12px inset beside the fixed rail. Stacked viewports
+// drop it so the project list matches the top panel's outer width.
+@include min-width-from($screen-md1) {
+	body.home-split .bento--masonry {
+		padding: 12px;
+	}
+}
+
+// Stacked layout: keep a fixed gap between the intro panel and the list.
+@media (max-width: #{$screen-md1 - 1px}) {
+	.home-split__work {
+		margin-top: 32px;
+	}
+}
+
+@include phone {
+	// Match main's 12px gutter on top/left/right — no extra panel margin.
+	.home-split__panel {
+		padding: 12px;
+	}
+
+	.home-split__ascii {
+		width: calc(100% + 24px);
+		margin: auto -12px -12px;
+	}
+
+	body.home-split .bento__tile,
+	body.home-split .bento__tile img,
+	body.home-split .bento__mark {
+		border-radius: 12px;
+	}
+
+	body.home-split .bento__label,
+	body.home-split .bento__name {
+		color: var(--day-ink);
+	}
+
+	body.home-split .bento__tag {
+		color: var(--day-muted);
 	}
 }
 

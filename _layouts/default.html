@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>Cong Kim</title>
-    <link href="/assets/stylesheets/main.css?v=368" rel="stylesheet">
-    {% if page.oval or page.gate or page.day %}
-    <script src="/assets/javascripts/home-day.js?v=54"></script>
+    <link href="/assets/stylesheets/main.css?v=415" rel="stylesheet">
+    {% if page.oval or page.gate or page.day or page.split %}
+    <script src="/assets/javascripts/home-day.js?v=65"></script>
     {% endif %}
     {% if page.legacy %}
     <meta name="robots" content="noindex">
@@ -20,6 +20,9 @@
     {% endif %}
     <link rel="icon" type="image/png" href="/favicon.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    {% if page.ae_open or page.ds_open %}
+    <script>document.documentElement.classList.add("is-case-open");</script>
+    {% endif %}
     {% if page.day %}
     <script>
       document.documentElement.classList.add("oval-return");
@@ -29,7 +32,7 @@
     <script>
       (function () {
         var skip = false;
-        {% if page.wallo_open or page.travel_open %}
+        {% if page.wallo_open or page.travel_open or page.ds_open %}
         skip = true;
         {% endif %}
         try {
@@ -110,12 +113,17 @@
     <main>
     {{ content }}
     </main>
+    {% unless page.split %}
     {% include home-v2/footer.html %}
-    {% if page.oval %}
-    {% include wallo-window.html %}
+    {% endunless %}
+    {% if page.oval or page.split %}
+    {% include case-window.html %}
     {% endif %}
 
     <script src="/assets/javascripts/script.js?v=2"></script>
+    {% if page.oval or page.split %}
+    <script src="/assets/javascripts/card-gate.js?v=5"></script>
+    {% endif %}
   </body>
   {% endif %}
 </html>

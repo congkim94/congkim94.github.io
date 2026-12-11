@@ -16,7 +16,7 @@
 			url : url,
 			dataType :"html",
 			success : function(data) {
-
+				try { sessionStorage.setItem("case-gate-pass", pwd); } catch (e) {}
 				window.location= url;
 
 			},

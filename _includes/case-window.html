@@ -1,24 +1,48 @@
-<div class="wallo-window{% if page.wallo_open %} is-open is-landed{% endif %}" {% unless page.wallo_open %}hidden{% endunless %} data-case-window data-case="wallo" data-case-path="/wallo.html">
-	<div class="wallo-window__frame" role="dialog" aria-modal="true" aria-labelledby="wallo-title" tabindex="-1">
-		<div class="wallo-window__scroll">
-			<div class="wallo-window__bar">
-				<button type="button" class="type-cta wallo-window__close" data-case-close>Close</button>
+<div class="case-window{% if page.wallo_open %} is-open is-landed{% endif %}" {% unless page.wallo_open %}hidden{% endunless %} data-case-window data-case="wallo" data-case-path="/wallo.html">
+	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="wallo-title" tabindex="-1">
+		<div class="case-window__scroll">
+			<div class="case-window__bar">
+				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
 			{% include wallo.html %}
 		</div>
 	</div>
 </div>
 
-<div class="wallo-window{% if page.travel_open %} is-open is-landed{% endif %}" {% unless page.travel_open %}hidden{% endunless %} data-case-window data-case="travel">
-	<div class="wallo-window__frame" role="dialog" aria-modal="true" aria-labelledby="travel-title" tabindex="-1">
-		<div class="wallo-window__scroll">
-			<div class="wallo-window__bar">
-				<button type="button" class="type-cta wallo-window__close" data-case-close>Close</button>
+<div class="case-window{% if page.travel_open %} is-open is-landed{% endif %}" {% unless page.travel_open %}hidden{% endunless %} data-case-window data-case="travel">
+	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="travel-title" tabindex="-1">
+		<div class="case-window__scroll">
+			<div class="case-window__bar">
+				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
 			{% include travel.html %}
 		</div>
 	</div>
 </div>
+
+<div class="case-window{% if page.ds_open %} is-open is-landed{% endif %}" {% unless page.ds_open %}hidden{% endunless %} data-case-window data-case="design-system" data-case-path="/design-system/" data-case-home="/" data-case-gated>
+	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="ds-case-title" tabindex="-1">
+		<div class="case-window__scroll">
+			<div class="case-window__bar">
+				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
+			</div>
+			{% include ds-case.html %}
+		</div>
+	</div>
+</div>
+
+{% if page.split %}
+<div class="case-window{% if page.ae_open %} is-open is-landed{% endif %}" {% unless page.ae_open %}hidden{% endunless %} data-case-window data-case="adaptable" data-case-path="/adaptable/" data-case-home="/" data-case-gated>
+	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="ae-case-title" tabindex="-1">
+		<div class="case-window__scroll">
+			<div class="case-window__bar">
+				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
+			</div>
+			{% include ae-case.html %}
+		</div>
+	</div>
+</div>
+{% endif %}
 
 <script>
 (function () {
@@ -66,8 +90,25 @@
 		return win.getAttribute("data-case");
 	}
 
+	function gateStorageKey(key) {
+		return "case-gate:" + key;
+	}
+
+	function isGateUnlocked(win) {
+		if (!win.hasAttribute("data-case-gated")) return true;
+		try {
+			return sessionStorage.getItem(gateStorageKey(keyOf(win))) === "1";
+		} catch (e) {
+			return false;
+		}
+	}
+
 	function pathOf(win) {
 		return win.getAttribute("data-case-path") || ("/" + keyOf(win) +"/");
+	}
+
+	function homeOf(win) {
+		return win.getAttribute("data-case-home") || "/";
 	}
 
 	function onPath(win) {
@@ -102,7 +143,7 @@
 	}
 
 	function frameOf(win) {
-		return win.querySelector(".wallo-window__frame");
+		return win.querySelector(".case-window__frame");
 	}
 
 	function stopMotion(win) {
@@ -168,7 +209,7 @@
 			win.hidden = false;
 			setOpenClass(true);
 			setInert(true);
-			var scroll = win.querySelector(".wallo-window__scroll");
+			var scroll = win.querySelector(".case-window__scroll");
 			if (scroll) scroll.scrollTop = 0;
 			void win.offsetWidth;
 		}
@@ -190,7 +231,7 @@
 		win.classList.remove("is-open");
 		if (!fromHistory && onPath(win)) {
 			if (history.state && history.state.case === keyOf(win)) history.back();
-			else history.pushState({ case: false },"","/");
+			else history.pushState({ case: false },"", homeOf(win));
 		}
 
 		function finish() {
@@ -216,7 +257,7 @@
 
 		var frame = frameOf(win);
 		function onEnd(event) {
-			if (event.target !== frame || event.animationName !=="wallo-sheet-out") return;
+			if (event.target !== frame || event.animationName !=="case-sheet-out") return;
 			frame.removeEventListener("animationend", onEnd);
 			finish();
 		}
@@ -227,11 +268,21 @@
 	document.querySelectorAll("[data-case-open]").forEach(function (link) {
 		link.addEventListener("click", function (event) {
 			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+			if (link.classList.contains("bento__tile--locked")) return;
 			var win = document.querySelector('[data-case-window][data-case="' + link.getAttribute("data-case-open") + '"]');
 			if (!win) return;
+			if (!isGateUnlocked(win)) return;
 			event.preventDefault();
 			open(win, false);
 		});
+	});
+
+	document.addEventListener("case-gate:open", function (event) {
+		var key = event.detail && event.detail.case;
+		if (!key) return;
+		var win = document.querySelector('[data-case-window][data-case="' + key + '"]');
+		if (!win || !isGateUnlocked(win)) return;
+		open(win, false);
 	});
 
 	windows.forEach(function (win) {
@@ -250,14 +301,26 @@
 
 	window.addEventListener("popstate", function () {
 		var match = windows.filter(onPath)[0];
-		if (match) open(match, true);
-		else windows.forEach(function (win) {
+		if (match) {
+			if (!isGateUnlocked(match)) {
+				history.replaceState({ case: false }, "", homeOf(match));
+				return;
+			}
+			open(match, true);
+		} else windows.forEach(function (win) {
 			if (!win.hidden) close(win, true);
 		});
 	});
 
 	windows.forEach(function (win) {
 		if (win.hidden) return;
+		if (!isGateUnlocked(win)) {
+			hide(win);
+			setOpenClass(false);
+			setInert(false);
+			if (onPath(win)) history.replaceState({ case: false }, "", homeOf(win));
+			return;
+		}
 		setOpenClass(true);
 		setInert(true);
 		if (keyOf(win) ==="wallo") startWallo(win);

@@ -1,0 +1,146 @@
+<style>
+	/* Critical: hide land targets before main.css paints, so the enter always runs. */
+	body.home-split:not(.is-entered) .home-split__glow,
+	body.home-split:not(.is-entered) .home-split__bar,
+	body.home-split:not(.is-entered) .home-split__copy,
+	body.home-split:not(.is-entered) .home-split__contact,
+	body.home-split:not(.is-entered) .bento--masonry > .bento__tile--wallo,
+	body.home-split:not(.is-entered) .bento--masonry > .bento__col > .bento__tile {
+		opacity: 0;
+		transform: translateY(36px);
+	}
+</style>
+<div class="home-split">
+	<aside class="home-split__rail">
+		<div class="home-split__panel">
+		<div class="home-split__glow" aria-hidden="true">
+			<div class="home-split__field">
+				<div class="home-split__disc">
+					<canvas id="home-split-shader" class="home-split__shader"></canvas>
+				</div>
+			</div>
+		</div>
+		<div class="home-split__bar">
+			<h1 class="type-cta home-split__name">
+				<a href="{{ site.baseurl }}/" aria-label="Cong Kim"><span class="site-nav__label" aria-hidden="true"><span class="site-nav__char" style="--i:0">C</span><span class="site-nav__char" style="--i:1">o</span><span class="site-nav__char" style="--i:2">n</span><span class="site-nav__char" style="--i:3">g</span> <span class="site-nav__char" style="--i:4">K</span><span class="site-nav__char" style="--i:5">i</span><span class="site-nav__char" style="--i:6">m</span></span></a>
+			</h1>
+			{% include home-v2/day-scrub.html %}
+		</div>
+		<div class="home-split__copy">
+			<p class="type-body-lg">I'm Cong, a product designer and builder. I turn ideas into delightful experiences with strong foundations.</p>
+			<p class="type-body-lg">I think in systems while ensuring every touchpoint is intuitive and helpful. I value discernment and intentionality, cutting through the noise to bring experiences that are truly meaningful.</p>
+			<nav class="home-split__contact" aria-label="Contact">
+				<a
+					class="home-split__contact-link"
+					href="https://www.linkedin.com/in/cong-k-04618a63/"
+					target="_blank"
+					rel="noopener noreferrer"
+					aria-label="LinkedIn"
+				>
+					<span class="home-split__contact-icon home-split__contact-icon--linkedin" aria-hidden="true"></span>
+				</a>
+				<a
+					class="home-split__contact-link"
+					href="mailto:congkim94@gmail.com"
+					aria-label="Email"
+				>
+					<span class="home-split__contact-icon home-split__contact-icon--email" aria-hidden="true"></span>
+				</a>
+			</nav>
+		</div>
+		<figure class="home-split__ascii" aria-hidden="true">
+			<img
+				class="home-split__ascii-poster"
+				src="/assets/videos/home-v2/grass-ascii-poster.jpg?v=9"
+				alt=""
+				width="640"
+				height="472"
+				decoding="async"
+			>
+			<canvas id="home-split-ascii" class="home-split__ascii-canvas"></canvas>
+		</figure>
+		</div>
+	</aside>
+	<script>
+		(function () {
+			var body = document.body;
+			if (!body || !body.classList.contains("home-split")) return;
+			var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+			var enter = function () {
+				body.classList.add("is-entered");
+				window.setTimeout(function () {
+					body.classList.add("is-landed");
+				}, reduce ? 220 : 1400);
+			};
+			// Wait a paint + a tick so opacity:0 is committed before we enter.
+			window.requestAnimationFrame(function () {
+				window.requestAnimationFrame(function () {
+					window.setTimeout(enter, 40);
+				});
+			});
+		})();
+	</script>
+	<script type="module" src="/assets/javascripts/home-split-shader.js?v=36"></script>
+	<script type="module" src="/assets/javascripts/home-split-ascii.js?v=29"></script>
+	<div class="home-split__work">
+		<section id="my-work" class="work-v2" aria-label="Selected work">
+			<div class="bento bento--masonry">
+				<a class="bento__tile bento__tile--wallo" href="/wallo.html" data-case-open="wallo">
+					<img src="/assets/images/home-v2/bento/wallo.png?v=8" alt="" width="1880" height="1054" decoding="async">
+					<span class="bento__label">
+						<span class="type-body bento__name">Wallo</span>
+						<span class="type-body bento__tag">Personal Project</span>
+					</span>
+				</a>
+				<div class="bento__col">
+					<div
+						class="bento__tile bento__tile--checkout bento__tile--locked"
+						data-gate="checkout"
+					>
+						<img src="/assets/images/home-v2/bento/checkout.png?v=3" alt="" width="1276" height="1054" decoding="async">
+						<span class="bento__label">
+							<span class="type-body bento__name">Redesigned Checkout</span>
+							<span class="type-body bento__tag">Tapestry</span>
+						</span>
+						{% include home-v2/card-gate.html label="Redesigned Checkout" %}
+					</div>
+					<div
+						class="bento__tile bento__tile--tapestry bento__tile--locked"
+						data-gate="hash"
+						data-gate-file="design-system.html"
+						data-case-open="design-system"
+					>
+						<span class="bento__mark" aria-hidden="true"></span>
+						<span class="bento__label">
+							<span class="type-body bento__name">Multi-brand Design System</span>
+							<span class="type-body bento__tag">Tapestry</span>
+						</span>
+						{% include home-v2/card-gate.html label="Multi-brand Design System" %}
+					</div>
+				</div>
+				<div class="bento__col">
+					<div
+						class="bento__tile bento__tile--ae bento__tile--locked"
+						data-gate="hash"
+						data-gate-file="ae.html"
+						data-case-open="adaptable"
+					>
+						<img src="/assets/images/home-v2/bento/ae.png?v=4" alt="" width="1544" height="1054" decoding="async">
+						<span class="bento__label">
+							<span class="type-body bento__name">Adaptable Experience</span>
+							<span class="type-body bento__tag">Tapestry</span>
+						</span>
+						{% include home-v2/card-gate.html label="Adaptable Experience" %}
+					</div>
+					<a class="bento__tile bento__tile--travel" href="/travel/" data-case-open="travel">
+						<img src="/assets/images/home-v2/bento/travel-app.png?v=4" alt="" width="932" height="1054" decoding="async">
+						<span class="bento__label">
+							<span class="type-body bento__name">Travel App</span>
+							<span class="type-body bento__tag">Personal Project</span>
+						</span>
+					</a>
+				</div>
+			</div>
+		</section>
+	</div>
+</div>

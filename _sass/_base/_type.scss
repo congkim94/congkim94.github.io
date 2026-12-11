@@ -78,27 +78,28 @@
 }
 
 // Body. 12, 14, 16, then 20. The same sizes at every width.
+// Weight is 400.
 
 .type-body-sm {
-	@include type-set(12px, 430, 1.5, 12);
+	@include type-set(12px, 400, 1.5, 12);
 	max-width: 66ch;
 	text-wrap: pretty;
 }
 
 .type-body {
-	@include type-set(14px, 430, 1.5, 14);
+	@include type-set(14px, 400, 1.5, 14);
 	max-width: 66ch;
 	text-wrap: pretty;
 }
 
 .type-body-lg {
-	@include type-set(16px, 430, 1.5, 16);
+	@include type-set(16px, 400, 1.5, 16);
 	max-width: 66ch;
 	text-wrap: pretty;
 }
 
 .type-body-xl {
-	@include type-set(20px, 430, 1.5, 20);
+	@include type-set(20px, 400, 1.5, 20);
 	max-width: 66ch;
 	text-wrap: pretty;
 }

@@ -4,37 +4,52 @@
 			<a class="bento__tile bento__tile--wallo" href="/wallo.html" data-case-open="wallo">
 				<img src="/assets/images/home-v2/bento/wallo.png?v=8" alt="" width="1880" height="1054" decoding="async">
 				<span class="bento__label">
-					<span class="type-body bento__name">Wallo</span>
+					<span class="type-body{% if include.strong %} type-strong{% endif %} bento__name">Wallo</span>
 					<span class="type-body bento__tag">Personal Project</span>
 				</span>
 			</a>
-			<a class="bento__tile bento__tile--ae" href="/ae-protected.html">
+			<div
+				class="bento__tile bento__tile--ae bento__tile--locked"
+				data-gate="hash"
+				data-gate-file="ae.html"
+			>
 				<img src="/assets/images/home-v2/bento/ae.png?v=4" alt="" width="1544" height="1054" decoding="async">
 				<span class="bento__label">
-					<span class="type-body bento__name">Adaptable Experience</span>
+					<span class="type-body{% if include.strong %} type-strong{% endif %} bento__name">Adaptable Experience</span>
 					<span class="type-body bento__tag">Tapestry</span>
 				</span>
-			</a>
+				{% include home-v2/card-gate.html label="Adaptable Experience" %}
+			</div>
 		</div>
 		<div class="bento__row bento__row--bottom">
-			<a class="bento__tile bento__tile--checkout" href="/checkout-protected.html">
+			<div
+				class="bento__tile bento__tile--checkout bento__tile--locked"
+				data-gate="checkout"
+			>
 				<img src="/assets/images/home-v2/bento/checkout.png?v=3" alt="" width="907" height="1024" decoding="async">
 				<span class="bento__label">
-					<span class="type-body bento__name">Redesigned Checkout</span>
+					<span class="type-body{% if include.strong %} type-strong{% endif %} bento__name">Redesigned Checkout</span>
 					<span class="type-body bento__tag">Tapestry</span>
 				</span>
-			</a>
-			<a class="bento__tile bento__tile--tapestry" href="/ds-protected.html">
+				{% include home-v2/card-gate.html label="Redesigned Checkout" %}
+			</div>
+			<div
+				class="bento__tile bento__tile--tapestry bento__tile--locked"
+				data-gate="hash"
+				data-gate-file="design-system.html"
+				data-case-open="design-system"
+			>
 				<span class="bento__mark" aria-hidden="true"></span>
 				<span class="bento__label">
-					<span class="type-body bento__name">Multi-brand Design System</span>
+					<span class="type-body{% if include.strong %} type-strong{% endif %} bento__name">Multi-brand Design System</span>
 					<span class="type-body bento__tag">Tapestry</span>
 				</span>
-			</a>
+				{% include home-v2/card-gate.html label="Multi-brand Design System" %}
+			</div>
 			<a class="bento__tile bento__tile--travel" href="/travel/" data-case-open="travel">
 				<img src="/assets/images/home-v2/bento/travel-app.png?v=4" alt="" width="932" height="1054" decoding="async" loading="lazy">
 				<span class="bento__label">
-					<span class="type-body bento__name">Travel App</span>
+					<span class="type-body{% if include.strong %} type-strong{% endif %} bento__name">Travel App</span>
 					<span class="type-body bento__tag">Personal Project</span>
 				</span>
 			</a>
