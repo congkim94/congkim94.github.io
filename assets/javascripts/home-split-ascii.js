@@ -1,17 +1,17 @@
 // Live living-ascii in the split intro rail. The noon photo is the source;
 // each day-phase gets a photographic grass-field grade (color temp + foliage
 // response), not the site UI palette.
-import * as THREE from "/assets/javascripts/vendor/three.module.js";
-import { loadImage, deriveMaps } from "./living-ascii/maps.js?v=7";
-import { buildField } from "./living-ascii/field.js?v=7";
-import { makePost } from "./living-ascii/post.js?v=7";
+//
+// Boot stays light: this file schedules after first paint, then dynamic-imports
+// Three + living-ascii. Only the active day-phase is graded/mapped before the
+// first frame; the rest fill in during idle time.
 
 const IMG = "/assets/images/home-v2/grass-ascii.jpg?v=7";
 const LOOP = 12;
 // Valley still — mountains + house with grass along the base.
 const FOCUS = [0.5, 0.42];
 const WIND = (18 * Math.PI) / 180;
-const DENSITY = .8;
+const DENSITY = 0.8;
 const AMP = 1.15;
 
 // Kelvin / foliage notes (photography, not UI tokens):
@@ -53,9 +53,37 @@ if (!page || !host || !canvas) {
 } else if (!motionOk) {
 	host.classList.add("is-still");
 } else {
-	boot().catch((error) => {
-		console.warn("Split living-ascii unavailable.", error);
-		host.classList.add("is-still");
+	scheduleBoot();
+}
+
+function whenIdle(cb, timeout = 1200) {
+	if (typeof window.requestIdleCallback === "function") {
+		return window.requestIdleCallback((deadline) => cb(deadline), { timeout });
+	}
+	return window.setTimeout(() => cb({ timeRemaining: () => 16, didTimeout: true }), 1);
+}
+
+function cancelIdle(id) {
+	if (id == null) return;
+	if (typeof window.cancelIdleCallback === "function") {
+		window.cancelIdleCallback(id);
+	} else {
+		window.clearTimeout(id);
+	}
+}
+
+// Wait two frames so the poster and enter transition can commit, then idle
+// before pulling Three (~1.3MB) and the living-ascii graph.
+function scheduleBoot() {
+	window.requestAnimationFrame(() => {
+		window.requestAnimationFrame(() => {
+			whenIdle(() => {
+				boot().catch((error) => {
+					console.warn("Split living-ascii unavailable.", error);
+					host.classList.add("is-still");
+				});
+			}, 800);
+		});
 	});
 }
 
@@ -209,7 +237,7 @@ function gradeSunset(src) {
 }
 
 // Evening blue hour: ozone-blue skylight only. Dark teal / indigo grass,
- // reds collapse (Purkinje), low contrast.
+// reds collapse (Purkinje), low contrast.
 function gradeEvening(src) {
 	return mapPixels(src, (r, g, b) => {
 		const y = luma(r, g, b);
@@ -228,6 +256,16 @@ function currentPhase() {
 }
 
 async function boot() {
+	const [THREE, mapsMod, fieldMod, postMod] = await Promise.all([
+		import("/assets/javascripts/vendor/three.module.js"),
+		import("./living-ascii/maps.js?v=7"),
+		import("./living-ascii/field.js?v=7"),
+		import("./living-ascii/post.js?v=7"),
+	]);
+	const { loadImage, deriveMaps } = mapsMod;
+	const { buildField } = fieldMod;
+	const { makePost } = postMod;
+
 	const source = await loadImage(IMG);
 	const renderer = new THREE.WebGLRenderer({
 		canvas,
@@ -242,34 +280,66 @@ async function boot() {
 	let H = 0;
 	let field = null;
 	let post = null;
-	let variants = null;
+	let cropRef = null;
+	let variants = {};
 	let active = null;
 	let running = false;
 	let frame = 0;
 	let raf = 0;
+	let buildGen = 0;
+	let idleId = null;
 	const start = performance.now();
 
 	function phase() {
 		return (((performance.now() - start) / 1000) % LOOP) / LOOP;
 	}
 
-	function buildVariants(crop) {
-		const out = {};
-		for (const key of Object.keys(PHASES)) {
-			const graded = PHASES[key].grade(crop);
-			out[key] = {
-				image: graded,
-				maps: deriveMaps(graded),
-				light: PHASES[key].light,
-			};
+	function buildVariant(crop, key) {
+		const graded = PHASES[key].grade(crop);
+		return {
+			image: graded,
+			maps: deriveMaps(graded),
+			light: PHASES[key].light,
+		};
+	}
+
+	function ensureVariant(key) {
+		if (variants[key]) return variants[key];
+		if (!cropRef || !PHASES[key]) return null;
+		variants[key] = buildVariant(cropRef, key);
+		return variants[key];
+	}
+
+	function scheduleRemainingVariants(gen) {
+		cancelIdle(idleId);
+		const pending = Object.keys(PHASES).filter((key) => !variants[key]);
+		if (!pending.length) {
+			idleId = null;
+			return;
 		}
-		return out;
+
+		let i = 0;
+		const step = () => {
+			if (gen !== buildGen) return;
+			// One deriveMaps per idle slice — each is a multi-blur CPU hit.
+			const key = pending[i++];
+			if (key && !variants[key] && cropRef) {
+				variants[key] = buildVariant(cropRef, key);
+			}
+			if (i < pending.length && gen === buildGen) {
+				idleId = whenIdle(step, 2000);
+			} else {
+				idleId = null;
+			}
+		};
+		idleId = whenIdle(step, 2000);
 	}
 
 	function applyTheme() {
-		if (!field || !variants) return;
+		if (!field || !cropRef) return;
 		const key = currentPhase();
-		const next = variants[key] || variants.noon;
+		const next = ensureVariant(key) || ensureVariant("noon");
+		if (!next) return;
 		if (active === key) {
 			field.setLight(next.light);
 			return;
@@ -285,9 +355,18 @@ async function boot() {
 		H = even(height);
 		if (W < 4 || H < 4) return;
 
-		const crop = cropTo(source, W / H, FOCUS);
-		variants = buildVariants(crop);
+		buildGen += 1;
+		const gen = buildGen;
+		cancelIdle(idleId);
+		idleId = null;
+
+		cropRef = cropTo(source, W / H, FOCUS);
+		variants = {};
 		active = null;
+
+		const key = currentPhase();
+		variants[key] = buildVariant(cropRef, key);
+		const initial = variants[key];
 
 		if (field) {
 			field.scene.traverse((obj) => {
@@ -303,22 +382,23 @@ async function boot() {
 			post.rt = null;
 		}
 
-		const noon = variants.noon;
 		renderer.setSize(W, H, false);
 		field = buildField(renderer, {
-			image: noon.image,
-			maps: noon.maps,
+			image: initial.image,
+			maps: initial.maps,
 			width: W,
 			height: H,
 			wind: WIND,
-			light: noon.light,
+			light: initial.light,
 			amp: AMP,
 			density: DENSITY,
 		});
 		post = makePost(renderer, W, H, field);
-		applyTheme();
+		active = key;
+		host.dataset.asciiPhase = key;
 		host.classList.add("is-live");
 		revealOnce();
+		scheduleRemainingVariants(gen);
 	}
 
 	function revealOnce() {
@@ -419,6 +499,8 @@ async function boot() {
 
 	window.addEventListener("pagehide", () => {
 		stopLoop();
+		cancelIdle(idleId);
+		buildGen += 1;
 		ro.disconnect();
 		io.disconnect();
 		renderer.dispose();
