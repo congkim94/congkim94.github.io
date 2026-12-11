@@ -2263,8 +2263,8 @@ body.home-split .home-split {
 	left: 0;
 	width: 100%;
 	height: 200px;
-	-webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.5) 36%, transparent 89%);
-	mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.5) 36%, transparent 89%);
+	-webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.5) 36%, transparent 82%);
+	mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.5) 36%, transparent 82%);
 	-webkit-mask-repeat: no-repeat;
 	mask-repeat: no-repeat;
 	-webkit-mask-size: 100% 100%;
@@ -2275,12 +2275,12 @@ body.home-split .home-split {
 	position: absolute;
 	top: 0;
 	left: 50%;
-	// Smaller GPU canvas; scale recovers the soft spill. home-split-shader.js
+	// Smaller GPU canvas; scale recovers soft spill (~1.1× panel). home-split-shader.js
 	// keeps these in sync once it mounts.
-	width: 65%;
+	width: 50%;
 	aspect-ratio: 1;
-	transform: translate(-50%, -32%) scale(2.75);
-	filter: blur(35px);
+	transform: translate(-50%, -28%) scale(2.2);
+	filter: blur(28px);
 	background-color: var(--day-paper);
 	background-image: url("/assets/images/home-v2/oval-glow-fallback.png?v=1");
 	background-repeat: no-repeat;

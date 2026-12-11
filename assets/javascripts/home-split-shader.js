@@ -23,17 +23,17 @@ const eveningColors = {
 };
 
 // Glow only lights the top of the intro rail. Keep the disc near that
-// footprint so the WebGPU buffer stays small; CSS scale recovers the soft
-// spill the old 180% square used to buy, and blur hides the upscale.
+// footprint so the WebGPU buffer stays small; CSS scale recovers soft spill,
+// and blur hides the upscale. Target ~1.1× panel width, not full-bleed.
 const size = {
 	width: 100,
 	height: 200,
-	// Layout size drives the WebGPU buffer. Scale restores ~180% visual spill.
-	disc: 65,
-	scale: 2.75,
-	shift: -32,
-	blur: 35,
-	maskY: 89,
+	// Layout size drives the WebGPU buffer. Scale restores ~110% visual spill.
+	disc: 50,
+	scale: 2.2,
+	shift: -28,
+	blur: 28,
+	maskY: 82,
 };
 
 const look = {
