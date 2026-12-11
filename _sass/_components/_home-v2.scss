@@ -1183,7 +1183,7 @@ body.home-v2.home-oval #my-work.work-v2 {
 	gap: 12px;
 
 	@include phone {
-		gap: 24px;
+		gap: 12px;
 	}
 }
 
@@ -1234,38 +1234,49 @@ body.home-v2.home-oval #my-work.work-v2 {
 	}
 }
 
+// Media + unlock UI share one box so the field always tracks the cover,
+// even when the caption sits under the image on a phone.
+.bento__cover {
+	position: absolute;
+	inset: 0;
+	min-width: 0;
+	border-radius: inherit;
+
+	@include phone {
+		position: relative;
+		inset: auto;
+		width: 100%;
+	}
+}
+
 // Locked covers unlock in place: soft scrim + a short password field.
 .bento__tile--locked {
 	isolation: isolate;
 
-	&::after {
+	.bento__cover::after {
 		content: "";
 		position: absolute;
 		z-index: 2;
 		inset: 0;
+		border-radius: inherit;
 		background: color-mix(in srgb, var(--day-page) 78%, transparent);
 		opacity: 0;
 		pointer-events: none;
 		transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1);
 	}
 
-	&.is-unlocking::after {
+	&.is-unlocking {
+		// Keep the open panel (and its shadow) above the next cover.
+		z-index: 2;
+	}
+
+	&.is-unlocking .bento__cover::after {
 		opacity: 1;
 	}
 
 	&.is-unlocking .bento__label {
 		opacity: 0;
 		pointer-events: none;
-	}
-
-	@include phone {
-		&::after {
-			border-radius: 4px;
-			// Scrim only the image, not the caption under it.
-			bottom: auto;
-			height: auto;
-			aspect-ratio: var(--tile-ratio);
-		}
 	}
 }
 
@@ -1295,12 +1306,6 @@ body.home-v2.home-oval #my-work.work-v2 {
 	.bento__tile--locked.is-unlocking & {
 		z-index: 2;
 	}
-
-	@include phone {
-		bottom: auto;
-		height: auto;
-		aspect-ratio: var(--tile-ratio);
-	}
 }
 
 .bento__gate {
@@ -1318,12 +1323,6 @@ body.home-v2.home-oval #my-work.work-v2 {
 	// `display: flex` would otherwise override the hidden attribute.
 	&[hidden] {
 		display: none;
-	}
-
-	@include phone {
-		bottom: auto;
-		height: auto;
-		aspect-ratio: var(--tile-ratio);
 	}
 }
 
@@ -1456,7 +1455,7 @@ body.home-v2.home-oval #my-work.work-v2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.bento__tile--locked::after {
+	.bento__tile--locked .bento__cover::after {
 		transition: none;
 	}
 
@@ -2230,7 +2229,9 @@ body.home-split #my-work.work-v2 {
 	margin: 0;
 	padding: 12px 20px;
 	overflow: hidden;
+	// No top stroke — it sat on the shader and read as a hard hairline.
 	border: 1px solid var(--day-tile);
+	border-top: 0;
 	border-radius: 12px;
 	background-color: var(--day-page);
 	color: var(--day-ink);
@@ -2332,7 +2333,8 @@ body.home-split .home-split {
 	margin: auto -20px -12px;
 	overflow: hidden;
 	pointer-events: none;
-	background-color: #1a3a28;
+	// Match the panel so the top seam never flashes a green underlay.
+	background-color: var(--day-page);
 
 	&::before {
 		content: "";
@@ -2341,12 +2343,13 @@ body.home-split .home-split {
 		top: 0;
 		right: 0;
 		left: 0;
-		height: 64%;
+		height: 72%;
+		// Smooth fade only — hard color stops were reading as a hairline.
 		background: linear-gradient(
 			to bottom,
 			var(--day-page) 0%,
-			var(--day-page) 18%,
-			color-mix(in srgb, var(--day-page) 72%, transparent) 42%,
+			color-mix(in srgb, var(--day-page) 88%, transparent) 22%,
+			color-mix(in srgb, var(--day-page) 45%, transparent) 52%,
 			transparent 100%
 		);
 		pointer-events: none;
@@ -2387,6 +2390,9 @@ body.home-split .home-split {
 	object-position: center;
 	z-index: 1;
 	visibility: hidden;
+	// Soft-mask the glyph field so the top edge doesn't form a ridge.
+	-webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 36%);
+	mask-image: linear-gradient(to bottom, transparent 0%, #000 36%);
 }
 
 .home-split__ascii.is-live .home-split__ascii-canvas {
@@ -2712,7 +2718,25 @@ body.home-split .bento--masonry .bento__tile img {
 		margin: auto -12px -12px;
 	}
 
+	// Extra air after each caption before the next cover.
+	body.home-split .bento--masonry,
+	body.home-split .bento__col {
+		gap: 24px;
+	}
+
+	// Wallo ~20% taller, Travel ~20% shorter than the asset’s native frame.
+	body.home-split .bento--masonry .bento__tile--wallo img {
+		aspect-ratio: 1880 / 1265;
+		object-fit: cover;
+	}
+
+	body.home-split .bento--masonry .bento__tile--travel img {
+		aspect-ratio: 932 / 843;
+		object-fit: cover;
+	}
+
 	body.home-split .bento__tile,
+	body.home-split .bento__cover,
 	body.home-split .bento__tile img,
 	body.home-split .bento__mark {
 		border-radius: 12px;
