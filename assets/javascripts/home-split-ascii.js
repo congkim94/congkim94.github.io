@@ -3,8 +3,9 @@
 // response), not the site UI palette.
 //
 // Boot stays light: this file schedules after first paint, then dynamic-imports
-// Three + living-ascii. Only the active day-phase is graded/mapped before the
-// first frame; the rest fill in during idle time.
+// Three + living-ascii. Grade and map work run in a worker when the browser
+// can host one; the WebGL frame loop stays on the page. Only the active
+// day-phase is graded/mapped before the first frame; the rest fill in after.
 
 const IMG = "/assets/images/home-v2/grass-ascii.jpg?v=7";
 const LOOP = 12;
@@ -13,35 +14,7 @@ const FOCUS = [0.5, 0.42];
 const WIND = (18 * Math.PI) / 180;
 const DENSITY = 1;
 const AMP = 1;
-
-// Kelvin / foliage notes (photography, not UI tokens):
-// dawn    ~ blue hour, sky-lit only, >10kK, blue-green, low contrast
-// sunrise ~ 2000–3500K beam + cool skylight shadows (gold vs blue-violet)
-// noon    ~ 5300–5500K, saturated yellow-green, blue shade fill (source)
-// sunset  ~ ~2000K, scarleter than sunrise, amber blades, deeper midtones
-// evening ~ post-sunset blue hour, ozone-blue skylight, dark teal grass
-const PHASES = {
-	dawn: {
-		light: (100 * Math.PI) / 180,
-		grade: gradeDawn,
-	},
-	sunrise: {
-		light: (155 * Math.PI) / 180,
-		grade: gradeSunrise,
-	},
-	noon: {
-		light: (130 * Math.PI) / 180,
-		grade: gradeNoon,
-	},
-	sunset: {
-		light: (25 * Math.PI) / 180,
-		grade: gradeSunset,
-	},
-	evening: {
-		light: (95 * Math.PI) / 180,
-		grade: gradeEvening,
-	},
-};
+const PREP_WORKER = "/assets/javascripts/living-ascii/prep.worker.js?v=1";
 
 const page = document.querySelector("body.home-split");
 const host = document.querySelector(".home-split__ascii");
@@ -91,182 +64,34 @@ function even(v) {
 	return Math.max(2, Math.round(v / 2) * 2);
 }
 
-function clamp01(v) {
-	return v < 0 ? 0 : v > 1 ? 1 : v;
-}
-
-function cropTo(img, aspect, [fx = 0.5, fy = 0.5]) {
-	let w = img.width;
-	let h = img.height;
-	if (w / h > aspect) w = Math.round(h * aspect);
-	else h = Math.round(w / aspect);
-	const clamp = (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5);
-	const cv = document.createElement("canvas");
-	cv.width = w;
-	cv.height = h;
-	cv.getContext("2d").drawImage(
-		img,
-		(img.width - w) * clamp(fx),
-		(img.height - h) * clamp(fy),
-		w,
-		h,
-		0,
-		0,
-		w,
-		h
+function canUsePrepWorker() {
+	return (
+		typeof Worker === "function" &&
+		typeof createImageBitmap === "function" &&
+		typeof OffscreenCanvas === "function"
 	);
-	return cv;
-}
-
-function luma(r, g, b) {
-	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function satToward(r, g, b, amount) {
-	const y = luma(r, g, b);
-	return [
-		clamp01(y + (r - y) * amount),
-		clamp01(y + (g - y) * amount),
-		clamp01(y + (b - y) * amount),
-	];
-}
-
-function mapPixels(src, fn) {
-	const cv = document.createElement("canvas");
-	cv.width = src.width;
-	cv.height = src.height;
-	const ctx = cv.getContext("2d");
-	ctx.drawImage(src, 0, 0);
-	const data = ctx.getImageData(0, 0, cv.width, cv.height);
-	const px = data.data;
-	for (let i = 0; i < px.length; i += 4) {
-		const out = fn(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255);
-		px[i] = Math.round(clamp01(out[0]) * 255);
-		px[i + 1] = Math.round(clamp01(out[1]) * 255);
-		px[i + 2] = Math.round(clamp01(out[2]) * 255);
-	}
-	ctx.putImageData(data, 0, 0);
-	return cv;
-}
-
-// Noon source — keep photographic daylight greens (slight yellow-green hit,
-// blue fill in shade). Mild contrast only.
-function gradeNoon(src) {
-	return mapPixels(src, (r, g, b) => {
-		let [sr, sg, sb] = satToward(r, g, b, 1.06);
-		const y = luma(sr, sg, sb);
-		// Tip highlights pick up a little chlorophyll yellow under noon sun,
-		// then roll off so wave crests don't clip.
-		if (y > 0.55) {
-			sr = clamp01(sr * 1.01 + 0.008);
-			sg = clamp01(sg * 1.02 + 0.005);
-			sb = clamp01(sb * 0.97);
-		}
-		if (y > 0.72) {
-			const t = (y - 0.72) / 0.28;
-			const keep = 1 - t * t * 0.28;
-			sr *= keep;
-			sg *= keep;
-			sb *= keep;
-		}
-		return [sr, sg, sb];
-	});
-}
-
-// Dawn / pre-sunrise blue hour: sky is the only light (>10kK). Greens go
-// cooler, darker, lower contrast — silvery blue-green, not UI purple.
-function gradeDawn(src) {
-	return mapPixels(src, (r, g, b) => {
-		const y = luma(r, g, b);
-		let [sr, sg, sb] = satToward(r, g, b, 0.55);
-		// Lift blue, pull red; flatten contrast toward a cool mid.
-		sr = clamp01(y * 0.42 + sr * 0.28 + 0.04);
-		sg = clamp01(y * 0.5 + sg * 0.38 + 0.05);
-		sb = clamp01(y * 0.48 + sb * 0.42 + 0.1);
-		const outY = luma(sr, sg, sb);
-		const gain = 0.62 + outY * 0.22;
-		return [sr * gain, sg * gain, sb * gain * 1.05];
-	});
-}
-
-// Sunrise golden hour: warm ~2–3.5kK beam on lit blades, cool skylight in
-// shade (gold vs blue-violet). Keep greens from going fully yellow.
-function gradeSunrise(src) {
-	return mapPixels(src, (r, g, b) => {
-		const y = luma(r, g, b);
-		let sr = r;
-		let sg = g;
-		let sb = b;
-		const lit = clamp01((y - 0.22) / 0.5);
-		const shade = 1 - lit;
-		// Warm beam on lit grass — honey / straw tips.
-		sr = clamp01(sr * (1 + 0.42 * lit) + 0.12 * lit);
-		sg = clamp01(sg * (1 + 0.18 * lit) + 0.06 * lit);
-		sb = clamp01(sb * (1 - 0.48 * lit));
-		// Cool violet-blue fill in shade.
-		sr = clamp01(sr * (1 - 0.22 * shade) + 0.03 * shade);
-		sg = clamp01(sg * (1 - 0.06 * shade) + 0.04 * shade);
-		sb = clamp01(sb * (1 + 0.32 * shade) + 0.1 * shade);
-		return satToward(sr, sg, sb, 1.08);
-	});
-}
-
-// Sunset: scarleter / amber than sunrise, greens desaturate toward brown-
-// olive, lit tips go amber-rose, shade stays cool. Lower overall level.
-function gradeSunset(src) {
-	return mapPixels(src, (r, g, b) => {
-		const y = luma(r, g, b);
-		let sr = r;
-		let sg = g;
-		let sb = b;
-		const lit = clamp01((y - 0.22) / 0.5);
-		const shade = 1 - lit;
-		sr = clamp01(sr * (1 + 0.4 * lit) + 0.12 * lit);
-		sg = clamp01(sg * (1 + 0.02 * lit) + 0.02 * lit);
-		sb = clamp01(sb * (1 - 0.48 * lit));
-		// Midtones lose chlorophyll punch → olive / brown-green.
-		sr = clamp01(sr * 0.92 + y * 0.1);
-		sg = clamp01(sg * 0.88 + y * 0.08);
-		sb = clamp01(sb * 0.78 + 0.05 * shade);
-		sr = clamp01(sr * (1 - 0.12 * shade));
-		sg = clamp01(sg * (1 - 0.08 * shade));
-		sb = clamp01(sb * (1 + 0.18 * shade) + 0.05 * shade);
-		const dim = 0.82;
-		return [sr * dim, sg * dim, sb * dim];
-	});
-}
-
-// Evening blue hour: ozone-blue skylight only. Dark teal / indigo grass,
-// reds collapse (Purkinje), low contrast.
-function gradeEvening(src) {
-	return mapPixels(src, (r, g, b) => {
-		const y = luma(r, g, b);
-		let [sr, sg, sb] = satToward(r, g, b, 0.45);
-		sr = clamp01(y * 0.22 + sr * 0.18 + 0.02);
-		sg = clamp01(y * 0.38 + sg * 0.32 + 0.04);
-		sb = clamp01(y * 0.48 + sb * 0.4 + 0.1);
-		const gain = 0.38 + y * 0.28;
-		return [sr * gain, sg * gain * 1.05, sb * gain * 1.18];
-	});
 }
 
 function currentPhase() {
 	const key = document.documentElement.dataset.timeOfDay || "noon";
-	return PHASES[key] ? key : "noon";
+	return key;
 }
 
 async function boot() {
-	const [THREE, mapsMod, fieldMod, postMod] = await Promise.all([
+	const [THREE, mapsMod, fieldMod, postMod, gradeMod, surfaceMod] = await Promise.all([
 		import("/assets/javascripts/vendor/three.module.js"),
-		import("./living-ascii/maps.js?v=8"),
-		import("./living-ascii/field.js?v=8"),
-		import("./living-ascii/post.js?v=8"),
+		import("./living-ascii/maps.js?v=9"),
+		import("./living-ascii/field.js?v=9"),
+		import("./living-ascii/post.js?v=9"),
+		import("./living-ascii/grade.js?v=1"),
+		import("./living-ascii/surface.js?v=1"),
 	]);
-	const { loadImage, deriveMaps } = mapsMod;
+	const { loadImage, deriveMaps, mapsFromData } = mapsMod;
 	const { buildField } = fieldMod;
 	const { makePost } = postMod;
+	const { PHASES, cropTo, resolvePhase } = gradeMod;
+	const { releaseBitmap } = surfaceMod;
 
-	const source = await loadImage(IMG);
 	const renderer = new THREE.WebGLRenderer({
 		canvas,
 		antialias: false,
@@ -280,7 +105,6 @@ async function boot() {
 	let H = 0;
 	let field = null;
 	let post = null;
-	let cropRef = null;
 	let variants = {};
 	let active = null;
 	let running = false;
@@ -288,32 +112,117 @@ async function boot() {
 	let raf = 0;
 	let buildGen = 0;
 	let idleId = null;
+	let worker = null;
+	let source = null;
+	let cropRef = null;
 	const start = performance.now();
+	const pending = new Map();
 
 	function phase() {
 		return (((performance.now() - start) / 1000) % LOOP) / LOOP;
 	}
 
-	function buildVariant(crop, key) {
-		const graded = PHASES[key].grade(crop);
-		return {
-			image: graded,
-			maps: deriveMaps(graded),
-			light: PHASES[key].light,
-		};
+	function releaseVariants() {
+		for (const variant of Object.values(variants)) {
+			releaseBitmap(variant.image);
+			if (variant.maps && variant.maps.tex) variant.maps.tex.dispose();
+		}
+		variants = {};
 	}
 
-	function ensureVariant(key) {
-		if (variants[key]) return variants[key];
-		if (!cropRef || !PHASES[key]) return null;
-		variants[key] = buildVariant(cropRef, key);
+	function textureImage(image) {
+		if (typeof ImageBitmap === "undefined" || !(image instanceof ImageBitmap)) return image;
+		const surface = document.createElement("canvas");
+		surface.width = image.width;
+		surface.height = image.height;
+		surface.getContext("2d").drawImage(image, 0, 0);
+		releaseBitmap(image);
+		return surface;
+	}
+
+	function remember(key, image, maps, light) {
+		variants[key] = { image: textureImage(image), maps, light };
 		return variants[key];
+	}
+
+	function buildLocalVariant(key) {
+		const phaseKey = resolvePhase(key);
+		if (variants[phaseKey]) return variants[phaseKey];
+		if (!cropRef || !PHASES[phaseKey]) return null;
+		const graded = PHASES[phaseKey].grade(cropRef);
+		return remember(phaseKey, graded, deriveMaps(graded), PHASES[phaseKey].light);
+	}
+
+	function waiterKey(type, gen, phase) {
+		return type === "boot" ? `boot:${gen}` : `fill:${gen}:${phase || ""}`;
+	}
+
+	function askWorker(type, payload) {
+		return new Promise((resolve, reject) => {
+			if (!worker) {
+				reject(new Error("prep worker missing"));
+				return;
+			}
+			const key = waiterKey(type, payload.gen, payload.phase);
+			const waiters = pending.get(key) || [];
+			waiters.push({ resolve, reject });
+			pending.set(key, waiters);
+			worker.postMessage({ type, ...payload });
+		});
+	}
+
+	function settle(key, value, error) {
+		const waiters = pending.get(key);
+		if (!waiters) return;
+		pending.delete(key);
+		for (const waiter of waiters) {
+			if (error) waiter.reject(error);
+			else waiter.resolve(value);
+		}
+	}
+
+	function dropPending(error) {
+		for (const waiters of pending.values()) {
+			for (const waiter of waiters) waiter.reject(error);
+		}
+		pending.clear();
+	}
+
+	function onWorkerMessage(event) {
+		const msg = event.data || {};
+		if (msg.gen !== buildGen) {
+			releaseBitmap(msg.bitmap);
+			return;
+		}
+		if (msg.type === "error") {
+			const error = new Error(msg.message || "prep worker failed");
+			settle(waiterKey("boot", msg.gen), null, error);
+			settle(waiterKey("fill", msg.gen, msg.phase), null, error);
+			return;
+		}
+		if (msg.type !== "ready" && msg.type !== "variant") return;
+		const maps = mapsFromData(msg.map);
+		const variant = remember(msg.phase, msg.bitmap, maps, msg.light);
+		if (msg.type === "ready") settle(waiterKey("boot", msg.gen), variant);
+		else settle(waiterKey("fill", msg.gen, msg.phase), variant);
+		if (active !== msg.phase && resolvePhase(currentPhase()) === msg.phase) {
+			applyTheme();
+			draw();
+		}
+	}
+
+	function startWorker() {
+		worker = new Worker(PREP_WORKER, { type: "module" });
+		worker.addEventListener("message", onWorkerMessage);
+		worker.addEventListener("error", (event) => {
+			dropPending(new Error(event.message || "prep worker failed"));
+		});
 	}
 
 	function scheduleRemainingVariants(gen) {
 		cancelIdle(idleId);
-		const pending = Object.keys(PHASES).filter((key) => !variants[key]);
-		if (!pending.length) {
+		const keys = Object.keys(PHASES).filter((key) => !variants[key]);
+		if (!keys.length) {
 			idleId = null;
 			return;
 		}
@@ -321,25 +230,33 @@ async function boot() {
 		let i = 0;
 		const step = () => {
 			if (gen !== buildGen) return;
-			// One deriveMaps per idle slice — each is a multi-blur CPU hit.
-			const key = pending[i++];
-			if (key && !variants[key] && cropRef) {
-				variants[key] = buildVariant(cropRef, key);
-			}
-			if (i < pending.length && gen === buildGen) {
-				idleId = whenIdle(step, 2000);
-			} else {
+			const key = keys[i++];
+			if (!key) {
 				idleId = null;
+				return;
+			}
+			const done = () => {
+				if (i < keys.length && gen === buildGen) idleId = whenIdle(step, 2000);
+				else idleId = null;
+			};
+			if (worker) {
+				askWorker("fill", { gen, phase: key }).then(done, done);
+			} else {
+				buildLocalVariant(key);
+				done();
 			}
 		};
 		idleId = whenIdle(step, 2000);
 	}
 
 	function applyTheme() {
-		if (!field || !cropRef) return;
-		const key = currentPhase();
-		const next = ensureVariant(key) || ensureVariant("noon");
-		if (!next) return;
+		if (!field) return;
+		const key = resolvePhase(currentPhase());
+		const next = variants[key] || variants.noon;
+		if (!next) {
+			if (worker) askWorker("fill", { gen: buildGen, phase: key }).catch(() => {});
+			return;
+		}
 		if (active === key) {
 			field.setLight(next.light);
 			return;
@@ -350,24 +267,7 @@ async function boot() {
 		host.dataset.asciiPhase = key;
 	}
 
-	function rebuild(width, height) {
-		W = even(width);
-		H = even(height);
-		if (W < 4 || H < 4) return;
-
-		buildGen += 1;
-		const gen = buildGen;
-		cancelIdle(idleId);
-		idleId = null;
-
-		cropRef = cropTo(source, W / H, FOCUS);
-		variants = {};
-		active = null;
-
-		const key = currentPhase();
-		variants[key] = buildVariant(cropRef, key);
-		const initial = variants[key];
-
+	function mountField(variant, key) {
 		if (field) {
 			field.scene.traverse((obj) => {
 				if (obj.geometry) obj.geometry.dispose();
@@ -384,12 +284,12 @@ async function boot() {
 
 		renderer.setSize(W, H, false);
 		field = buildField(renderer, {
-			image: initial.image,
-			maps: initial.maps,
+			image: variant.image,
+			maps: variant.maps,
 			width: W,
 			height: H,
 			wind: WIND,
-			light: initial.light,
+			light: variant.light,
 			amp: AMP,
 			density: DENSITY,
 		});
@@ -398,6 +298,56 @@ async function boot() {
 		host.dataset.asciiPhase = key;
 		host.classList.add("is-live");
 		revealOnce();
+	}
+
+	async function rebuild(width, height) {
+		W = even(width);
+		H = even(height);
+		if (W < 4 || H < 4) return;
+
+		buildGen += 1;
+		const gen = buildGen;
+		cancelIdle(idleId);
+		idleId = null;
+		dropPending(new Error("prep superseded"));
+		const previous = variants;
+		variants = {};
+		active = null;
+
+		const key = resolvePhase(currentPhase());
+		let variant;
+		try {
+			if (worker) {
+				variant = await askWorker("boot", {
+					gen,
+					url: IMG,
+					width: W,
+					height: H,
+					phase: key,
+					focus: FOCUS,
+				});
+			} else {
+				if (!source) source = await loadImage(IMG);
+				cropRef = cropTo(source, W / H, FOCUS);
+				variant = buildLocalVariant(key);
+			}
+		} catch (error) {
+			if (gen !== buildGen) return;
+			throw error;
+		}
+		if (gen !== buildGen || !variant) {
+			for (const stale of Object.values(previous)) {
+				releaseBitmap(stale.image);
+				if (stale.maps && stale.maps.tex) stale.maps.tex.dispose();
+			}
+			return;
+		}
+
+		mountField(variant, key);
+		for (const stale of Object.values(previous)) {
+			releaseBitmap(stale.image);
+			if (stale.maps && stale.maps.tex) stale.maps.tex.dispose();
+		}
 		scheduleRemainingVariants(gen);
 	}
 
@@ -464,16 +414,37 @@ async function boot() {
 		raf = 0;
 	}
 
+	if (canUsePrepWorker()) {
+		try {
+			startWorker();
+		} catch (error) {
+			console.warn("Split living-ascii prep worker unavailable.", error);
+			worker = null;
+		}
+	}
+
 	const first = sizeFromHost();
-	rebuild(first.width, first.height);
+	try {
+		await rebuild(first.width, first.height);
+	} catch (error) {
+		if (!worker) throw error;
+		console.warn("Split living-ascii prep worker failed; grading on the page.", error);
+		worker.terminate();
+		worker = null;
+		dropPending(error);
+		await rebuild(first.width, first.height);
+	}
 	draw();
 	startLoop();
 
 	const ro = new ResizeObserver(() => {
 		const next = sizeFromHost();
 		if (Math.abs(next.width - W) < 8 && Math.abs(next.height - H) < 8) return;
-		rebuild(next.width, next.height);
-		draw();
+		rebuild(next.width, next.height)
+			.then(() => draw())
+			.catch((error) => {
+				console.warn("Split living-ascii resize failed.", error);
+			});
 	});
 	ro.observe(host);
 
@@ -503,6 +474,9 @@ async function boot() {
 		buildGen += 1;
 		ro.disconnect();
 		io.disconnect();
+		releaseVariants();
+		releaseBitmap(source);
+		if (worker) worker.terminate();
 		renderer.dispose();
 	});
 }
