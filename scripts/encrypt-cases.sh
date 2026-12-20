@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Rebuild AE + Design System as StatiCrypt pages (same password as the live gate).
-# Usage: npm run encrypt-cases
+# Usage: STATICRYPT_PASSWORD=<password> npm run encrypt-cases
+# The password is never stored in the repo. Its SHA-256 must match HASH below.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 HASH="f91339fbb4fc2daffe673e6e9bd7d7fb5985cb9dcd73b8d66117242725183e43"
-PASSWORD="${STATICRYPT_PASSWORD:-REMOVED-PASSWORD}"
+PASSWORD="${STATICRYPT_PASSWORD:?Set STATICRYPT_PASSWORD to the case-study password, e.g. STATICRYPT_PASSWORD=... npm run encrypt-cases}"
 
 restore_plain() {
 	local file="$1"

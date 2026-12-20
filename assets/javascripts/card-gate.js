@@ -1,9 +1,6 @@
 // Password unlock lives on the case-study cover. Locked tiles open an
 // inline field instead of sending the reader to a separate gate page.
 (function () {
-	var CHECKOUT_PASSWORD = "REMOVED-PASSWORD";
-	var CHECKOUT_HREF =
-		"REMOVED-LINK";
 	var STORAGE_PREFIX = "case-gate:";
 
 	var tiles = document.querySelectorAll(".bento__tile--locked[data-gate]");
@@ -104,11 +101,11 @@
 	}
 
 	function unlockRedirect(pwd) {
-		if (pwd === CHECKOUT_PASSWORD) {
-			window.location.href = CHECKOUT_HREF;
-			return Promise.resolve(true);
-		}
-		return Promise.resolve(false);
+		return window.unlockCheckout(pwd).then(function (url) {
+			if (!url) return false;
+			window.location.href = url;
+			return true;
+		});
 	}
 
 	function verifyHash(pwd, file) {

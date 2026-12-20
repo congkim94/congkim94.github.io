@@ -1,0 +1,70 @@
+# CLAUDE.md
+
+Cong Kim's portfolio, a static Jekyll 4 site published at https://congkim.com (GitHub Pages via Actions).
+Audience, purpose, and content rules for case studies live in PRODUCT.md:
+
+@PRODUCT.md
+
+## Commands
+
+- Run locally: `bundle exec jekyll serve --host 0.0.0.0 --livereload --force_polling` → http://127.0.0.1:4000/ (also `/launch`)
+- Build only: `bundle exec jekyll build` (output goes to `_site/`, which is ignored — never edit it)
+- Re-encrypt protected case studies: `STATICRYPT_PASSWORD=<password> npm run encrypt-cases` (needs StatiCrypt via `npm install`). Never write the password into a file in this repo.
+- Ruby version is pinned in `.ruby-version` (4.0.7) and must match `.github/workflows/jekyll-pages.yml`.
+- Deploy = push to `master`. The workflow builds and deploys; there is no manual deploy step.
+
+## Project map
+
+- `index.html` — home page (front matter flags such as `split: true`, `day: true`, `gate: true` switch behavior in `_layouts/default.html`).
+- Root `*.html` pages (`wallo.html`, `travel.html`, `ae-protected.html`, …) are thin wrappers: front matter + `{% include … %}`. The real markup lives in `_includes/`.
+- `_includes/home-v2/` — current home page sections. `_data/bento.yml` — the home grid of case-study cards.
+- `_layouts/default.html` (current) and `_layouts/protected.html` (legacy).
+- Styles: `assets/stylesheets/main.scss` imports `_sass/_base/*` and `_sass/_components/*` (one partial per page/component).
+- Scripts: plain JS in `assets/javascripts/` (no bundler, no framework). jQuery/TweenMax/anime are legacy vendored libraries.
+- CSS/JS are cache-busted by hand with `?v=` query strings in `_layouts/default.html`; bump the number when you change `main.scss` or `home-day.js`.
+- Password-protected studies: `*-protected.html` gate pages, plus StatiCrypt-encrypted output in the `f9133…e43/` directory. Edit the source include (e.g. `_includes/ae.html`), then rerun `npm run encrypt-cases` — do not hand-edit the encrypted HTML.
+- `archive/` — retired pages and assets, excluded from the build. Don't revive things from here unless asked.
+- `plans/` — self-contained implementation plans (animation audit). Follow a plan exactly; don't invent values.
+- `.impeccable/`, `.twombly/` — state for design tools. Leave alone unless using that tool.
+- `.cursor/` — the original Cursor setup, kept so Cursor still works. The Claude equivalents are in `.claude/`.
+
+## Core principles
+
+This is the portfolio of a Senior Product Designer. Code and design decisions should meet professional portfolio standards.
+
+1. Prioritize clarity and storytelling over visual complexity.
+2. The portfolio should communicate product thinking, not just visuals.
+3. Performance, accessibility, and responsive behavior are required.
+4. Code must be clean, modular, and maintainable.
+5. Every component should have a clear purpose.
+
+## Code quality
+
+- Match the existing stack: Jekyll includes + Liquid, SCSS partials, vanilla JS. Don't add a framework, bundler, or TypeScript build step without asking.
+- Clear naming; one SCSS partial per component; avoid duplicated logic and extract reusable pieces into includes or shared partials.
+
+## Accessibility (required)
+
+- Semantic HTML, alt text on every image, accessible color contrast (in both day themes, light and dark), keyboard navigation, visible focus states.
+- Use ARIA only when necessary.
+- Respect `prefers-reduced-motion` for animation.
+
+## Typography (strict)
+
+Set type with the classes in `_sass/_base/_type.scss`. Do not invent a font size, weight, line height, or letter-spacing.
+
+- Display: `type-display-xs` through `type-display-xl`
+- Body: `type-body-sm` (12), `type-body` (14), `type-body-lg` (16), `type-body-xl` (20)
+- `type-label` names a thing. `type-cta` is a button label.
+- Emphasis: `type-strong`. Italic: `type-italic`.
+
+Put the class on the element. Do not override `font-size`, `font-weight`, `line-height`, or `letter-spacing` in component CSS, including inside container queries. Layout (padding, width, color) can still change.
+
+## Content
+
+Case-study wording stays as written unless Cong asks for copy changes. Never invent metrics, quotes, customers, team members, or screens.
+
+## Git
+
+- Don't commit `.DS_Store`, `_site/`, `.ssl/`, `node_modules/`, or `.claude/settings.local.json`.
+- Write a short descriptive commit message for each change (not "final").

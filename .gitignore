@@ -12,3 +12,12 @@ node_modules/
 
 # Local https certificate for phone previews (jekyll serve --ssl-cert/--ssl-key)
 /.ssl/
+
+# macOS
+.DS_Store
+
+# Jekyll
+.jekyll-cache/
+
+# Claude Code personal settings (shared settings in .claude/settings.json are committed)
+.claude/settings.local.json
