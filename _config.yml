@@ -49,6 +49,10 @@ exclude:
   - package.json
   - package-lock.json
   - scripts
+  - "*.command"
+  - CLAUDE.md
+  - PRODUCT.md
+  - plans
   - vendor/bundle/
   - vendor/cache/
   - vendor/gems/
