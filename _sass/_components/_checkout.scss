@@ -1,0 +1,400 @@
+// Redesigned Checkout study. It lives in the case window and uses Travel's
+// article layout plus the sections it shares with the Adaptable Experience
+// study (_case-study.scss, and the layout rules in _ae.scss). Every color here is mixed from the day theme, so the
+// page holds in each time of day, light and dark.
+
+.checkout-case {
+	--checkout-line: color-mix(in srgb, var(--day-ink) 28%, transparent);
+	--checkout-shadow:
+		0 21px 21px color-mix(in srgb, var(--day-ink) 9%, transparent),
+		0 5px 11px color-mix(in srgb, var(--day-ink) 10%, transparent);
+}
+
+// Cover: the new cart and checkout pages, each in the deck's iPhone 15 Pro
+// frame, on the home card's tile ground. Kept short (2:1) so the challenge
+// shows under it on the first view.
+.checkout-case__cover {
+	align-items: center;
+	gap: #{'clamp(16px, 5%, 48px)'};
+	aspect-ratio: 2 / 1;
+
+	img {
+		width: auto;
+		height: 84%;
+		border-radius: 0;
+	}
+
+	@include phone {
+		aspect-ratio: 4 / 3;
+	}
+}
+
+// Prototype link in the overview. Same pill shape as the nav, drawn in ink.
+.checkout-case__proto {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 10px 16px 10px 20px;
+	border: 1px solid var(--checkout-line);
+	border-radius: 24px;
+	color: var(--day-ink);
+	text-decoration: none;
+	transition: background-color 0.2s ease;
+
+	svg {
+		display: block;
+		flex: none;
+	}
+
+	&:hover {
+		background-color: color-mix(in srgb, var(--day-ink) 8%, var(--day-page));
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
+}
+
+// Two plain lists on the page, labeled like the study's meta column.
+.checkout-case__goals {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 32px 24px;
+
+	@include phone {
+		grid-template-columns: 1fr;
+	}
+
+	h3 {
+		margin: 0 0 12px;
+		color: var(--day-muted);
+	}
+
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li + li {
+		margin-top: 12px;
+	}
+}
+
+// How a tested version did. Its color marks the result, beside an arrow and
+// the words, so color is never the only cue. Mixing in the ink keeps it
+// readable on every hour's page.
+.checkout-case__lift {
+	--checkout-trend: #18a35b;
+}
+
+.checkout-case__drop {
+	--checkout-trend: #e5484d;
+}
+
+:is(.checkout-case__lift, .checkout-case__drop) {
+	strong {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		color: color-mix(in srgb, var(--checkout-trend) 62%, var(--day-ink));
+	}
+
+	svg {
+		flex: none;
+	}
+}
+
+// The clip takes off the green outline baked into these renders, corners
+// included.
+.checkout-case .case-study__panel--screen img {
+	border-radius: 0;
+	clip-path: inset(0.62% 0.93% 0 round 14px 14px 0 0);
+}
+
+// The old checkout's three steps in one panel. On a phone they keep a
+// readable size and swipe sideways.
+.case-study__panel--steps {
+	gap: 24px;
+	padding: 32px 32px 0;
+
+	img {
+		flex: 1 1 0;
+		width: 0;
+		border-radius: 10px 10px 0 0;
+	}
+
+	@include phone {
+		justify-content: flex-start;
+		gap: 16px;
+		padding: 24px 24px 0;
+		overflow-x: auto;
+		scroll-snap-type: x proximity;
+		scroll-padding: 24px;
+		scrollbar-width: none;
+
+		img {
+			flex: 0 0 220px;
+			scroll-snap-align: start;
+		}
+	}
+}
+
+// One piece of interface rather than a screen
+.case-study__panel--part img {
+	border-radius: 12px;
+}
+
+// The problems as a horizontal carousel. It runs past the story column to the
+// window's own edge, so the next card peeks in and goes all the way across.
+//
+// --checkout-bleed is that distance, worked out rather than measured: the
+// window opens from a small scale, and anything measured then comes up short.
+// Stacked, it is the article's padding. Side by side, add half of whatever the
+// story panel has beyond the 821px column centered in it. cqw is the case
+// window, so nothing between it and the bleed's users may be a container; the
+// cards query the track instead.
+.checkout-case__carousel {
+	--checkout-slide: #{'min(760px, 88%)'};
+	--checkout-bleed: 24px;
+	margin-right: calc(var(--checkout-bleed) * -1);
+
+	@include tablet1 {
+		--checkout-bleed: 16px;
+	}
+
+	@include phone {
+		--checkout-bleed: 12px;
+	}
+
+	@media (min-width: #{$screen-md1}) {
+		--checkout-bleed: calc(24px + #{'max(0px, (100cqw - 48px - var(--case-side) - var(--case-gap) - 821px) / 2)'});
+	}
+}
+
+// The index: both problems by name on a rule. The marker sits under the
+// front card's name and slides with the track. The names sit on the study's
+// two columns, so the second lines up with the screens.
+.checkout-case__index {
+	position: relative;
+	display: grid;
+	grid-auto-columns: minmax(0, 1fr);
+	grid-auto-flow: column;
+	column-gap: 24px;
+	margin: 0 var(--checkout-bleed) 32px 0;
+	border-bottom: 1px solid var(--case-rule);
+
+	&::after {
+		position: absolute;
+		bottom: -1px;
+		left: 0;
+		width: calc(50% - 12px);
+		height: 2px;
+		background: var(--day-ink);
+		transform: translateX(calc(var(--checkout-at, 0) * (100% + 24px)));
+		content: "";
+	}
+
+	button {
+		padding: 12px 0;
+		border: 0;
+		background: none;
+		color: var(--day-muted);
+		text-align: left;
+		cursor: pointer;
+		transition: color 0.2s ease;
+	}
+
+	button:is(:hover, [aria-current="true"]) {
+		color: var(--day-ink);
+	}
+
+	button:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: -2px;
+	}
+}
+
+.checkout-case__slides {
+	container-type: inline-size;
+	display: flex;
+	gap: 24px;
+	margin: 0;
+	padding: 0;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scroll-behavior: smooth;
+	scroll-snap-type: x mandatory;
+	scrollbar-width: none;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+
+	// Room after the last card, so it can come to rest at the column's edge
+	&::after {
+		flex: 0 0 calc(100% - var(--checkout-slide) - 24px);
+		content: "";
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: 4px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		scroll-behavior: auto;
+	}
+}
+
+// A card: the problem in words, then the screen that shows it
+.checkout-case__slide {
+	display: grid;
+	flex: 0 0 var(--checkout-slide);
+	grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+	height: 520px;
+	border-radius: 12px;
+	overflow: hidden;
+	scroll-snap-align: start;
+}
+
+.checkout-case__slide-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 32px;
+	background: color-mix(in srgb, var(--day-ink) 4%, var(--day-page));
+
+	:is(h3, p) {
+		margin: 0;
+	}
+}
+
+.checkout-case__slide-media {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 0;
+	margin: 0;
+	overflow: hidden;
+	background: color-mix(in srgb, var(--day-ink) 8%, var(--day-page));
+
+	// The render keeps a 53px clear margin round the phone (its shadow and
+	// the bracket live there). Size the render so the phone itself is the
+	// panel's height less 24px top and bottom; the clear margin runs past
+	// the panel, which clips it. 821 / 715 is the render's height over the
+	// phone's.
+	.checkout-case__motion {
+		flex: none;
+		width: auto;
+		height: calc((100% - 48px) * 1.1483);
+		aspect-ratio: 446 / 821;
+	}
+
+	img {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+}
+
+// Narrow: the screen sits on top and the words below, so when one card's
+// words run longer the other's spare height falls at its foot
+@container (max-width: 640px) {
+	.checkout-case__slide {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: 400px auto;
+		height: auto;
+	}
+
+	.checkout-case__slide-media {
+		order: -1;
+	}
+
+	.checkout-case__slide-copy {
+		padding: 24px;
+	}
+}
+
+// Phone screens, treated like the AE phones.
+.checkout-case__screen {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 16px;
+	margin: 0;
+
+	img {
+		display: block;
+		width: #{'min(100%, 260px)'};
+		height: auto;
+		border-radius: 10px;
+		box-shadow: var(--checkout-shadow);
+	}
+
+	figcaption {
+		color: var(--day-muted);
+	}
+}
+
+// A rendered phone with its own frame, shadow and marks on a clear ground.
+// Only what moves plays as video, laid over the still in the still's own
+// pixels (both rendered from the same 1338 × 2463 stage).
+.checkout-case__motion {
+	position: relative;
+}
+
+.checkout-case__motion-video {
+	position: absolute;
+}
+
+// Problem #1: the page scrolling above the sticky panel (960 × 1350 at 188, 336)
+.checkout-case__motion-video--scroll {
+	top: 13.6419%;
+	left: 14.0508%;
+	width: 71.7489%;
+	height: 54.8112%;
+}
+
+// Problem #2: the whole screen and a sliver of bezel (978 × 2100 at 180, 180),
+// its corners rounded to fall on the bezel, which the still matches
+.checkout-case__motion-video--screen {
+	top: 7.3082%;
+	left: 13.4529%;
+	width: 73.0942%;
+	height: 85.2619%;
+	border-radius: 14.6442% / 6.82%;
+}
+
+// Each chapter closes on its new page, set on the cover's tile ground.
+.checkout-case__result {
+	padding: 48px 24px 32px;
+	border-radius: 12px;
+	background-color: var(--day-tile);
+
+	figcaption {
+		color: var(--day-on-tile);
+	}
+}
+
+.checkout-case__stats {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 24px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	li {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		margin: 0;
+		padding-top: 16px;
+		border-top: 1px solid var(--case-rule);
+	}
+
+	@include phone {
+		grid-template-columns: 1fr;
+	}
+}

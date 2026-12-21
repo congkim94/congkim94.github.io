@@ -11,19 +11,22 @@ body.is-case-open {
 // Sunset is the exception: its page and tile are almost the same peach, so
 // the sidebar deepens toward the muted warm stone instead of the orange light.
 
+// One sidebar width for every study, so the panels hold still from case to
+// case. Wallo goes side by side a little later than the rest.
+$case-side: 320px;
+$case-gap: 72px;
+
 @media (min-width: #{$screen-md1}) {
-	.case-window[data-case="travel"],
-	.case-window[data-case="adaptable"],
-	.case-window[data-case="design-system"] {
-		--case-side: clamp(260px, calc(100vw - 981px), 440px);
-		--case-gap: 72px;
+	.case-window:not([data-case="wallo"]) {
+		--case-side: #{$case-side};
+		--case-gap: #{$case-gap};
 	}
 }
 
 @media (min-width: 1020px) {
 	.case-window[data-case="wallo"] {
-		--case-side: 320px;
-		--case-gap: 72px;
+		--case-side: #{$case-side};
+		--case-gap: #{$case-gap};
 	}
 }
 
@@ -216,14 +219,24 @@ body.is-case-open {
 		padding-top: 20px;
 	}
 
+	// An intro taller than the window scrolls on its own, so its last lines
+	// stay in reach. 24px is the frame's inset, 68px the bar. The 6px sides
+	// leave room for focus rings, which a scroll box would clip.
 	.case-window .travel__intro {
 		top: 68px;
+		max-height: calc(100vh - 24px - 68px);
+		margin-inline: -6px;
+		padding: 0 6px 24px;
+		overflow-y: auto;
+		scrollbar-width: thin;
+		scrollbar-color: color-mix(in srgb, var(--day-ink) 35%, transparent) transparent;
 	}
 
 	// The story column shares this scrollport. Paint the bar only over the
 	// sidebar so the story can travel up to the frame's top edge.
 	.case-window[data-case="travel"] .case-window__bar,
 	.case-window[data-case="adaptable"] .case-window__bar,
+	.case-window[data-case="checkout"] .case-window__bar,
 	.case-window[data-case="design-system"] .case-window__bar {
 		background: linear-gradient(to right, var(--case-well) calc(var(--case-side, -56px) + 56px), transparent 0);
 	}

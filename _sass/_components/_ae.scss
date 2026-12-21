@@ -681,267 +681,321 @@ body.site-v2 .ae .ae-sprints {
 }
 
 // Public Adaptable Experience study. It lives in the case window and uses
-// Travel's article layout. These rules cover the pieces that study adds:
-// missions, journey, phones, the prototype, and the impact notes.
+// Travel's article layout with the shared sections in _case-study.scss. The
+// checkout study (_checkout.scss) shares the layout rules marked below; the
+// rest are this study's own: missions, journey, and the prototype.
 
-.ae-case {
-	--ae-glow: var(--day-highlight);
-	--ae-glow-hot: var(--day-warmth);
-	--ae-wash: color-mix(in srgb, var(--day-paper-b) 62%, var(--day-highlight));
+:is(.ae-case, .checkout-case) {
+	--case-rule: color-mix(in srgb, var(--day-ink) 14%, transparent);
 }
 
 // Let the story column fill the right panel, then center the 821px measure.
 @media (min-width: #{$screen-md1}) {
-	.ae-case.travel {
+	:is(.ae-case, .checkout-case).travel {
 		grid-template-columns: var(--case-side, minmax(240px, 1fr)) minmax(0, 1fr);
 	}
 
-	.ae-case .travel__story {
+	:is(.ae-case, .checkout-case) .travel__story {
 		justify-self: center;
 		width: 100%;
 		max-width: 821px;
 	}
 }
 
-.ae-case ::selection {
+:is(.ae-case, .checkout-case) ::selection {
 	background-color: var(--day-ink);
 	color: var(--day-page);
 }
 
-.ae-case :is(h4, blockquote) {
+:is(.ae-case, .checkout-case) blockquote {
 	margin: 0;
 	color: inherit;
 }
 
 // Same art and ground as the home card cover.
-.ae-case .travel-shot {
+:is(.ae-case, .checkout-case) .travel-shot {
 	overflow: hidden;
 	border-radius: 4px;
 	background-color: var(--day-tile);
 }
 
+// The art holds its own margin round the phones. Cropped to the Checkout
+// cover's height, so the problem shows under it on the first view.
 .ae-case .travel-shot img {
-	aspect-ratio: 1544 / 1054;
+	aspect-ratio: 2 / 1;
 	object-fit: contain;
 	object-position: center;
 	border-radius: 0;
+
+	@include phone {
+		aspect-ratio: 4 / 3;
+	}
 }
 
-.ae-case .travel__copy ol {
+:is(.ae-case, .checkout-case) .travel__copy ol {
 	margin: 0;
 	padding-left: 1.25em;
 }
 
-.ae-case .travel__meta {
+:is(.ae-case, .checkout-case) .travel__meta {
 	grid-template-columns: 1fr;
 }
 
 @container (min-width: 420px) {
-	.ae-case .travel__meta {
+	:is(.ae-case, .checkout-case) .travel__meta {
 		grid-template-columns: 1fr;
 	}
 }
 
 @container (min-width: 720px) {
-	.ae-case .travel__meta {
+	:is(.ae-case, .checkout-case) .travel__meta {
 		grid-template-columns: auto minmax(14em, 1.1fr) minmax(16em, 1.6fr);
 		align-items: start;
 		column-gap: 32px;
 	}
 }
 
-.ae-case__missions {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	margin: 0;
-	padding: 6px;
-	list-style: none;
-	border-radius: 4px;
-	background: color-mix(in srgb, var(--day-ink) 8%, var(--day-page));
-}
-
-.ae-case__missions li {
-	margin: 0;
-	padding: 12px 14px;
-	border-radius: 4px;
-	color: var(--day-muted);
-}
-
-.ae-case__missions p {
-	margin: 0;
-}
-
-.ae-case__missions .is-focus {
-	border: 1px solid color-mix(in srgb, var(--ae-wash) 45%, var(--day-ink));
-	background: color-mix(in srgb, var(--ae-wash) 34%, var(--day-page));
-	color: var(--day-ink);
-}
-
+// Missions and the journey are cards on the story's two columns. The ones this
+// work took on sit on the screens' ground in full ink; the rest stay quiet, a
+// touch darker than the page's muted so they hold up on a card.
+.ae-case__missions,
 .ae-case__journey {
-	display: flex;
-	flex-direction: column;
-	width: 100%;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px 24px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
+
+	> li {
+		padding: 20px 24px;
+		border-radius: 12px;
+		background: color-mix(in srgb, var(--day-ink) 4%, var(--day-page));
+		color: color-mix(in srgb, var(--day-muted) 85%, var(--day-ink));
+	}
+
+	> .is-focus {
+		background: color-mix(in srgb, var(--day-ink) 8%, var(--day-page));
+		color: var(--day-ink);
+	}
 }
 
-.ae-case__step {
-	container-type: inline-size;
-	display: grid;
-	grid-template-columns: 28px minmax(0, 1fr);
-	column-gap: 16px;
-	position: relative;
+.ae-case__missions > .is-focus {
+	box-shadow: inset 0 0 0 1.5px var(--day-ink);
+}
 
-	&::before {
-		content: "";
-		position: absolute;
-		top: 32px;
-		bottom: 0;
-		left: 13px;
-		width: 1px;
-		background: color-mix(in srgb, var(--day-ink) 22%, transparent);
+// Browsing and Evaluation stand side by side between the first and last
+// stages. Subgrid lines up their quotes and needs.
+.ae-case__journey {
+	> li {
+		display: grid;
+		grid-column: 1 / -1;
+		// The second half lines up with the text in the card beside it
+		grid-template-columns: calc(50cqi + 12px) minmax(0, 1fr);
+		align-items: center;
+		padding-block: 16px;
 	}
 
-	&:last-child::before {
-		display: none;
+	> .is-focus {
+		grid-column: auto;
+		grid-row: span 4;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: subgrid;
+		align-items: start;
+		row-gap: 0;
+		padding-block: 24px;
+
+		> p {
+			margin-top: 12px;
+		}
+
+		> div {
+			margin-top: 24px;
+		}
 	}
 
-	h3 {
-		margin: 0;
-		color: var(--day-muted);
+	ul {
+		margin: 8px 0 0;
+		padding: 0;
+		list-style: none;
 	}
+
+	li li + li {
+		margin-top: 12px;
+	}
+}
+
+.ae-case__stage {
+	display: flex;
+	align-items: center;
+	gap: 16px;
 }
 
 .ae-case__index {
-	position: relative;
-	z-index: 1;
 	display: grid;
+	flex: none;
 	place-items: center;
 	width: 28px;
 	height: 28px;
-	margin-top: 4px;
 	border: 1px solid color-mix(in srgb, var(--day-ink) 28%, transparent);
 	border-radius: 50%;
 	background: var(--day-page);
-	color: var(--day-muted);
-}
 
-.ae-case__step-main {
-	min-width: 0;
-	padding-bottom: 24px;
-
-	> p {
-		margin-top: 8px;
-	}
-}
-
-.ae-case__step.is-browsing,
-.ae-case__step.is-evaluation {
-	h3 {
-		color: var(--day-ink);
-	}
-
-	.ae-case__index {
+	.ae-case .is-focus & {
 		border-color: var(--day-ink);
 		background: var(--day-ink);
 		color: var(--day-page);
 	}
 }
 
-.ae-case__journey-body {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 16px 24px;
-	margin-top: 12px;
-	padding: 16px;
-	border-radius: 4px;
-	background: color-mix(in srgb, var(--ae-wash) 34%, var(--day-page));
-
-	> p {
-		grid-column: 1 / -1;
-		margin: 0;
-	}
-
-	ul {
-		margin: 8px 0 0;
-		padding-left: 1.1em;
-	}
-
-	li + li {
-		margin-top: 6px;
-	}
+// A step darker than the page's muted, to hold up on the card
+.ae-case p.ae-case__label {
+	color: color-mix(in srgb, var(--day-muted) 70%, var(--day-ink));
 }
 
-.ae-case__step.is-evaluation .ae-case__journey-body {
-	background: color-mix(in srgb, var(--ae-glow-hot) 28%, var(--day-page));
+// The story column, not the window, decides when the cards stack
+.ae-case__columns {
+	container-type: inline-size;
 }
 
 @container (max-width: 560px) {
-	.ae-case__journey-body {
-		grid-template-columns: 1fr;
+	.ae-case__missions,
+	.ae-case__journey,
+	.ae-case__journey > li {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	// Under the name, clear of the number
+	.ae-case__journey > li:not(.is-focus) > p {
+		padding-left: 44px;
 	}
 }
 
-.ae-case__note {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-	margin: 0;
-	padding: 20px 24px;
-	border-radius: 4px;
-	background: color-mix(in srgb, var(--ae-glow) 34%, var(--day-page));
+// The finding as one bar in two parts. Each part is as wide as its share and
+// carries its own words, so nothing needs a key.
+.ae-case__split {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+	grid-template-rows: 72px auto;
+	gap: 12px 2px;
 }
 
-.ae-case__solutions {
-	display: flex;
-	flex-direction: column;
-	margin-top: 16px;
+.ae-case__share {
+	display: grid;
+	grid-row: span 2;
+	grid-template-rows: subgrid;
+
+	&::before {
+		grid-area: 1 / 1;
+		border-radius: 0 4px 4px 0;
+		background: color-mix(in srgb, var(--day-ink) 16%, var(--day-page));
+		content: "";
+	}
+
+	p {
+		grid-area: 2 / 1;
+		margin: 0;
+		padding-right: 16px;
+	}
 }
 
-.ae-case__solution {
-	display: flex;
-	flex-direction: column;
+.ae-case__share--returning {
+	&::before {
+		border-radius: 4px 0 0 4px;
+		background: var(--day-ink);
+	}
+
+	p:first-child {
+		grid-row: 1;
+		align-self: center;
+		padding: 0 20px;
+		color: var(--day-page);
+	}
+}
+
+// The process in words, and as the loop it runs in
+.ae-case__sprints {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 24px;
+	align-items: start;
+
+	.case-study__story {
+		width: auto;
+	}
+
+	// Side by side only where the diagram fits its half
+	@media (max-width: 1240px) {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--case-inner);
+
+		.case-study__story {
+			width: #{'min(100%, 400px)'};
+		}
+	}
+
+	@include phone {
+		.case-study__story {
+			width: auto;
+		}
+	}
 }
 
-.ae-case__solution + .ae-case__solution {
-	margin-top: 48px;
-	padding-top: 48px;
-	border-top: 1px solid color-mix(in srgb, var(--day-ink) 14%, transparent);
-}
-
-.ae-case__phone,
-.ae-case__phones img {
+.ae-case__loop {
 	display: block;
-	width: #{'min(100%, 280px)'};
+	flex: none;
+	max-width: 100%;
 	height: auto;
-	border-radius: 10px;
-	box-shadow:
-		0 21px 21px color-mix(in srgb, var(--day-ink) 9%, transparent),
-		0 5px 11px color-mix(in srgb, var(--day-ink) 10%, transparent);
+	fill: none;
+	stroke: color-mix(in srgb, var(--day-ink) 65%, var(--day-page));
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+
+	rect {
+		fill: var(--day-page);
+		stroke: none;
+	}
+
+	text {
+		fill: var(--day-ink);
+		stroke: none;
+	}
+
+	.ae-case__loop-out rect {
+		fill: var(--day-ink);
+	}
+
+	.ae-case__loop-out text {
+		fill: var(--day-page);
+	}
 }
 
-.ae-case__phone {
-	margin-inline: auto;
+.ae-case__issues {
+	margin: 16px 0;
+	padding-left: 1.25em;
+
+	li + li {
+		margin-top: 12px;
+	}
 }
 
-.ae-case__phones {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 16px;
-	align-items: flex-start;
-	justify-content: center;
+// A second part of the same section, a little apart from the first
+.ae-case__more {
+	margin-top: 24px;
 }
 
+// These listings run on past the fold; stop between two rows
+.ae-case .case-study__panel--short {
+	height: 508px;
+}
+
+// The prototype runs in the panel at a phone's proportions
 .ae-case__proto {
-	width: #{'min(100%, 320px)'};
-	margin-inline: auto;
+	width: #{'min(100%, 260px)'};
 	aspect-ratio: 375 / 812;
 	overflow: hidden;
-	border: 1px solid color-mix(in srgb, var(--day-ink) 18%, transparent);
-	border-radius: 4px;
+	border-radius: 14px;
 	container-type: inline-size;
 	background: var(--day-page);
 
@@ -958,25 +1012,4 @@ body.site-v2 .ae .ae-sprints {
 	height: 812px;
 	transform: scale(calc(100cqi / 375px));
 	transform-origin: top left;
-}
-
-.ae-case__impact {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	margin: 0;
-	padding: 20px;
-	border: 1px solid color-mix(in srgb, var(--ae-glow-hot) 45%, var(--day-ink));
-	border-radius: 4px;
-	background: color-mix(in srgb, var(--ae-glow-hot) 18%, var(--day-page));
-}
-
-@include phone {
-	.ae-case__note {
-		padding: 20px;
-	}
-
-	.ae-case__journey-body {
-		grid-template-columns: 1fr;
-	}
 }

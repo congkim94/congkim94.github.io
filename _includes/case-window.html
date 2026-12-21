@@ -42,6 +42,17 @@
 		</div>
 	</div>
 </div>
+
+<div class="case-window{% if page.checkout_open %} is-open is-landed{% endif %}" {% unless page.checkout_open %}hidden{% endunless %} data-case-window data-case="checkout" data-case-path="/checkout/" data-case-home="/" data-case-gated>
+	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="checkout-case-title" tabindex="-1">
+		<div class="case-window__scroll">
+			<div class="case-window__bar">
+				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
+			</div>
+			{% include checkout-case.html %}
+		</div>
+	</div>
+</div>
 {% endif %}
 
 <script>

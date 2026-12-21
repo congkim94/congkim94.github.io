@@ -1,0 +1,174 @@
+// Case study sections. The layout the long studies share (Redesigned Checkout
+// and Adaptable Experience): chapters of topics, each a title over its copy
+// at the left edge, with the screens on panels below. A study's own
+// pieces stay in its partial.
+
+// Two steps, far enough apart to tell at a glance: --case-section
+// between a chapter's sections, --case-inner between the parts of one.
+:is(.ae-case, .checkout-case) {
+	--case-section: 120px;
+	--case-inner: 40px;
+
+	@include phone {
+		--case-section: 80px;
+		--case-inner: 32px;
+	}
+}
+
+// A chapter: a rule and the larger heading mark where it starts.
+.case-study__chapter {
+	display: flex;
+	flex-direction: column;
+	gap: var(--case-section);
+	// With the story's own gap, a full section step before each chapter's rule
+	margin-top: 48px;
+	padding-top: 72px;
+	border-top: 1px solid var(--case-rule);
+
+	// The heading belongs to its first section
+	> h2 {
+		margin: 0 0 calc(var(--case-inner) - var(--case-section));
+	}
+
+	@include phone {
+		margin-top: 32px;
+		padding-top: 48px;
+	}
+}
+
+// The sections before the first chapter: the same steps, with no rule
+.case-study__chapter--opening {
+	margin-top: 0;
+	padding-top: 0;
+	border-top: 0;
+}
+
+.case-study__topic {
+	display: flex;
+	flex-direction: column;
+	gap: var(--case-inner);
+}
+
+// A section's name over its story. As wide as the first of the two columns
+// its screens stand on, and never too narrow to read.
+.case-study__story {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	width: #{'max(calc(50% - 12px), min(100%, 400px))'};
+
+	@include phone {
+		width: 100%;
+	}
+
+	h3 {
+		margin: 0;
+	}
+
+	p + p {
+		margin-top: 16px;
+	}
+}
+
+// A solution's name under its eyebrow
+.case-study__heading {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+
+	h3 {
+		margin: 0;
+	}
+}
+
+// Plain lines, then what they led to under quiet labels, like the goals
+.case-study__notes {
+	display: flex;
+	flex-direction: column;
+	gap: 24px;
+
+	:is(ul, dl, dd) {
+		margin: 0;
+	}
+
+	ul {
+		padding: 0;
+		list-style: none;
+	}
+
+	li + li,
+	dd + dd {
+		margin-top: 12px;
+	}
+
+	dt {
+		margin-bottom: 8px;
+		color: var(--day-muted);
+	}
+
+	dd + dt {
+		margin-top: 24px;
+	}
+}
+
+// Two screens side by side
+.case-study__versions {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 32px 24px;
+
+	@include phone {
+		grid-template-columns: 1fr;
+	}
+
+	figure {
+		min-width: 0;
+		margin: 0;
+	}
+
+	// Which version, then what came of it
+	figcaption {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0 16px;
+		margin-top: 16px;
+	}
+
+	span {
+		color: var(--day-muted);
+	}
+}
+
+// The ground under a screen
+.case-study__panel {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 40px 24px;
+	border-radius: 12px;
+	overflow: hidden;
+	background: color-mix(in srgb, var(--day-ink) 8%, var(--day-page));
+
+	img {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+}
+
+// A screen cut at its foot runs off the panel's
+.case-study__panel--screen {
+	padding: 32px 24px 0;
+
+	img {
+		width: #{'min(100%, 280px)'};
+		border-radius: 14px 14px 0 0;
+	}
+}
+
+// One screen across the column, cut short
+.case-study__panel--short {
+	align-items: flex-start;
+	height: 520px;
+}
