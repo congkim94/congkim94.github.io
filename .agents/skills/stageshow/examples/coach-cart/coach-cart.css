@@ -1,0 +1,328 @@
+/* Coach's existing mobile cart. All rules belong to this example.
+   The screen is laid out in iPhone points (402 × 874); the Phone scales it. */
+.cc {
+  & .ss-stage {
+    --cc-ink: #111;
+    --cc-quiet: #6b6b6b;
+    --cc-rule: #e4e4e4;
+    --cc-band: #f2f2f2;
+    /* The one annotation color: reads on the white screen and on the case
+       study's light and dark grounds */
+    --cc-mark: #e5484d;
+    overflow: visible;
+    background: transparent;
+  }
+
+  /* The case study's own phone shadow, tight enough to fit inside the
+     stage so the transparent still never cuts it */
+  .cc-phone {
+    position: absolute;
+    top: 53px;
+    left: 53px;
+    box-shadow:
+      0 21px 21px rgb(0 0 0 / 0.09),
+      0 5px 11px rgb(0 0 0 / 0.1);
+  }
+
+  /* Static, so the sticky panel pins to the phone's content box, which runs
+     to the foot of the screen */
+  .cc-screen {
+    display: flex;
+    flex-direction: column;
+    color: var(--cc-ink);
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+
+  /* The scrolling view: from under the status bar to the screen's foot. The
+     content box's own top padding keeps the status bar clear, so the view
+     starts there and runs under the panel */
+  .cc-view {
+    position: absolute;
+    top: 62px;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    overflow: hidden;
+    /* Content passing under the status bar fades out instead of being cut;
+       the fade grows with the scroll, so the page at rest is whole */
+    mask-image: linear-gradient(to bottom, transparent 0, #000 var(--cc-fade, 0px));
+  }
+
+  /* The page ends where the panel begins, as a real page with a sticky
+     footer does, so its last row can scroll up clear of the panel */
+  .cc-page {
+    padding-bottom: 262px;
+    will-change: transform;
+  }
+
+  /* Coach's nav bar, at the deck's own geometry: the dark bar, the white
+     tab rising from it, and the two wordmarks */
+  .cc-nav {
+    position: relative;
+    height: 48px;
+    background: #333;
+  }
+
+  .cc-nav img {
+    position: absolute;
+    display: block;
+  }
+
+  .cc-nav__tab { top: 8px; left: 10px; width: 102px; height: 40px; }
+  .cc-nav__coach { top: 24px; left: 24px; width: 74px; height: 8px; }
+  .cc-nav__outlet { top: 24px; left: 125px; width: 124px; height: 8px; }
+
+  .cc-title {
+    padding: 14px 16px 13px;
+    border-bottom: 1px solid var(--cc-rule);
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.3;
+    text-align: center;
+  }
+
+  /* The line item, simplified: its photo, and its lines as bars */
+  .cc-item {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 16px;
+    padding: 26px 16px;
+    border-bottom: 1px solid var(--cc-rule);
+  }
+
+  .cc-item__photo {
+    display: block;
+    width: 112px;
+    height: 154px;
+    object-fit: cover;
+    background: #f0f0f0;
+  }
+
+  .cc-item__body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding-top: 6px;
+  }
+
+  .cc-item__mid,
+  .cc-item__links {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .cc-item__mid {
+    margin-top: 10px;
+  }
+
+  .cc-item__links {
+    margin-top: auto;
+  }
+
+  .cc-qty {
+    width: 56px;
+    height: 36px;
+    border: 1px solid #d0d0d0;
+    border-radius: 4px;
+  }
+
+  /* Promo code, simplified: the field and its button as shapes */
+  .cc-promo {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 20px 16px;
+    background: var(--cc-band);
+  }
+
+  .cc-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 48px;
+    padding: 0 5px 0 18px;
+    border: 1px solid #d4d4d4;
+    border-radius: 24px;
+    background: #fff;
+  }
+
+  .cc-field__apply {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 104px;
+    height: 38px;
+    border-radius: 19px;
+    background: #111;
+  }
+
+  .cc-promo__more {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* Order summary: the details the panel sits on top of */
+  .cc-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 19px;
+    padding: 30px 16px 28px;
+  }
+
+  .cc-summary__title {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .cc-summary__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+
+  .cc-summary__total {
+    padding-top: 18px;
+    border-top: 1px solid var(--cc-rule);
+  }
+
+  /* The sticky panel */
+  .cc-panel {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px 34px;
+    background: #fff;
+    box-shadow: 0 -6px 16px rgb(0 0 0 / 0.08);
+  }
+
+  .cc-pay {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .cc-pay--split {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .cc-pay__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .cc-pay__btn--paypal { background: #ffc439; color: #003087; }
+  .cc-pay__btn--apple { background: #000; color: #fff; }
+  .cc-pay__btn--amazon { background: #ffd814; color: #111; }
+  .cc-pay__btn--shop { background: #5a31f4; color: #fff; }
+  .cc-pay__btn--klarna { background: #ffb3c7; color: #111; }
+  .cc-pay__btn--afterpay { background: #b2fce4; color: #111; }
+
+  .cc-panel__note {
+    margin-top: 2px;
+    color: #333;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  .cc-or {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--cc-quiet);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+
+    &::before,
+    &::after {
+      flex: 1;
+      height: 1px;
+      background: var(--cc-rule);
+      content: "";
+    }
+  }
+
+  .cc-proceed {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 50px;
+    border-radius: 25px;
+    background: #000;
+    color: #fff;
+    font-size: 15px;
+    letter-spacing: 0.04em;
+  }
+
+  /* The panel's top edge, marked across the screen */
+  .cc-panel__guide {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    border-top: 2px dashed var(--cc-mark);
+  }
+
+  /* The dimension: a bracket from the panel's top to the screen's foot, a
+     short lead back to the phone at the top, and the measure in a chip set
+     on the line, as a dimension label breaks its line */
+  .cc-dim {
+    position: absolute;
+    width: 1.5px;
+    background: var(--cc-mark);
+
+    &::before,
+    &::after {
+      position: absolute;
+      left: -4.25px;
+      width: 10px;
+      height: 1.5px;
+      background: var(--cc-mark);
+      content: "";
+    }
+
+    &::before { top: 0; }
+    &::after { bottom: 0; }
+  }
+
+  .cc-dim__lead {
+    position: absolute;
+    top: 0;
+    right: 100%;
+    height: 0;
+    border-top: 1.5px dashed var(--cc-mark);
+  }
+
+  .cc-dim__chip {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    padding: 5px 7px 6px;
+    border-radius: 6px;
+    background: var(--cc-mark);
+    color: #fff;
+    font-family: -apple-system, system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.3;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+  }
+}
