@@ -1,10 +1,21 @@
-<div class="case-window{% if page.wallo_open %} is-open is-landed{% endif %}" {% unless page.wallo_open %}hidden{% endunless %} data-case-window data-case="wallo" data-case-path="/wallo.html">
+<div class="case-window{% if page.wallo_open %} is-open is-landed{% endif %}" {% unless page.wallo_open %}hidden{% endunless %} data-case-window data-case="wallo" data-case-path="/wallo.html" data-case-snapshot>
 	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="wallo-title" tabindex="-1">
 		<div class="case-window__scroll">
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
 			{% include wallo.html %}
+		</div>
+	</div>
+</div>
+
+<div class="case-window{% if page.beam_open %} is-open is-landed{% endif %}" {% unless page.beam_open %}hidden{% endunless %} data-case-window data-case="beam" data-case-path="/beam.html" data-case-snapshot>
+	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="beam-title" tabindex="-1">
+		<div class="case-window__scroll">
+			<div class="case-window__bar">
+				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
+			</div>
+			{% include beam.html %}
 		</div>
 	</div>
 </div>

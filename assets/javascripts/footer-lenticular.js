@@ -1,7 +1,8 @@
-// Lenticular footer portrait. Resting view is the current photo. Tilting
-// left rolls in a childhood photo and tilting right rolls in a street
-// photo, across vertical lens strips. The per-frame ease is 0.11, matching
-// that card: the strip blend has to follow the pointer continuously.
+// Lenticular portrait, in the split panel and the footer. Resting view is
+// the current photo. Tilting left rolls in a childhood photo and tilting
+// right rolls in a street photo, across vertical lens strips. The per-frame
+// ease is 0.11, matching that card: the strip blend has to follow the
+// pointer continuously.
 // On a phone the tilt comes from the device angle, measured from however
 // the phone is being held when the portrait comes into view. A finger
 // drag scrolls the page and does not tilt the photo.
@@ -354,7 +355,24 @@ function mountLenticular(portrait) {
     kick();
   };
 
+  // The split home fades its panel in on load. Hold the hint until that has
+  // finished, or the tilt plays while the photo is still hidden.
+  const whenLanded = (callback) => {
+    const { body } = document;
+    if (!body.classList.contains("home-split") || body.classList.contains("is-landed")) {
+      callback();
+      return;
+    }
+    const landing = new MutationObserver(() => {
+      if (!body.classList.contains("is-landed")) return;
+      landing.disconnect();
+      callback();
+    });
+    landing.observe(body, { attributes: true, attributeFilter: ["class"] });
+  };
+
   const startDemo = () => {
+    if (pointerInside || orientationOn || motion.matches) return;
     demoOn = true;
     demoStart = performance.now();
     kick();
@@ -399,11 +417,11 @@ function mountLenticular(portrait) {
         if (canOrient && !needsPermission) {
           attachOrientation();
           orientFallback = window.setTimeout(() => {
-            if (!orientationOn) startDemo();
+            whenLanded(startDemo);
           }, 900);
           return;
         }
-        startDemo();
+        whenLanded(startDemo);
       },
       { threshold: 0.85 }
     );

@@ -1,0 +1,74 @@
+{%- comment -%}
+	Home grid: two cards per row, in reading order. Widths are set in _bento-grid.scss.
+{%- endcomment -%}
+<div class="bento bento--masonry">
+	<a class="bento__tile bento__tile--wallo" href="/wallo.html" data-case-open="wallo">
+		<img src="/assets/images/home-v2/bento/wallo.png?v=12" alt="" width="1880" height="1054" decoding="async">
+		<span class="bento__label">
+			<span class="type-body bento__name">Wallo</span>
+			<span class="type-body bento__tag">Personal Project</span>
+		</span>
+	</a>
+	<div
+		class="bento__tile bento__tile--ae bento__tile--locked"
+		data-gate="hash"
+		data-gate-file="ae.html"
+		data-case-open="adaptable"
+	>
+		<div class="bento__cover">
+			<img src="/assets/images/home-v2/bento/ae.png?v=4" alt="" width="1544" height="1054" decoding="async">
+			{% include home-v2/card-gate.html label="Adaptable Experience" %}
+		</div>
+		<span class="bento__label">
+			<span class="type-body bento__name">Adaptable Experience</span>
+			<span class="type-body bento__tag">Tapestry</span>
+		</span>
+	</div>
+	<div
+		class="bento__tile bento__tile--checkout bento__tile--locked"
+		data-gate="hash"
+		data-gate-file="ae.html"
+		data-case-open="checkout"
+	>
+		<div class="bento__cover">
+			<img src="/assets/images/home-v2/bento/checkout.png?v=3" alt="" width="1276" height="1054" decoding="async">
+			{% include home-v2/card-gate.html label="Redesigned Checkout" %}
+		</div>
+		<span class="bento__label">
+			<span class="type-body bento__name">Redesigned Checkout</span>
+			<span class="type-body bento__tag">Tapestry</span>
+		</span>
+	</div>
+	<a class="bento__tile bento__tile--beam" href="/beam.html" data-case-open="beam">
+		<picture>
+			<source media="(max-width: 549px)" srcset="/assets/images/home-v2/bento/beam.webp?v=7" width="1880" height="1265">
+			<img src="/assets/images/home-v2/bento/beam-half.webp?v=7" alt="" width="1880" height="1393" decoding="async">
+		</picture>
+		<span class="bento__label">
+			<span class="type-body bento__name">Beam</span>
+			<span class="type-body bento__tag">Personal Project</span>
+		</span>
+	</a>
+	<div
+		class="bento__tile bento__tile--tapestry bento__tile--locked"
+		data-gate="hash"
+		data-gate-file="design-system.html"
+		data-case-open="design-system"
+	>
+		<div class="bento__cover">
+			<span class="bento__mark" aria-hidden="true"></span>
+			{% include home-v2/card-gate.html label="Multi-brand Design System" %}
+		</div>
+		<span class="bento__label">
+			<span class="type-body bento__name">Multi-brand Design System</span>
+			<span class="type-body bento__tag">Tapestry</span>
+		</span>
+	</div>
+	<a class="bento__tile bento__tile--travel" href="/travel/" data-case-open="travel">
+		<img src="/assets/images/home-v2/bento/travel-app.png?v=4" alt="" width="932" height="1054" decoding="async">
+		<span class="bento__label">
+			<span class="type-body bento__name">Travel App</span>
+			<span class="type-body bento__tag">Personal Project</span>
+		</span>
+	</a>
+</div>

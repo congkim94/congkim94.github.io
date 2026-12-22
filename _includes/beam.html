@@ -1,0 +1,50 @@
+<article class="wallo wallo--film">
+	<div class="wallo__intro">
+		<div class="wallo__name">
+			<img class="wallo__icon" src="/assets/images/beam/icon.svg" alt="" width="56" height="56">
+			<h1 id="beam-title" class="type-display-s">Beam</h1>
+		</div>
+		<p class="type-body-lg">Beam sends files from my Pixel to my Mac over Wi-Fi, just like AirDrop.</p>
+		<div class="wallo__meta">
+			<span class="type-label wallo__tag">Android and Mac app</span>
+			<button type="button" class="type-label wallo__toggle" data-film-toggle>Play</button>
+		</div>
+	</div>
+
+	<figure class="wallo__film">
+		<video
+			poster="/assets/videos/beam/beam.jpg?v=4"
+			width="1600"
+			height="1280"
+			muted
+			loop
+			playsinline
+			preload="metadata"
+			data-film
+			aria-label="Four files on a phone. A tap on Beam to your Mac pulls them together and stretches them into a light at the top of the screen. The view moves up to a Mac, where a beam of light drops from the menu bar and the files land as a thumbnail labeled 4 files, from Pixel 8."
+		>
+			<source media="(max-width: 549px)" src="/assets/videos/beam/beam-tall.mp4?v=4" type="video/mp4">
+			<source src="/assets/videos/beam/beam.mp4?v=4" type="video/mp4">
+		</video>
+	</figure>
+	<script>
+	// The film loops, so it needs a way to stop. The label follows the video,
+	// and closing the window rewinds it, so it always opens on the phone.
+	(function () {
+		var video = document.querySelector("[data-film]");
+		var toggle = document.querySelector("[data-film-toggle]");
+		if (!video || !toggle) return;
+		var win = video.closest("[data-case-window]");
+
+		toggle.addEventListener("click", function () {
+			if (video.paused) video.play().catch(function () {});
+			else video.pause();
+		});
+		video.addEventListener("play", function () { toggle.textContent = "Pause"; });
+		video.addEventListener("pause", function () {
+			toggle.textContent = "Play";
+			if (win && (win.hidden || win.classList.contains("is-closing"))) video.currentTime = 0;
+		});
+	})();
+	</script>
+</article>

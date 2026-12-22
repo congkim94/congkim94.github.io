@@ -1,0 +1,3 @@
+{% comment %} Build year first, then the visitor's current year. class: class for the line. {% endcomment %}
+<p class="type-cta {{ include.class }}">© {{ site.time | date: "%Y" }}</p>
+<script>document.currentScript.previousElementSibling.textContent = "© " + new Date().getFullYear();</script>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="56" height="56">
+	<defs>
+		<linearGradient id="file" gradientUnits="userSpaceOnUse" x1="54" y1="30" x2="54" y2="79"><stop offset="0" stop-color="#F7B04A"/><stop offset="1" stop-color="#EA5A3A"/></linearGradient>
+		<linearGradient id="haze" gradientUnits="userSpaceOnUse" x1="54" y1="0" x2="54" y2="34"><stop offset="0" stop-color="#FFF3E0"/><stop offset=".4" stop-color="#FFEFD8" stop-opacity=".753"/><stop offset="1" stop-color="#FFEFD8" stop-opacity="0"/></linearGradient>
+		<radialGradient id="light" gradientUnits="userSpaceOnUse" cx="54" cy="4" r="34"><stop offset="0" stop-color="#FFF6E6"/><stop offset=".5" stop-color="#FFF0DC" stop-opacity=".851"/><stop offset=".8" stop-color="#FFE8C8" stop-opacity=".333"/><stop offset="1" stop-color="#FFE8C8" stop-opacity="0"/></radialGradient>
+	</defs>
+	<path fill="#221D19" d="M0 0h108v108H0z"/>
+	<path fill="#FF3B30" d="M83 12C71 26 67 57 67 76Q67 79 64 79L44 79Q41 79 41 76C41 57 37 26 25 12Z"/>
+	<path fill="#FF9A1F" d="M80.96 12C70.49 26 67 57 67 76Q67 79 64 79L44 79Q41 79 41 76C41 57 37.51 26 27.04 12Z"/>
+	<path fill="#FFE45C" d="M78.98 12C70 26 67 57 67 76Q67 79 64 79L44 79Q41 79 41 76C41 57 38.01 26 29.02 12Z"/>
+	<path fill="#FFF" d="M77 12C69.5 26 67 57 67 76Q67 79 64 79L44 79Q41 79 41 76C41 57 38.5 26 31 12Z"/>
+	<path fill="#46E0F2" d="M75.7 12C68.2 26 65.7 55.7 65.7 75.7Q65.7 77.7 63.7 77.7L44.3 77.7Q42.3 77.7 42.3 75.7C42.3 55.7 39.8 26 32.3 12Z"/>
+	<path fill="#2F64FF" d="M73.3 12C67.6 26 65.7 55.7 65.7 75.7Q65.7 77.7 63.7 77.7L44.3 77.7Q42.3 77.7 42.3 75.7C42.3 55.7 40.4 26 34.7 12Z"/>
+	<path fill="url(#file)" d="M70.9 12C67 26 65.7 55.7 65.7 75.7Q65.7 77.7 63.7 77.7L44.3 77.7Q42.3 77.7 42.3 75.7C42.3 55.7 41 26 37.1 12Z"/>
+	<path fill="url(#haze)" d="M0 0h108v108H0z"/>
+	<path fill="url(#light)" d="M0 0h108v108H0z"/>
+</svg>

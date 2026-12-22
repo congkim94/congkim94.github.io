@@ -1,0 +1,106 @@
+// Home grid (_includes/home-v2/grid.html): two cards per row, split 3:2, with the
+// wide card switching sides. Row height follows the list's width, so the cards
+// keep their proportions at any window size. Phones stack in one column.
+
+$bento-gap: 12px;
+
+body.home-split #my-work {
+	container: work / inline-size;
+}
+
+body.home-split .bento--masonry {
+	display: flex;
+	flex-direction: column;
+	gap: $bento-gap;
+}
+
+body.home-split .bento--masonry .bento__tile {
+	height: auto;
+	aspect-ratio: auto;
+}
+
+@include min-width-from($screen-md) {
+	body.home-split .bento--masonry {
+		--inset: 0px;
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		grid-auto-rows: calc((100cqw - 2 * var(--inset)) * 0.44);
+		box-sizing: border-box;
+		padding: var(--inset);
+
+		.bento__tile {
+			height: 100%;
+			border-radius: 12px;
+		}
+
+		.bento__tile--wallo { grid-area: 1 / 1 / auto / span 3; }
+		.bento__tile--ae { grid-area: 1 / 4 / auto / span 2; }
+		.bento__tile--checkout { grid-area: 2 / 1 / auto / span 2; }
+		.bento__tile--beam { grid-area: 2 / 3 / auto / span 3; }
+		.bento__tile--tapestry { grid-area: 3 / 1 / auto / span 3; }
+		.bento__tile--travel { grid-area: 3 / 4 / auto / span 2; }
+
+		// These covers have air around the phones. Holding back a strip at the
+		// bottom lifts them clear of the name and tag.
+		.bento__tile--wallo img,
+		.bento__tile--ae img,
+		.bento__tile--checkout img {
+			height: calc(100% - 28px);
+		}
+
+		// Beside the name and tag, the phone starts at least 35% in from the left of
+		// the picture. On cards too narrow for that to clear them, it moves right.
+		.bento__tile--beam img {
+			left: #{"max(0px, calc(132px - 35%))"};
+		}
+	}
+}
+
+// Beside the fixed rail, the list is inset to match the rail's own margin.
+@include min-width-from($screen-md1) {
+	body.home-split .bento--masonry {
+		--inset: #{$bento-gap};
+	}
+}
+
+// Beside the rail on a small laptop, the narrow Travel card is only just wider
+// than its tag. This moves the screens off the text.
+@container work (max-width: 620px) {
+	@include min-width-from($screen-md) {
+		body.home-split .bento--masonry .bento__tile--travel img {
+			left: 14px;
+		}
+	}
+}
+
+@include phone {
+	// Extra air after each caption before the next cover.
+	body.home-split .bento--masonry {
+		gap: 24px;
+	}
+
+	// Wallo and Beam ~20% taller, Travel ~20% shorter than the asset’s native frame.
+	body.home-split .bento--masonry .bento__tile--wallo img,
+	body.home-split .bento--masonry .bento__tile--beam img {
+		aspect-ratio: 1880 / 1265;
+	}
+
+	body.home-split .bento--masonry .bento__tile--ae img {
+		aspect-ratio: 1544 / 1054;
+	}
+
+	body.home-split .bento--masonry .bento__tile--checkout img {
+		aspect-ratio: 1276 / 1054;
+	}
+
+	body.home-split .bento--masonry .bento__tile--travel img {
+		aspect-ratio: 932 / 843;
+	}
+}
+
+// Cards land in reading order.
+@for $i from 1 through 6 {
+	body.home-split .bento--masonry > .bento__tile:nth-child(#{$i}) {
+		--land-i: #{$i - 1};
+	}
+}

@@ -275,3 +275,43 @@ body.site-v2 .wallo h2 {
 	pointer-events: none;
 }
 
+// One film instead of a row of phones (Beam).
+.wallo__film {
+	margin: 0;
+	min-width: 0;
+
+	video {
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 5 / 4;
+		object-fit: cover;
+		border-radius: 12px;
+		background: #1c1814;
+
+		@include phone {
+			aspect-ratio: 4 / 5;
+		}
+	}
+}
+
+.wallo .wallo__toggle {
+	margin: 0 0 0 auto;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--day-muted);
+	cursor: pointer;
+
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: 3px;
+		border-radius: 4px;
+	}
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.wallo .wallo__toggle:hover {
+		color: var(--day-ink);
+	}
+}

@@ -12,19 +12,19 @@ body.is-case-open {
 // the sidebar deepens toward the muted warm stone instead of the orange light.
 
 // One sidebar width for every study, so the panels hold still from case to
-// case. Wallo goes side by side a little later than the rest.
+// case. Snapshots (Wallo, Beam) go side by side a little later than the rest.
 $case-side: 320px;
 $case-gap: 72px;
 
 @media (min-width: #{$screen-md1}) {
-	.case-window:not([data-case="wallo"]) {
+	.case-window:not([data-case-snapshot]) {
 		--case-side: #{$case-side};
 		--case-gap: #{$case-gap};
 	}
 }
 
 @media (min-width: 1020px) {
-	.case-window[data-case="wallo"] {
+	.case-window[data-case-snapshot] {
 		--case-side: #{$case-side};
 		--case-gap: #{$case-gap};
 	}
@@ -207,6 +207,45 @@ $case-gap: 72px;
 
 	@include phone {
 		padding-bottom: 64px;
+	}
+}
+
+// Beam is one film, centered in the panel beside the intro. The bar lies over
+// the content instead of above it, so it doesn't push the film off center.
+@media (min-width: 1020px) {
+	.case-window[data-case="beam"] {
+		.case-window__scroll {
+			display: grid;
+		}
+
+		.case-window__bar,
+		.wallo--film {
+			grid-area: 1 / 1;
+		}
+
+		.case-window__bar {
+			align-self: start;
+			background: linear-gradient(to right, var(--case-well) calc(var(--case-side) + 56px), transparent 0);
+		}
+
+		// 40px is what the column gap leaves between the tint and the film.
+		.wallo--film {
+			margin-block: 0;
+			padding-right: 40px;
+		}
+
+		// Clears the bar.
+		.wallo__intro {
+			top: 0;
+			padding-top: 76px;
+		}
+
+		// 24px is the window's inset, 80px the space kept above and below.
+		.wallo__film {
+			place-self: center;
+			width: 100%;
+			max-width: calc((100vh - 24px - 80px) * 1.25);
+		}
 	}
 }
 

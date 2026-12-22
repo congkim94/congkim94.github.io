@@ -1,0 +1,22 @@
+{% comment %}
+	Lenticular portrait, shared by the split panel and the footer.
+	class: extra class for the wrapper. loading: "eager" when it is on screen at load.
+{% endcomment %}
+<div class="footer-v2__portrait{% if include.class %} {{ include.class }}{% endif %}" data-lenticular>
+	<div class="footer-v2__card" data-left="/assets/images/home-v2/portrait-young.jpg" data-right="/assets/images/home-v2/portrait-street.jpg">
+		<canvas class="footer-v2__lenticular" aria-hidden="true"></canvas>
+		<img
+			src="/assets/images/home-v2/portrait.png"
+			alt="Cong Kim"
+			width="145"
+			height="193"
+			decoding="async"
+			loading="{{ include.loading | default: 'lazy' }}"
+		>
+		<div class="footer-v2__lens" aria-hidden="true"></div>
+		<div class="footer-v2__foil" aria-hidden="true"></div>
+		<div class="footer-v2__foil footer-v2__foil--cross" aria-hidden="true"></div>
+		<div class="footer-v2__glare" aria-hidden="true"></div>
+	</div>
+</div>
+<script type="module" src="/assets/javascripts/footer-lenticular.js?v=10"></script>

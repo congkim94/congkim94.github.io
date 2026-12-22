@@ -32,3 +32,10 @@
   image: /assets/images/home-v2/bento/travel-app.png
   width: 1220
   height: 1054
+
+- name: Beam
+  tag: App Design
+  href: /beam.html
+  image: /assets/images/home-v2/bento/beam.webp
+  width: 1880
+  height: 1265

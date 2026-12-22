@@ -1679,7 +1679,8 @@ body.home-v2.home-oval #my-work.work-v2 {
 	}
 }
 
-.bento__tile--wallo {
+.bento__tile--wallo,
+.bento__tile--beam {
 	--tile-ratio: 823 / 527;
 	background-color: var(--day-tile);
 
@@ -2134,8 +2135,8 @@ body.home-split .home-split__glow,
 body.home-split .home-split__bar,
 body.home-split .home-split__copy,
 body.home-split .home-split__contact,
-body.home-split .bento--masonry > .bento__tile--wallo,
-body.home-split .bento--masonry > .bento__col > .bento__tile {
+body.home-split .home-split__foot,
+body.home-split .bento--masonry > .bento__tile {
 	opacity: 0;
 	transform: translateY(36px);
 	transition:
@@ -2144,8 +2145,7 @@ body.home-split .bento--masonry > .bento__col > .bento__tile {
 	transition-delay: 0ms;
 }
 
-body.home-split .bento--masonry > .bento__tile--wallo,
-body.home-split .bento--masonry > .bento__col > .bento__tile {
+body.home-split .bento--masonry > .bento__tile {
 	transform: translateY(40px) scale(0.96);
 	transition:
 		opacity 860ms var(--land-ease),
@@ -2176,34 +2176,18 @@ body.home-split.is-entered .home-split__contact {
 	transition-delay: 400ms;
 }
 
-body.home-split.is-entered .bento--masonry > .bento__tile--wallo,
-body.home-split.is-entered .bento--masonry > .bento__col > .bento__tile {
+body.home-split.is-entered .home-split__foot {
+	opacity: 1;
+	transform: translateY(0);
+	transition-delay: 520ms;
+}
+
+body.home-split.is-entered .bento--masonry > .bento__tile {
 	opacity: 1;
 	transform: translateY(0) scale(1);
 }
 
-body.home-split .bento--masonry > .bento__tile--wallo {
-	--land-i: 0;
-}
-
-body.home-split .bento--masonry > .bento__col:nth-child(2) > .bento__tile:nth-child(1) {
-	--land-i: 1;
-}
-
-body.home-split .bento--masonry > .bento__col:nth-child(2) > .bento__tile:nth-child(2) {
-	--land-i: 2;
-}
-
-body.home-split .bento--masonry > .bento__col:nth-child(3) > .bento__tile:nth-child(1) {
-	--land-i: 3;
-}
-
-body.home-split .bento--masonry > .bento__col:nth-child(3) > .bento__tile:nth-child(2) {
-	--land-i: 4;
-}
-
-body.home-split.is-entered .bento--masonry > .bento__tile--wallo,
-body.home-split.is-entered .bento--masonry > .bento__col > .bento__tile {
+body.home-split.is-entered .bento--masonry > .bento__tile {
 	transition-delay: calc(360ms + (var(--land-i, 0) * 100ms));
 }
 
@@ -2216,8 +2200,8 @@ body.home-split.is-entered .bento--masonry > .bento__col > .bento__tile {
 	body.home-split .home-split__bar,
 	body.home-split .home-split__copy,
 	body.home-split .home-split__contact,
-	body.home-split .bento--masonry > .bento__tile--wallo,
-	body.home-split .bento--masonry > .bento__col > .bento__tile {
+	body.home-split .home-split__foot,
+	body.home-split .bento--masonry > .bento__tile {
 		transform: none;
 		transition: opacity 180ms ease;
 		transition-delay: 0ms;
@@ -2227,8 +2211,8 @@ body.home-split.is-entered .bento--masonry > .bento__col > .bento__tile {
 	body.home-split.is-entered .home-split__bar,
 	body.home-split.is-entered .home-split__copy,
 	body.home-split.is-entered .home-split__contact,
-	body.home-split.is-entered .bento--masonry > .bento__tile--wallo,
-	body.home-split.is-entered .bento--masonry > .bento__col > .bento__tile {
+	body.home-split.is-entered .home-split__foot,
+	body.home-split.is-entered .bento--masonry > .bento__tile {
 		transition-delay: 0ms;
 	}
 }
@@ -2346,107 +2330,34 @@ body.home-split .home-split {
 	z-index: 1;
 }
 
-// Live living-ascii, fitted to the bottom of the intro rail.
-.home-split__ascii {
+// Bottom of the intro panel: portrait on the left, year on the right. The
+// portrait keeps its footer size and styles (.footer-v2__portrait, __card).
+.home-split__foot {
 	position: relative;
-	z-index: 0;
-	flex: none;
-	width: calc(100% + 40px);
-	height: 256px;
-	margin: auto -20px -12px;
-	overflow: hidden;
-	pointer-events: none;
-	// Match the panel so the top seam never flashes a green underlay.
-	background-color: var(--day-page);
-
-	&::before {
-		content: "";
-		position: absolute;
-		z-index: 3;
-		top: 0;
-		right: 0;
-		left: 0;
-		height: 72%;
-		// Smooth fade only — hard color stops were reading as a hairline.
-		background: linear-gradient(
-			to bottom,
-			var(--day-page) 0%,
-			color-mix(in srgb, var(--day-page) 88%, transparent) 22%,
-			color-mix(in srgb, var(--day-page) 45%, transparent) 52%,
-			transparent 100%
-		);
-		pointer-events: none;
-	}
-
-	// Soft page-colored curtain. Covers the strip until the field is ready,
-	// then slides up once so ascii appears without flashing the source photo.
-	&::after {
-		content: "";
-		position: absolute;
-		z-index: 2;
-		top: 0;
-		right: 0;
-		left: 0;
-		height: 135%;
-		background: linear-gradient(
-			to bottom,
-			var(--day-page) 0%,
-			var(--day-page) 72%,
-			transparent 100%
-		);
-		transform: translateY(0);
-		pointer-events: none;
-	}
-}
-
-.home-split__ascii-poster {
-	display: none;
-}
-
-.home-split__ascii-canvas {
-	position: absolute;
-	inset: 0;
-	display: block;
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	object-position: center;
 	z-index: 1;
-	visibility: hidden;
-	// Soft-mask the glyph field so the top edge doesn't form a ridge.
-	-webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 36%);
-	mask-image: linear-gradient(to bottom, transparent 0%, #000 36%);
+	display: flex;
+	flex: none;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 24px;
+	// The panel pads 12px below and 20px at the sides. Even that out so the
+	// photo sits the same distance from both edges.
+	margin: auto 0 8px;
 }
 
-.home-split__ascii.is-live .home-split__ascii-canvas {
-	visibility: visible;
-}
-
-.home-split__ascii.is-revealing::after {
-	animation: home-split-ascii-reveal 900ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
-}
-
-.home-split__ascii.is-revealed::after {
-	transform: translateY(-100%);
-	animation: none;
-}
-
-@keyframes home-split-ascii-reveal {
-	from {
-		transform: translateY(0);
-	}
-
-	to {
-		transform: translateY(-100%);
+.home-split__portrait {
+	// The footer gives the photo a full row on a phone. Here it shares the row.
+	@include phone {
+		width: calc(145px * var(--footer-photo-scale));
 	}
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.home-split__ascii.is-revealing::after,
-	.home-split__ascii.is-revealed::after {
-		transform: translateY(-100%);
-		animation: none;
-	}
+.home-split__year {
+	margin: 0;
+	color: var(--day-ink);
+	white-space: nowrap;
+	// Trim the line box so the figures, not the leading, meet the photo's edge.
+	text-box: trim-both cap alphabetic;
 }
 
 .home-split__bar {
@@ -2643,83 +2554,18 @@ body.home-split .home-split {
 		height: 100%;
 		margin: 0;
 	}
-}
 
-// Two independent columns. Each cover keeps its own height, from the
-// image's own proportions, so the phones are shown whole instead of cropped.
-body.home-split .bento--masonry {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-}
-
-body.home-split .bento__col {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-	min-width: 0;
-}
-
-body.home-split .bento--masonry .bento__tile {
-	height: auto;
-	aspect-ratio: auto;
-}
-
-body.home-split .bento--masonry .bento__tile img {
-	position: relative;
-	inset: auto;
-	display: block;
-	width: 100%;
-	height: auto;
-	max-width: 100%;
-	aspect-ratio: auto;
-	object-fit: contain;
-	object-position: center;
-}
-
-@include min-width-from($screen-md) {
-	body.home-split .bento--masonry {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		align-items: start;
-		gap: 12px;
-		box-sizing: border-box;
+	// The panel is as tall as the window and clips. In a short window the photo
+	// gives up height so it and the year stay whole. 246px is its full height.
+	.home-split__foot {
+		flex: 0 1 246px;
+		min-height: 120px;
 	}
 
-	body.home-split .bento__tile {
-		border-radius: 12px;
-	}
-
-	body.home-split .bento--masonry .bento__tile--wallo {
-		grid-column: 1 / -1;
-	}
-
-	// One ratio for every cover under Wallo, taken from the checkout image,
-	// so the four cards share a height. Contain keeps each screen whole.
-	body.home-split .bento--masonry .bento__tile--checkout,
-	body.home-split .bento--masonry .bento__tile--tapestry,
-	body.home-split .bento--masonry .bento__tile--ae,
-	body.home-split .bento--masonry .bento__tile--travel {
-		aspect-ratio: 1276 / 1054;
-	}
-
-	body.home-split .bento--masonry .bento__tile--checkout img,
-	body.home-split .bento--masonry .bento__tile--ae img,
-	body.home-split .bento--masonry .bento__tile--travel img {
-		position: absolute;
-		inset: 0;
-		width: 100%;
+	.home-split__portrait {
+		width: auto;
 		height: 100%;
-		object-fit: contain;
-		object-position: center;
-	}
-}
-
-// Desktop split keeps a 12px inset beside the fixed rail. Stacked viewports
-// drop it so the project list matches the top panel's outer width.
-@include min-width-from($screen-md1) {
-	body.home-split .bento--masonry {
-		padding: 12px;
+		aspect-ratio: 145 / 193;
 	}
 }
 
@@ -2736,26 +2582,8 @@ body.home-split .bento--masonry .bento__tile img {
 		padding: 12px;
 	}
 
-	.home-split__ascii {
-		width: calc(100% + 24px);
-		margin: auto -12px -12px;
-	}
-
-	// Extra air after each caption before the next cover.
-	body.home-split .bento--masonry,
-	body.home-split .bento__col {
-		gap: 24px;
-	}
-
-	// Wallo ~20% taller, Travel ~20% shorter than the asset’s native frame.
-	body.home-split .bento--masonry .bento__tile--wallo img {
-		aspect-ratio: 1880 / 1265;
-		object-fit: cover;
-	}
-
-	body.home-split .bento--masonry .bento__tile--travel img {
-		aspect-ratio: 932 / 843;
-		object-fit: cover;
+	.home-split__foot {
+		margin-bottom: 0;
 	}
 
 	body.home-split .bento__tile,
