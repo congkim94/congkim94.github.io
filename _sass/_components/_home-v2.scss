@@ -1908,17 +1908,18 @@ body.site-v2:not(.home-v2) .footer-v2__label .site-nav__char {
 }
 
 .day-scrub__track {
-	// Clock bands: evening, dawn, sunrise, day, sunset — page colors from
+	// Clock bands: evening, dawn, sunrise, day, sunset, dusk — page colors from
 	// home-day.js. That script replaces this once it mounts (and again when
 	// it knows local sunrise and sunset).
 	--day-track: linear-gradient(
 		90deg,
-		#1a1822 0%,
+		#161721 0%,
 		#163040 23.958%,
-		#f6f0e8 30.208%,
+		#faf2ec 30.208%,
 		#fcfcfc 50%,
-		#fff2e5 73.958%,
-		#1a1822 100%
+		#fff1e3 73.958%,
+		#2c2331 82.813%,
+		#161721 100%
 	);
 	position: relative;
 	isolation: isolate;

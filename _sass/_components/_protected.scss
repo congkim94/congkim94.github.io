@@ -220,6 +220,8 @@ body.site-v2:has(.gate-page) .footer-v2 {
 // themes the dark ink holds up on the peach and yellow.
 html[data-time-of-day="dawn"] .gate-page__copy,
 html[data-time-of-day="dawn"] .gate__error,
+html[data-time-of-day="dusk"] .gate-page__copy,
+html[data-time-of-day="dusk"] .gate__error,
 html[data-time-of-day="evening"] .gate-page__copy,
 html[data-time-of-day="evening"] .gate__error {
 	color: #fff;

@@ -2,6 +2,9 @@
 // palette. Each theme holds, and the slider blends it into the next one as
 // the thumb crosses the boundary.
 (function () {
+	// The page and the cards take the hue of the left panel at each time: rose peach at
+	// sunrise, apricot at sunset, violet at dusk, indigo at night. The panel stays the
+	// strongest color, and the cards are close to its lit surface.
 	var STOPS = [
 		stop(0.5, "evening", "Evening", {
 			page: "#12141c",
@@ -53,14 +56,14 @@
 		// Sunrise pairs with honey-lit grass + cool shade: warm ivory air,
 		// peach/amber glow — not lavender, which fought the greens.
 		stop(5, "sunrise", "Early morning", {
-			page: "#f6f0e8",
+			page: "#faf2ec",
 			sky: "#e7d2b6",
 			ink: "#2a221c",
-			muted: "#7a6558",
+			muted: "#725a4c",
 			clock: "#8a6840",
-			tile: "#ebe0d4",
+			tile: "#f1dccd",
 			onTile: "#2a221c",
-			onTileMuted: "#7a6558",
+			onTileMuted: "#725a4c",
 			paper: "#f3d7b0",
 			paperB: "#efc296",
 			warmth: "#f08a4a",
@@ -68,14 +71,14 @@
 			highlight: "#ffd078",
 		}),
 		stop(7.5, "sunrise", "Early morning", {
-			page: "#f6f0e8",
+			page: "#faf2ec",
 			sky: "#e7d2b6",
 			ink: "#2a221c",
-			muted: "#7a6558",
+			muted: "#725a4c",
 			clock: "#8a6840",
-			tile: "#ebe0d4",
+			tile: "#f1dccd",
 			onTile: "#2a221c",
-			onTileMuted: "#7a6558",
+			onTileMuted: "#725a4c",
 			paper: "#f3d7b0",
 			paperB: "#efc296",
 			warmth: "#f08a4a",
@@ -113,12 +116,12 @@
 			highlight: "#ffdb4d",
 		}),
 		stop(16.5, "sunset", "Late afternoon", {
-			page: "#fff2e5",
+			page: "#fff1e3",
 			sky: "#f3c3a0",
 			ink: "#2c2118",
 			muted: "#6b5142",
 			clock: "#936a35",
-			tile: "#ecd9cc",
+			tile: "#f5d9c0",
 			onTile: "#2c2118",
 			onTileMuted: "#6b5142",
 			paper: "#fce5d0",
@@ -128,12 +131,12 @@
 			highlight: "#fabc54",
 		}),
 		stop(18.5, "sunset", "Late afternoon", {
-			page: "#fff2e5",
+			page: "#fff1e3",
 			sky: "#f3c3a0",
 			ink: "#2c2118",
 			muted: "#6b5142",
 			clock: "#936a35",
-			tile: "#ecd9cc",
+			tile: "#f5d9c0",
 			onTile: "#2c2118",
 			onTileMuted: "#6b5142",
 			paper: "#fce5d0",
@@ -142,13 +145,30 @@
 			paperD: "#f9c6a2",
 			highlight: "#fabc54",
 		}),
-		stop(19.5, "evening", "Evening", {
-			page: "#1a1822",
+		// Dusk is the afterglow: the sun is down, the sky is still rose over
+		// violet. Mid-dark, so light header ink stays legible on the glow.
+		stop(19.5, "dusk", "Dusk", {
+			page: "#2c2331",
+			sky: "#211a29",
+			ink: "#f8eff3",
+			muted: "#cbb8c6",
+			clock: "#dcc0cb",
+			tile: "#45354a",
+			onTile: "#fbf4f7",
+			onTileMuted: "#ddd0dc",
+			paper: "#4b3552",
+			paperB: "#8a5f78",
+			warmth: "#b8706f",
+			paperD: "#392a47",
+			highlight: "#8a5476",
+		}),
+		stop(20.25, "evening", "Evening", {
+			page: "#161721",
 			sky: "#12131a",
 			ink: "#f4f6f8",
 			muted: "#b6bec8",
 			clock: "#b6bec8",
-			tile: "#42495b",
+			tile: "#32354a",
 			onTile: "#f4f6f8",
 			onTileMuted: "#d5dbe3",
 			paper: "#1a2744",
@@ -158,12 +178,12 @@
 			highlight: "#34507a",
 		}),
 		stop(23, "evening", "Evening", {
-			page: "#1a1822",
+			page: "#161721",
 			sky: "#12131a",
 			ink: "#f4f6f8",
 			muted: "#b6bec8",
 			clock: "#b6bec8",
-			tile: "#42495b",
+			tile: "#32354a",
 			onTile: "#f4f6f8",
 			onTileMuted: "#d5dbe3",
 			paper: "#1a2744",
@@ -242,6 +262,7 @@
 		if (hour >= 6.5 && hour < 8) return { theme: "sunrise", label: "Sunrise" };
 		if (hour >= 8 && hour < 16) return { theme: "noon", label: "Day" };
 		if (hour >= 16 && hour < 19.5) return { theme: "sunset", label: "Sunset" };
+		if (hour >= 19.5 && hour < 20.25) return { theme: "dusk", label: "Dusk" };
 		return { theme: "evening", label: "Evening" };
 	}
 
@@ -255,12 +276,16 @@
 			sunriseEnd = rise + span * 0.25;
 			sunsetStart = set - span * 0.35;
 		}
+		// Dusk is 45 minutes, or less where the night is too short to hold it.
+		var night = 1440 - wrap(set - rise);
+		var dusk = Math.min(45, Math.max(0, (night - 90) / 2));
 		return {
 			dawn: rise - 90,
 			sunrise: rise,
 			noon: sunriseEnd,
 			sunset: sunsetStart,
-			evening: set
+			dusk: set,
+			evening: set + dusk
 		};
 	}
 
@@ -269,7 +294,8 @@
 		var minute = wrap(totalMinutes);
 		if (inSunRange(minute, bounds.dawn, bounds.sunrise)) return { theme: "dawn", label: "Dawn" };
 		if (inSunRange(minute, bounds.sunrise, bounds.noon)) return { theme: "sunrise", label: "Sunrise" };
-		if (inSunRange(minute, bounds.sunset, bounds.evening)) return { theme: "sunset", label: "Sunset" };
+		if (inSunRange(minute, bounds.sunset, bounds.dusk)) return { theme: "sunset", label: "Sunset" };
+		if (inSunRange(minute, bounds.dusk, bounds.evening)) return { theme: "dusk", label: "Dusk" };
 		if (inSunRange(minute, bounds.noon, bounds.sunset)) return { theme: "noon", label: "Day" };
 		return { theme: "evening", label: "Evening" };
 	}
@@ -294,7 +320,8 @@
 				{ at: 390, theme: "sunrise" },
 				{ at: 480, theme: "noon" },
 				{ at: 960, theme: "sunset" },
-				{ at: 1170, theme: "evening" }
+				{ at: 1170, theme: "dusk" },
+				{ at: 1215, theme: "evening" }
 			];
 		} else {
 			var bounds = sunBounds();
@@ -303,6 +330,7 @@
 				{ at: wrap(bounds.sunrise), theme: "sunrise" },
 				{ at: wrap(bounds.noon), theme: "noon" },
 				{ at: wrap(bounds.sunset), theme: "sunset" },
+				{ at: wrap(bounds.dusk), theme: "dusk" },
 				{ at: wrap(bounds.evening), theme: "evening" }
 			].sort(function (a, b) { return a.at - b.at; });
 			if (cuts[0].at > 0) cuts.unshift({ at: 0, theme: cuts[cuts.length - 1].theme });
