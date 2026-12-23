@@ -104,7 +104,7 @@ const panelShader = (glass) => `#version 300 es
 precision highp float;
 uniform sampler2D uLight, uHalo;
 uniform vec2 uPanel, uYear, uGlass, uAim, uPane; // css px; uPane is the middle of the window's light
-uniform vec2 uBars; // the window's upright bars, from its middle
+uniform float uBar; // the window's upright bar, from its middle
 uniform float uScale, uText, uRound, uReach, uHalf, uSill; // uText: bottom of the words, uHalf: half the window's width
 uniform vec3 uLit, uShade, uTint; // linear light
 uniform float uBloom; // how much the light spreads past its own edges
@@ -146,11 +146,11 @@ float weave(vec2 at) {
 // sun draws it out.
 float window_(vec2 at) {
 	vec2 from = at - uPane;
-	// On a flat surface only the uprights lean, and all by the same amount.
+	// On a flat surface only what is upright leans, and all by the same amount.
 	float along = -from.y / uReach, across = from.x - from.y * uAim.x / uAim.y;
 	float soft = min(7.0 * uEdge, uHalf * 0.25);
 	float open = smoothstep(uHalf + soft, uHalf - soft, abs(across));
-	float bar = max(smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(across - uBars.x)), smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(across - uBars.y)));
+	float bar = smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(across - uBar));
 	float sill = smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(along + uSill));
 	return open * (1.0 - 0.8 * max(bar, sill));
 }
@@ -479,18 +479,15 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 	}
 
 	let grip = null;
-	let dragged = false; // since the finger went down
 	handle.addEventListener("pointerdown", (event) => {
 		if (event.button) return;
 		handle.setPointerCapture(event.pointerId);
 		grip = { x: event.clientX, y: event.clientY, toX: glass.toX, toY: glass.toY };
 		glass.held = true;
-		dragged = false;
 		setRunning(true);
 	});
 	handle.addEventListener("pointermove", (event) => {
 		if (!grip) return;
-		dragged ||= Math.hypot(event.clientX - grip.x, event.clientY - grip.y) > 6;
 		move(grip.toX + event.clientX - grip.x, grip.toY + grip.y - event.clientY);
 		repaint();
 	});
@@ -503,8 +500,8 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 	for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) handle.addEventListener(type, drop);
 
 	// Glass with two drawings shows the second while it, or what it draws, is pointed at.
-	// With a finger, a tap turns it over and another turns it back. From the keyboard, it
-	// turns while it is chosen.
+	// With a finger, a tap on either turns it over and another turns it back. From the
+	// keyboard, it turns while it is chosen.
 	let leaving = 0;
 	function point(over) {
 		window.clearTimeout(leaving);
@@ -516,22 +513,41 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		}, over ? 40 : 160);
 	}
 	const panel = handle.parentElement;
-	panel.addEventListener("pointermove", (event) => {
-		if (event.pointerType !== "mouse" || !now) return;
+	const pointedAt = (event) => {
+		if (event.target === handle) return true;
 		const frame_ = canvas.getBoundingClientRect();
-		const spot = [event.clientX - frame_.left, frame_.bottom - event.clientY];
-		point(glass.held || event.target === handle || piece.reads(spot, place()));
+		return Boolean(now) && piece.reads([event.clientX - frame_.left, frame_.bottom - event.clientY], place());
+	};
+	panel.addEventListener("pointermove", (event) => {
+		if (event.pointerType === "mouse") point(glass.held || pointedAt(event));
 	});
-	panel.addEventListener("pointerleave", () => {
-		if (!glass.held) point(false);
+	panel.addEventListener("pointerleave", (event) => {
+		if (event.pointerType === "mouse" && !glass.held) point(false);
 	});
-	handle.addEventListener("click", (event) => {
-		if (event.pointerType && event.pointerType !== "mouse" && !dragged) point(!glass.over);
+
+	// A finger that moves is dragging the glass or scrolling the page, and not tapping.
+	let tap = null;
+	panel.addEventListener("pointerdown", (event) => {
+		const { pointerType, pointerId, clientX, clientY } = event;
+		tap = pointerType !== "mouse" && event.isPrimary && pointedAt(event) ? { pointerId, clientX, clientY } : null;
 	});
+	panel.addEventListener("pointerup", (event) => {
+		if (tap?.pointerId === event.pointerId && Math.hypot(event.clientX - tap.clientX, event.clientY - tap.clientY) <= 10) point(!glass.over);
+		tap = null;
+	});
+	panel.addEventListener("pointercancel", () => {
+		tap = null;
+	});
+
+	let chosen = false; // from the keyboard
 	handle.addEventListener("focus", () => {
-		if (handle.matches(":focus-visible")) point(true);
+		chosen = handle.matches(":focus-visible");
+		if (chosen) point(true);
 	});
-	handle.addEventListener("blur", () => point(false));
+	handle.addEventListener("blur", () => {
+		if (chosen) point(false);
+		chosen = false;
+	});
 
 	const STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 	handle.addEventListener("keydown", (event) => {

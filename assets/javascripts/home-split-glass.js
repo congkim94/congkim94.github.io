@@ -1,25 +1,30 @@
-// Puts the sheet of rippled glass on the home page's left panel. Until it is ready, and
-// wherever there is no WebGL2, the panel shows plain window light from the stylesheet.
-import { mountGlass } from "./home-glass/scene.js?v=1";
-import { ripple } from "./home-glass/ripple.js?v=2";
-
-const drawing = (file) => import(`./home-glass/shapes/${file}.js?v=1`).then(({ SHAPE }) => SHAPE);
+// Puts the sheet of rippled glass on the home page's left panel. The panel is plain until it
+// is ready. Where there is no WebGL2 it shows window light from the stylesheet instead.
+import { mountGlass } from "./home-glass/scene.js?v=3";
+import { ripple } from "./home-glass/ripple.js?v=5";
+import { SHAPE as xinChao } from "./home-glass/shapes/xin-chao.js?v=1";
+import { SHAPE as hello } from "./home-glass/shapes/hello.js?v=1";
 
 const panel = document.querySelector(".home-split__panel");
 const handle = document.querySelector(".home-split__glass");
-if (panel && handle) {
+
+function mount() {
 	try {
-		const [shape, other] = await Promise.all([drawing("xin-chao"), drawing("hello")]);
-		const lit = mountGlass({
+		return mountGlass({
 			canvas: document.getElementById("home-split-shader"),
 			handle,
 			copy: document.querySelector(".home-split__copy"),
 			year: document.querySelector(".home-split__year"),
-			piece: ripple({ shape, other }),
+			piece: ripple({ shape: xinChao, other: hello }),
 		});
-		handle.hidden = !lit;
-		panel.classList.toggle("is-lit", lit);
 	} catch (error) {
 		console.warn("The glass panel is unavailable.", error);
+		return false;
 	}
+}
+
+if (panel && handle) {
+	const lit = mount();
+	handle.hidden = !lit;
+	panel.classList.add(lit ? "is-lit" : "is-plain");
 }

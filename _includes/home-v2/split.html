@@ -7,6 +7,9 @@
 		opacity: 0;
 		transform: translateY(36px);
 	}
+	body.home-split:not(.is-entered) .home-split__year {
+		opacity: 0;
+	}
 </style>
 <div class="home-split">
 	<aside class="home-split__rail">
@@ -70,7 +73,7 @@
 			});
 		})();
 	</script>
-	<script type="module" src="/assets/javascripts/home-split-glass.js?v=2"></script>
+	<script type="module" src="/assets/javascripts/home-split-glass.js?v=6"></script>
 	<div class="home-split__work">
 		<section id="my-work" class="work-v2" aria-label="Selected work">
 			{% include home-v2/grid.html %}

@@ -11,7 +11,7 @@
 //
 // Set down, it throws loose threads of light, and they draw together into writing.
 
-import { smooth } from "./scene.js?v=1";
+import { smooth } from "./scene.js?v=3";
 import { lightAt, today } from "./sun.js?v=1";
 
 // Half its width, its height as drawn, its thickness seen from above, and how far down the
@@ -46,8 +46,8 @@ const rays = `
 const vec3 SPECTRUM[5] = vec3[5](vec3(0.5, 0.0, 0.0), vec3(0.38, 0.28, 0.0), vec3(0.12, 0.44, 0.08), vec3(0.0, 0.28, 0.4), vec3(0.0, 0.0, 0.52));
 uniform sampler2D uMap; // how far each spot on the sheet throws its ray, in sheet heights: xy for one drawing, zw for the other
 uniform float uWide, uLong, uBend, uSwap;
-uniform vec2 uBars; // the window's bars, where the panel's shader has them
-uniform float uSill, uReach, uEdge, uBarred; // uBarred: how much of the sun they keep from the glass
+uniform float uBar, uSill, uReach, uEdge; // the window's bars, where the panel's shader has them
+uniform float uBarred; // uBarred: how much of the sun they keep from the glass
 void main() {
 	vHue = SPECTRUM[gl_InstanceID];
 	float hue = float(gl_InstanceID) * 0.5 - 1.0; // -1 red to 1 violet
@@ -69,9 +69,9 @@ void main() {
 	// The window's bars throw their shadow on the sheet too, and the light it sends on goes
 	// without. Where that shadow would have fallen says which rays it takes.
 	vec2 falls = from + uAim * (g.y + 0.42 * uLift) * uLong;
-	vec3 off = abs(vec3(falls.x - falls.y * uAim.x / uAim.y - uBars, uSill - falls.y / uReach));
-	vec3 bars = smoothstep(vec3(6.0 + 3.0 * uEdge), vec3(6.0 - 3.0 * uEdge), off);
-	vPass *= 1.0 - uBarred * max(max(bars.x, bars.y), bars.z);
+	vec2 off = abs(vec2(falls.x - falls.y * uAim.x / uAim.y - uBar, uSill - falls.y / uReach));
+	vec2 bars = smoothstep(vec2(6.0 + 3.0 * uEdge), vec2(6.0 - 3.0 * uEdge), off);
+	vPass *= 1.0 - uBarred * max(bars.x, bars.y);
 }`;
 
 const GLASS = `
@@ -241,8 +241,8 @@ function map(gl, one, other) {
 	return texture;
 }
 
-// Where the window's bars are: two uprights, and one across behind the sheet.
-const bars = (half, round) => ({ uBars: [half * 0.1, half * -0.62], uSill: round * TALL * 0.55 });
+// Where the window's bars are: one upright, and one across behind the sheet.
+const bars = (half, round) => ({ uBar: half * 0.22, uSill: round * TALL * 0.55 });
 
 // How far the sheet is through its arrival, from 0 to 1. The time is kept in glass.turn,
 // which the scene watches: it draws again while that moves, and sleeps once it is 1.
