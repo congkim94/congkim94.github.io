@@ -1,20 +1,24 @@
-// Live living-ascii in the split intro rail. The noon photo is the source;
-// each day-phase gets a photographic grass-field grade (color temp + foliage
-// response), not the site UI palette.
+// Live living-ascii at the bottom of the split intro panel. The source is a
+// daylight photo of a tennis court by the sea; each day-phase gets a
+// photographic grade, lit by the glow at the top of the panel. The photo's own
+// sky is cut out: the panel's sky (home-split-shader.js) runs down behind it.
+// Wind moves the sea and the palm only, see living-ascii/motion.js.
 //
 // Boot stays light: this file schedules after first paint, then dynamic-imports
 // Three + living-ascii. Grade and map work run in a worker when the browser
 // can host one; the WebGL frame loop stays on the page. Only the active
 // day-phase is graded/mapped before the first frame; the rest fill in after.
 
-const IMG = "/assets/images/home-v2/grass-ascii.jpg?v=7";
+const IMG = "/assets/images/home-v2/court-ascii.jpg?v=1";
 const LOOP = 12;
-// Valley still — mountains + house with grass along the base.
-const FOCUS = [0.5, 0.42];
 const WIND = (18 * Math.PI) / 180;
 const DENSITY = 1;
+// Bright strokes over a darker glow, so the characters still read on the
+// court. The overall exposure stays close to the photo. Only the palm, the
+// lines, and the net are clear enough in direction to be drawn as strokes.
+const STROKES = { lift: 0.96, highlightBoost: 1.4, strokeFrom: 0.6 };
 const AMP = 1;
-const PREP_WORKER = "/assets/javascripts/living-ascii/prep.worker.js?v=1";
+const PREP_WORKER = "/assets/javascripts/living-ascii/prep.worker.js?v=15";
 
 const page = document.querySelector("body.home-split");
 const host = document.querySelector(".home-split__ascii");
@@ -23,8 +27,6 @@ const motionOk = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 if (!page || !host || !canvas) {
 	// Markup missing — nothing to mount.
-} else if (!motionOk) {
-	host.classList.add("is-still");
 } else {
 	scheduleBoot();
 }
@@ -78,25 +80,29 @@ function currentPhase() {
 }
 
 async function boot() {
-	const [THREE, mapsMod, fieldMod, postMod, gradeMod, surfaceMod] = await Promise.all([
+	const [THREE, mapsMod, fieldMod, postMod, gradeMod, surfaceMod, motionMod, sceneMod] = await Promise.all([
 		import("/assets/javascripts/vendor/three.module.js"),
 		import("./living-ascii/maps.js?v=9"),
-		import("./living-ascii/field.js?v=9"),
-		import("./living-ascii/post.js?v=9"),
-		import("./living-ascii/grade.js?v=1"),
+		import("./living-ascii/field.js?v=14"),
+		import("./living-ascii/post.js?v=16"),
+		import("./living-ascii/grade.js?v=15"),
 		import("./living-ascii/surface.js?v=1"),
+		import("./living-ascii/motion.js?v=15"),
+		import("./living-ascii/scene.js?v=6"),
 	]);
 	const { loadImage, deriveMaps, mapsFromData } = mapsMod;
 	const { buildField } = fieldMod;
 	const { makePost } = postMod;
 	const { PHASES, cropTo, resolvePhase } = gradeMod;
 	const { releaseBitmap } = surfaceMod;
+	const { sceneMap } = motionMod;
+	const { FOCUS } = sceneMod;
 
 	const renderer = new THREE.WebGLRenderer({
 		canvas,
 		antialias: false,
 		powerPreference: "high-performance",
-		alpha: false,
+		alpha: true,
 		preserveDrawingBuffer: true,
 	});
 	renderer.setPixelRatio(1);
@@ -118,7 +124,9 @@ async function boot() {
 	const start = performance.now();
 	const pending = new Map();
 
+	// Reduced motion gets one still frame, redrawn only when the day theme changes.
 	function phase() {
+		if (!motionOk) return 0;
 		return (((performance.now() - start) / 1000) % LOOP) / LOOP;
 	}
 
@@ -203,8 +211,13 @@ async function boot() {
 		if (msg.type !== "ready" && msg.type !== "variant") return;
 		const maps = mapsFromData(msg.map);
 		const variant = remember(msg.phase, msg.bitmap, maps, msg.light);
-		if (msg.type === "ready") settle(waiterKey("boot", msg.gen), variant);
-		else settle(waiterKey("fill", msg.gen, msg.phase), variant);
+		if (msg.type === "ready") {
+			// rebuild() mounts a new field with this. The current field was built
+			// for the old size, so it must not take the new image.
+			settle(waiterKey("boot", msg.gen), variant);
+			return;
+		}
+		settle(waiterKey("fill", msg.gen, msg.phase), variant);
 		if (active !== msg.phase && resolvePhase(currentPhase()) === msg.phase) {
 			applyTheme();
 			draw();
@@ -249,8 +262,11 @@ async function boot() {
 		idleId = whenIdle(step, 2000);
 	}
 
+	const isDark = () => document.documentElement.style.colorScheme === "dark";
+
 	function applyTheme() {
 		if (!field) return;
+		post.setDark(isDark());
 		const key = resolvePhase(currentPhase());
 		const next = variants[key] || variants.noon;
 		if (!next) {
@@ -269,6 +285,7 @@ async function boot() {
 
 	function mountField(variant, key) {
 		if (field) {
+			field.uniforms.tScene.value.dispose();
 			field.scene.traverse((obj) => {
 				if (obj.geometry) obj.geometry.dispose();
 				if (obj.material) {
@@ -286,6 +303,7 @@ async function boot() {
 		field = buildField(renderer, {
 			image: variant.image,
 			maps: variant.maps,
+			sceneMap: sceneMap(W / H),
 			width: W,
 			height: H,
 			wind: WIND,
@@ -293,11 +311,11 @@ async function boot() {
 			amp: AMP,
 			density: DENSITY,
 		});
-		post = makePost(renderer, W, H, field);
+		post = makePost(renderer, W, H, field, STROKES);
+		post.setDark(isDark());
 		active = key;
 		host.dataset.asciiPhase = key;
 		host.classList.add("is-live");
-		revealOnce();
 	}
 
 	async function rebuild(width, height) {
@@ -351,33 +369,15 @@ async function boot() {
 		scheduleRemainingVariants(gen);
 	}
 
-	function revealOnce() {
-		if (host.classList.contains("is-revealed") || host.classList.contains("is-revealing")) {
+	// Fades the court in once it is drawn. home-split-shader.js watches these
+	// classes and brings in the haze over the sea at the same time.
+	function reveal() {
+		if (!motionOk) {
+			host.classList.add("is-revealed");
 			return;
 		}
-		// Let the page enter settle a beat before the field wipes in.
-		const delay = motionOk ? 420 : 0;
-		window.setTimeout(() => {
-			if (host.classList.contains("is-revealed") || host.classList.contains("is-revealing")) {
-				return;
-			}
-			host.classList.add("is-revealing");
-			let done = false;
-			const finish = (event) => {
-				if (done) return;
-				if (event && event.type === "animationend") {
-					if (event.target !== host) return;
-					if (event.animationName !== "home-split-ascii-reveal") return;
-				}
-				done = true;
-				window.clearTimeout(fallback);
-				host.classList.remove("is-revealing");
-				host.classList.add("is-revealed");
-				host.removeEventListener("animationend", finish);
-			};
-			host.addEventListener("animationend", finish);
-			const fallback = window.setTimeout(finish, 1100);
-		}, delay);
+		canvas.addEventListener("animationend", () => host.classList.replace("is-revealing", "is-revealed"), { once: true });
+		host.classList.add("is-revealing");
 	}
 
 	function sizeFromHost() {
@@ -403,7 +403,7 @@ async function boot() {
 	}
 
 	function startLoop() {
-		if (running) return;
+		if (running || !motionOk) return;
 		running = true;
 		raf = requestAnimationFrame(tick);
 	}
@@ -436,6 +436,7 @@ async function boot() {
 	}
 	draw();
 	startLoop();
+	reveal();
 
 	const ro = new ResizeObserver(() => {
 		const next = sizeFromHost();

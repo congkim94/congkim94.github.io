@@ -1,10 +1,8 @@
 <style>
 	/* Critical: hide land targets before main.css paints, so the enter always runs. */
-	body.home-split:not(.is-entered) .home-split__glow,
 	body.home-split:not(.is-entered) .home-split__bar,
 	body.home-split:not(.is-entered) .home-split__copy,
 	body.home-split:not(.is-entered) .home-split__contact,
-	body.home-split:not(.is-entered) .home-split__foot,
 	body.home-split:not(.is-entered) .bento--masonry > .bento__tile {
 		opacity: 0;
 		transform: translateY(36px);
@@ -13,13 +11,7 @@
 <div class="home-split">
 	<aside class="home-split__rail">
 		<div class="home-split__panel">
-		<div class="home-split__glow" aria-hidden="true">
-			<div class="home-split__field">
-				<div class="home-split__disc">
-					<canvas id="home-split-shader" class="home-split__shader"></canvas>
-				</div>
-			</div>
-		</div>
+		<canvas id="home-split-shader" class="home-split__shader" aria-hidden="true"></canvas>
 		<div class="home-split__bar">
 			<h1 class="type-cta home-split__name">
 				<a href="{{ site.baseurl }}/" aria-label="Cong Kim"><span class="site-nav__label" aria-hidden="true"><span class="site-nav__char" style="--i:0">C</span><span class="site-nav__char" style="--i:1">o</span><span class="site-nav__char" style="--i:2">n</span><span class="site-nav__char" style="--i:3">g</span> <span class="site-nav__char" style="--i:4">K</span><span class="site-nav__char" style="--i:5">i</span><span class="site-nav__char" style="--i:6">m</span></span></a>
@@ -49,9 +41,14 @@
 			</nav>
 		</div>
 		<div class="home-split__foot">
-			{% include home-v2/portrait.html class="home-split__portrait" loading="eager" %}
 			{% include home-v2/year.html class="home-split__year" %}
 		</div>
+		<button
+			type="button"
+			class="home-split__glass"
+			aria-label="Sheet of rippled glass. Its light writes xin chào, and hello when you point at it. Drag it or use the arrow keys to move the light."
+			hidden
+		></button>
 		</div>
 	</aside>
 	<script>
@@ -73,7 +70,7 @@
 			});
 		})();
 	</script>
-	<script type="module" src="/assets/javascripts/home-split-shader.js?v=37"></script>
+	<script type="module" src="/assets/javascripts/home-split-glass.js?v=1"></script>
 	<div class="home-split__work">
 		<section id="my-work" class="work-v2" aria-label="Selected work">
 			{% include home-v2/grid.html %}

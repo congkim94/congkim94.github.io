@@ -45,7 +45,7 @@ const COMMON = /* glsl */`
   vec2 isoOf(vec2 uv) { return vec2(uv.x * uRes.x / uRes.y, uv.y); }
   vec2 windFrame(vec2 q) { return vec2(dot(q, uWind), dot(q, vec2(-uWind.y, uWind.x))); }
 
-  // Fixed sun — motion lives in the grass wave, not in the light.
+  // Fixed sun — motion lives in the wind wave, not in the light.
   vec3 sunDir() {
     float az = uLight;
     float el = 0.85;
@@ -53,7 +53,8 @@ const COMMON = /* glsl */`
   }
   // Soft static pools so lighting doesn't compete with the traveling wave.
   float sunPool(vec2 rq) { return smoothstep(0.32, 0.72, pfbm(rq * 1.3 + vec2(0.0, 5.1), vec2(2.0, 1000.0))); }
-  vec3 poolTint(float sun) { return mix(vec3(0.74, 0.84, 0.72), vec3(1.25, 1.2, 0.98), sun); }
+  // Near neutral: the court has white walls and open sky, which show any cast.
+  vec3 poolTint(float sun) { return mix(vec3(0.94, 0.96, 0.98), vec3(1.12, 1.1, 1.04), sun); }
   // relight the hills: normals from the ridge and clump heights, compared
   // with how the image was lit to begin with
   float relight(vec2 uv) {
@@ -71,6 +72,7 @@ const STRAND_VS = /* glsl */`
   attribute vec2 aRoot;    // root, in uv
   attribute vec4 aParam;   // length px, width px, own phase, rest curl
   attribute float aDepth;
+  uniform sampler2D tScene;  // r: how far the wind bends the strand rooted here
   varying vec2 vRestUv;
   varying vec2 vDir;
   varying float vS, vSide, vGust;
@@ -93,7 +95,8 @@ const STRAND_VS = /* glsl */`
     // One traveling wind wave along the downwind axis. Tip lags the root so
     // the crest reads as a whip; no lean, sub-schools, or per-strand flutter.
     float L = aParam.x * (0.8 + 0.5 * m.g), W = aParam.y;
-    float amp = 1.15 * uAmp;
+    float wind = texture(tScene, aRoot).r;
+    float amp = 1.15 * uAmp * wind;
 
     int seg = int(aStrand.y + 0.5);
     float sHere = aStrand.y / float(SEG);
@@ -105,8 +108,9 @@ const STRAND_VS = /* glsl */`
       // Phase travels downwind; slight cross-wind tilt keeps fronts diagonal.
       float phase = TAU * (1.1 * rq.x + 0.22 * rq.y) - TAU * 2.0 * (uT - 0.04 * s);
       float wave = sin(phase);
-      // Crest strength for sheen — same wave, not a second gust field.
-      if (i == seg) gust = smoothstep(0.15, 0.95, 0.5 + 0.5 * wave);
+      // Crest strength for sheen — same wave, not a second gust field. Only a
+      // faint light passes over what the wind does not move.
+      if (i == seg) gust = smoothstep(0.15, 0.95, 0.5 + 0.5 * wave) * mix(0.3, 1.0, min(wind * 3.0, 1.0));
       // capped so a strand never folds back over its own root
       float bend = clamp(wave * amp, -1.35, 1.35) * pow(s, 1.15);
       float ra = base + aParam.w * s;
@@ -126,8 +130,12 @@ const STRAND_VS = /* glsl */`
     gl_Position = vec4(pos / uRes * 2.0 - 1.0, z, 1.0);
   }`;
 
+// tImg alpha runs from 0.5 for sky to 1 for land, see grade.js
+const LAND = 'float landOf(float a) { return clamp(a * 2.0 - 1.0, 0.0, 1.0); }';
+
 const STRAND_FS = /* glsl */`
   ${COMMON}
+  ${LAND}
   varying vec2 vRestUv;
   varying vec2 vDir;
   varying float vS, vSide, vGust;
@@ -136,7 +144,8 @@ const STRAND_FS = /* glsl */`
     // negative s would be NaN
     float s = clamp(vS, 0.0, 1.0);
     // the strand carries the image it covered at rest
-    vec3 c = toLin(texture(tImg, vRestUv).rgb);
+    vec4 img = texture(tImg, vRestUv);
+    vec3 c = toLin(img.rgb);
     c *= mix(0.72, 1.06, pow(s, 0.6)) * (1.0 - 0.22 * vSide * vSide);  // darker roots, rounded edges
     vec2 uv = gl_FragCoord.xy / uRes;
     float sun = sunPool(windFrame(isoOf(uv)));
@@ -149,11 +158,11 @@ const STRAND_FS = /* glsl */`
     float th = dot(T, H);
     float glint = pow(sqrt(max(0.0, 1.0 - th * th)), 70.0) * smoothstep(0.2, 1.0, s);
     vec3 lightCol = vec3(1.0, 0.94, 0.7) * (0.35 + 0.65 * sun);
-    // Keep wave glints readable without clipping to hot white on bright grass.
+    // Keep wave glints readable without clipping to hot white.
     c += lightCol * glint * (0.12 + 0.28 * vGust) * (0.18 + 0.55 * dot(c, vec3(0.333)));
     // sheen where gusts flatten the strands, tinted by the image's own colour
     c += uSheen * vGust * sun * s * 0.32;
-    gl_FragColor = vec4(c, 1.0);
+    gl_FragColor = vec4(c, landOf(img.a));
   }`;
 
 // Direction pass for the ASCII layer: each strand writes its current heading
@@ -170,16 +179,19 @@ const DIR_FS = /* glsl */`
 // the darker undergrowth that shows through the gaps between strands
 const GROUND_FS = /* glsl */`
   ${COMMON}
+  ${LAND}
   varying vec2 vUv;
   void main() {
-    vec3 c = toLin(textureLod(tImg, vUv, 1.5).rgb) * 0.62;
+    vec4 img = textureLod(tImg, vUv, 1.5);
+    vec3 c = toLin(img.rgb) * 0.62;
     c *= poolTint(sunPool(windFrame(isoOf(vUv))));
-    gl_FragColor = vec4(c, 1.0);
+    gl_FragColor = vec4(c, landOf(img.a));
   }`;
 
 export const QUAD_VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.999, 1.0); }';
 
-function strandGeometry(rand, W, H, density) {
+// isSky(u, v): no strand is grown there
+function strandGeometry(rand, W, H, density, isSky) {
   const count = Math.round(REF_STRANDS * density * (W * H) / (REF_W * REF_H));
   const scale = Math.sqrt((W * H) / (REF_W * REF_H)); // strand size follows the frame
   const base = [];
@@ -194,21 +206,31 @@ function strandGeometry(rand, W, H, density) {
   const root = new Float32Array(count * 2), param = new Float32Array(count * 4), depth = new Float32Array(count);
   // stratified jitter so coverage is even, overshooting the frame a little
   const cols = Math.ceil(Math.sqrt(count * (W / H))), rows = Math.ceil(count / cols);
+  let grown = 0;
   for (let i = 0; i < count; i++) {
     const cx = i % cols, cy = Math.floor(i / cols) % rows;
-    root[i * 2] = -0.04 + ((cx + rand()) / cols) * 1.06;
-    root[i * 2 + 1] = -0.03 + ((cy + rand()) / rows) * 1.05;
-    param.set([(48 + 62 * rand()) * scale, (3.0 + 2.4 * rand()) * scale / Math.sqrt(density), rand() * TAU, (rand() - 0.5) * 0.6], i * 4);
-    depth[i] = rand();
+    const u = -0.04 + ((cx + rand()) / cols) * 1.06, v = -0.03 + ((cy + rand()) / rows) * 1.05;
+    if (isSky(u, v)) continue;
+    root[grown * 2] = u;
+    root[grown * 2 + 1] = v;
+    param.set([(48 + 62 * rand()) * scale, (3.0 + 2.4 * rand()) * scale / Math.sqrt(density), rand() * TAU, (rand() - 0.5) * 0.6], grown * 4);
+    depth[grown++] = rand();
   }
-  geo.setAttribute('aRoot', new THREE.InstancedBufferAttribute(root, 2));
-  geo.setAttribute('aParam', new THREE.InstancedBufferAttribute(param, 4));
-  geo.setAttribute('aDepth', new THREE.InstancedBufferAttribute(depth, 1));
-  geo.instanceCount = count;
-  return { geo, count };
+  geo.setAttribute('aRoot', new THREE.InstancedBufferAttribute(root.subarray(0, grown * 2), 2));
+  geo.setAttribute('aParam', new THREE.InstancedBufferAttribute(param.subarray(0, grown * 4), 4));
+  geo.setAttribute('aDepth', new THREE.InstancedBufferAttribute(depth.subarray(0, grown), 1));
+  geo.instanceCount = grown;
+  return { geo, count: grown };
 }
 
-// opts: { image, maps, width, height, wind (rad), light (rad), amp, density }
+function skyTest(map) {
+  const { width, height } = map;
+  const px = map.getContext('2d').getImageData(0, 0, width, height).data;
+  const at = (t, size) => Math.min(size - 1, Math.max(0, Math.floor(t * size)));
+  return (u, v) => px[(at(1 - v, height) * width + at(u, width)) * 4 + 2] > 127;
+}
+
+// opts: { image, maps, sceneMap, width, height, wind (rad), light (rad), amp, density }
 export function buildField(renderer, opts) {
   const { width: W, height: H } = opts;
   const photo = new THREE.Texture(opts.image);
@@ -217,6 +239,7 @@ export function buildField(renderer, opts) {
   photo.needsUpdate = true;
   const uniforms = {
     tImg: { value: photo }, tMap: { value: opts.maps.tex },
+    tScene: { value: new THREE.CanvasTexture(opts.sceneMap) },
     uRes: { value: new THREE.Vector2(W, H) }, uT: { value: 0 },
     uWind: { value: new THREE.Vector2(Math.cos(opts.wind), Math.sin(opts.wind)) },
     uLight: { value: opts.light }, uAmp: { value: opts.amp },
@@ -230,7 +253,7 @@ export function buildField(renderer, opts) {
   ground.renderOrder = -1;
   const colorMat = new THREE.ShaderMaterial({ uniforms, vertexShader: STRAND_VS, fragmentShader: STRAND_FS, side: THREE.DoubleSide });
   const dirMat = new THREE.ShaderMaterial({ uniforms, vertexShader: STRAND_VS, fragmentShader: DIR_FS, side: THREE.DoubleSide });
-  const { geo, count } = strandGeometry(mulberry32(640), W, H, opts.density);
+  const { geo, count } = strandGeometry(mulberry32(640), W, H, opts.density, skyTest(opts.sceneMap));
   const strands = new THREE.Mesh(geo, colorMat);
   for (const m of [ground, strands]) { m.frustumCulled = false; scene.add(m); }
 

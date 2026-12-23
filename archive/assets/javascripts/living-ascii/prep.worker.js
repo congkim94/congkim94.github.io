@@ -1,7 +1,7 @@
-// Grade and map the grass photo off the page. Three stays on the main
+// Grade and map the photo off the page. Three stays on the main
 // thread; this worker only fetches, decodes, crops, grades, and derives maps.
 import { loadImage, deriveMapData } from "./maps-data.js";
-import { PHASES, cropTo, resolvePhase } from "./grade.js";
+import { PHASES, cropTo, resolvePhase } from "./grade.js?v=15";
 
 let source = null;
 let crop = null;

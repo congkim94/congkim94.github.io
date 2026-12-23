@@ -6,7 +6,10 @@
 // is solved per cell: strokes take the cell's own colour a step brighter, and
 // the glow behind them is set so the cell averages to the flow render's
 // colour — so at viewing size the ASCII keeps the original's exposure and hues.
-// Cells with no clear direction (gaps, undergrowth) use a density ramp.
+// Level cells and cells without a clear direction use the density ramp, the
+// characters the panel's sky is drawn with. Only slanted ones get strokes, once
+// their direction is clearer than strokeFrom. On light pages (uDeep) bright
+// cells turn around, deep ink on a light ground, again as in the sky.
 import * as THREE from '/assets/javascripts/vendor/three.module.js';
 import { G, RAMP, CELL_W, CELL_H } from './font5x7.js?v=6';
 
@@ -82,7 +85,7 @@ function buildAtlas() {
 const QUAD_VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 export class AsciiStrokes {
-  constructor(renderer, W, H, { sat = 0.97, glyphBoost = 2.0, highlightBoost = 1.3, lift = 1.0 } = {}) {
+  constructor(renderer, W, H, { sat = 0.97, glyphBoost = 2.0, highlightBoost = 1.3, lift = 1.0, strokeFrom = 0.3 } = {}) {
     this.renderer = renderer;
     const cols = Math.ceil(W / CELL_W), rows = Math.ceil(H / CELL_H);
     this.cellRT = new THREE.WebGLRenderTarget(cols, rows, {
@@ -119,15 +122,15 @@ export class AsciiStrokes {
 
     this.drawMat = new THREE.ShaderMaterial({
       uniforms: {
-        tCells: { value: this.cellRT.texture }, tAtlas: { value: atlas.tex },
+        tLand: { value: null }, tCells: { value: this.cellRT.texture }, tAtlas: { value: atlas.tex },
         uCell: { value: cell }, uGrid: { value: new THREE.Vector2(cols, rows) }, uRes: { value: res },
         uCount: { value: atlas.count }, uStrokes: { value: atlas.strokes }, uCover: { value: atlas.covers },
-        uSat: { value: sat }, uGlyphBoost: { value: glyphBoost }, uHighlightBoost: { value: highlightBoost }, uLift: { value: lift },
+        uSat: { value: sat }, uGlyphBoost: { value: glyphBoost }, uHighlightBoost: { value: highlightBoost }, uLift: { value: lift }, uStrokeFrom: { value: strokeFrom }, uDeep: { value: 1 },
       },
       vertexShader: QUAD_VS,
       fragmentShader: /* glsl */`
-        uniform sampler2D tCells, tAtlas; uniform vec2 uCell, uGrid, uRes;
-        uniform float uCount, uStrokes, uSat, uGlyphBoost, uHighlightBoost, uLift;
+        uniform sampler2D tLand, tCells, tAtlas; uniform vec2 uCell, uGrid, uRes;
+        uniform float uCount, uStrokes, uSat, uGlyphBoost, uHighlightBoost, uLift, uStrokeFrom, uDeep;
         uniform float uCover[${RAMP.length + BINS * WEIGHTS.length}];
         float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
         void main() {
@@ -146,12 +149,16 @@ export class AsciiStrokes {
           float conf = fract(texel.a) / 0.9;
           // shadows keep visible strokes; only the deepest gaps thin out to dots
           float v = smoothstep(0.0, 0.8, l);
+          // the scatter keeps the ramp's steps from lining up as bands
+          float scatter = fract(52.9829189 * fract(dot(cell, vec2(0.06711056, 0.00583715)))) - 0.5;
+          bool deep = uDeep > 0.5 && l > 0.34;
           float idx;
-          if (conf > 0.3 && v > 0.03) {
+          if (conf > uStrokeFrom && v > 0.03 && bin > 0.5) {
             float weight = v < 0.12 ? 0.0 : v < 0.35 ? 1.0 : v < 0.65 ? 2.0 : 3.0;
             idx = uStrokes + weight * ${BINS}.0 + bin;
           } else {
-            idx = clamp(floor(pow(v, 1.3) * ${RAMP.length}.0), 0.0, ${RAMP.length - 1}.0);
+            float density = deep ? 1.22 - l : pow(v, 1.3);
+            idx = clamp(floor(density * ${RAMP.length}.0 + scatter * 1.1), 0.0, ${RAMP.length - 1}.0);
           }
           float m = texture2D(tAtlas, vec2((idx + local.x) / uCount, local.y)).r;
           float f = uCover[int(idx + 0.5)];
@@ -161,6 +168,8 @@ export class AsciiStrokes {
           // measured against the flow render, brings it back to the flow's
           // exposure; shadows end a little deeper than flow
           float target = l * uLift * (0.82 + 0.17 * smoothstep(0.15, 0.7, l));
+          // whites hold their own against the bright sky behind them
+          if (deep) target *= 1.0 + 0.14 * smoothstep(0.55, 0.8, l);
           // strokes: the cell's own colour, brightened — a lot in shadow so the
           // strokes read, only a little in highlights so they stay natural
           float mx = max(c.r, max(c.g, c.b));
@@ -172,13 +181,19 @@ export class AsciiStrokes {
           // cream, as sunlit tips do in a photo, instead of going neon
           float shoulder = smoothstep(0.75, 1.0, gv);
           ink = mix(ink, vec3(luma(ink)) * vec3(1.04, 1.0, 0.82), 0.35 * shoulder);
+          if (deep) ink = pow(c, vec3(1.6)) * 0.86;
           float lg = luma(ink);
           // glow behind the strokes makes up the rest of the cell's brightness
           float b = f < 0.999 ? clamp((target - f * lg) / ((1.0 - f) * max(l, 1e-4)), 0.0, 1.0 / max(mx, 1e-4)) : 0.0;
           vec3 col = m > 0.5 ? ink : c * b;
           vec2 vg = (fc / uRes - 0.5) * vec2(1.15, 0.85);
-          col *= 1.0 - 0.22 * pow(clamp(dot(vg, vg) * 2.4, 0.0, 1.0), 1.6);  // same vignette as flow
-          gl_FragColor = vec4(col, 1.0);
+          // lighter vignette than flow: the sky above has none
+          col *= 1.0 - 0.1 * pow(clamp(dot(vg, vg) * 2.4, 0.0, 1.0), 1.6);
+          // the scene's alpha is land; its sky lets the panel's own sky through
+          vec2 at = cell * uCell, q = uCell * 0.25;
+          float land = 0.25 * (texture2D(tLand, (at + q) / uRes).a + texture2D(tLand, (at + q * 3.0) / uRes).a
+            + texture2D(tLand, (at + q * vec2(3.0, 1.0)) / uRes).a + texture2D(tLand, (at + q * vec2(1.0, 3.0)) / uRes).a);
+          gl_FragColor = vec4(col * land, land);
         }`,
     });
 
@@ -198,6 +213,7 @@ export class AsciiStrokes {
   render(colorTex, dirTex) {
     this.reduceMat.uniforms.tColor.value = colorTex;
     this.reduceMat.uniforms.tDir.value = dirTex;
+    this.drawMat.uniforms.tLand.value = colorTex;
     this.pass(this.reduceMat, this.cellRT);
     this.pass(this.drawMat, null);
   }

@@ -1,0 +1,19 @@
+<!-- The parts of _includes/home-v2/split.html that held the ascii sky and court. The first is the start
+     of .home-split__panel, the second its end, and the scripts came after the panel. -->
+		<div class="home-split__glow" aria-hidden="true">
+			<div class="home-split__field">
+				<div class="home-split__disc"></div>
+			</div>
+			<canvas id="home-split-shader" class="home-split__shader"></canvas>
+		</div>
+
+		<div class="home-split__foot">
+			<figure class="home-split__ascii" aria-hidden="true">
+				<img class="home-split__ascii-photo" src="/assets/images/home-v2/court-ascii.jpg?v=1" alt="" width="863" height="575" decoding="async" loading="lazy">
+				<canvas id="home-split-ascii" class="home-split__ascii-canvas"></canvas>
+			</figure>
+			{% include home-v2/year.html class="home-split__year" %}
+		</div>
+
+	<script type="module" src="/assets/javascripts/home-split-shader.js?v=45"></script>
+	<script type="module" src="/assets/javascripts/home-split-ascii.js?v=46"></script>

@@ -2,8 +2,8 @@
 // 'flow' grades it (gamma, saturation, vignette, grain) onto the canvas;
 // 'ascii' adds the direction pass and draws stroke glyphs instead.
 import * as THREE from '/assets/javascripts/vendor/three.module.js';
-import { QUAD_VS } from './field.js?v=9';
-import { AsciiStrokes } from './ascii.js?v=8';
+import { QUAD_VS } from './field.js?v=14';
+import { AsciiStrokes } from './ascii.js?v=13';
 
 const FINAL_FS = /* glsl */`
   uniform sampler2D tScene;
@@ -51,6 +51,9 @@ export function makePost(renderer, W, H, field, asciiOpts = {}) {
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   return {
     rt,
+    setDark(dark) {
+      ascii.drawMat.uniforms.uDeep.value = dark ? 0 : 1;
+    },
     renderScene(frame) {
       finalMat.uniforms.uFrame.value = frame % 997;
       renderer.setRenderTarget(rt);
