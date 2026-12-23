@@ -29,6 +29,7 @@ const REACH = TALL + DEEP + LONG * (1 + STRETCH); // from its top edge to the en
 // shadow fall sharper than the shadows of the window's bars.
 const EDGE = 1.3; // how soft the window falls
 const BARRED = 0.68; // how much its bars dim the words. A real bar would take 0.8, the same as beside the sheet
+const SPARE = 32, SPARE_PHONE = 68; // css px, the least that is left over above it and below its light
 const LOWER = 0.58; // of the room left over, the share that goes above it
 // The real surface is shallow, since its light has far to go. The ripples are drawn this much
 // deeper than they are, or they would hardly show, and this much finer than the sheet would
@@ -259,6 +260,9 @@ function arrival() {
 	};
 }
 
+// Where the panel is short, see .home-split__foot in _home-v2.scss.
+const phone = window.matchMedia("(max-width: 549px)");
+
 // shape, other: the two drawings.
 export function ripple({ shape, other }) {
 	const arrive = arrival();
@@ -282,7 +286,7 @@ export function ripple({ shape, other }) {
 			const { side, height, highest } = lightAt(minutes, today());
 			return { lean: LEAN * RAD * side, low: 1 - Math.max(Math.sin(height * RAD), 0) / Math.sin(highest * RAD) };
 		},
-		round: (width, text) => Math.min((width * ACROSS) / (2 * WIDE), (text - 32) / REACH),
+		round: (width, text) => Math.min((width * ACROSS) / (2 * WIDE), (text - (phone.matches ? SPARE_PHONE : SPARE)) / REACH),
 		home: (width, text, round) => [width * 0.5, text - Math.max(18, (text - round * REACH) * LOWER) - round * (TALL + DEEP)],
 		box: (round) => ({ side: round * WIDE, up: round * (TALL + DEEP), down: 0, corner: 4 }),
 		half: ({ width }) => (width * SUNLIT) / 2,

@@ -1,7 +1,7 @@
 // Puts the sheet of rippled glass on the home page's left panel. Until it is ready, and
 // wherever there is no WebGL2, the panel shows plain window light from the stylesheet.
 import { mountGlass } from "./home-glass/scene.js?v=1";
-import { ripple } from "./home-glass/ripple.js?v=1";
+import { ripple } from "./home-glass/ripple.js?v=2";
 
 const drawing = (file) => import(`./home-glass/shapes/${file}.js?v=1`).then(({ SHAPE }) => SHAPE);
 

@@ -2537,8 +2537,10 @@ body.home-split .home-split {
 		padding: 12px;
 	}
 
+	// Short enough that the first case study shows under the panel. The glass is drawn
+	// smaller to fit (home-glass/ripple.js).
 	.home-split__foot {
-		height: 289px;
+		height: 200px;
 		margin: auto -12px -12px;
 	}
 
