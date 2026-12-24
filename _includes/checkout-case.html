@@ -66,11 +66,11 @@
 			</div>
 		</section>
 
-		<!-- Cart chapter: the problems on the existing page, the new page and what changed, then the two decisions behind it. -->
+		<!-- Cart chapter: the problems on the existing page, two features shown as they work, two decisions, then the new page. -->
 		<section class="case-study__chapter" aria-labelledby="checkout-case-cart">
 			<div class="case-study__opener">
 				<h2 id="checkout-case-cart" class="type-display-s">Cart page</h2>
-				<p class="type-body-xl">I redesigned the cart so customers can review their order without distraction. The new design increased conversion by 1.7%.</p>
+				<p class="type-body-xl">I redesigned the cart to match the rest of the site, with a clearer hierarchy and less noise. The new design increased conversion by 1.7%.</p>
 			</div>
 
 			<!-- The problems as a carousel: an index names them, then each card is the problem beside the existing screen that shows it. The stills are the phone and its marks; each video plays only what moves, laid over the same pixels. -->
@@ -84,6 +84,7 @@
 						<div class="checkout-case__slide-copy">
 							<h3 class="type-display-xs">The sticky buttons take up too much room</h3>
 							<p class="type-body">The sticky button container covers ~30% of the viewport, making it hard for customers to scan important details before moving on.</p>
+							<p class="type-body">In the new cart, the buttons sit below the total and no longer stick.</p>
 						</div>
 						<figure class="checkout-case__slide-media">
 							<div class="checkout-case__motion">
@@ -96,6 +97,7 @@
 						<div class="checkout-case__slide-copy">
 							<h3 class="type-display-xs">The promo code gets too much attention</h3>
 							<p class="type-body">Coach is moving away from heavy promotions and limiting the use of promo codes, but the existing design puts a lot of emphasis on the field. Our analytics showed that it sent customers elsewhere to find a code, which led to cart abandonment.</p>
+							<p class="type-body">In the new cart, the promo code is one collapsed line in the order summary.</p>
 						</div>
 						<figure class="checkout-case__slide-media">
 							<div class="checkout-case__motion">
@@ -176,44 +178,64 @@
 			})();
 			</script>
 
-			<article class="case-study__topic" aria-labelledby="checkout-case-new-cart">
+			<article class="case-study__topic" aria-labelledby="checkout-case-saved">
 				<div class="case-study__story">
-					<h3 id="checkout-case-new-cart" class="type-display-xs">A clearer cart with less noise</h3>
-					<p class="type-body">The new cart follows the same design direction as the rest of the site. Each item has its own card, and the order summary reads from subtotal to total to payment, so there’s one clear path down the page.</p>
+					<h3 id="checkout-case-saved" class="type-display-xs">Saved items get their own tab</h3>
+					<div>
+						<p class="type-body">In the old cart, saved items sat under the order summary, where they got little visibility. We moved them into a Saved For Later tab at the top of the page, right next to the bag.</p>
+						<p class="type-body">When a customer saves an item, a message confirms it and the tab count goes up. From the tab, they can add it back to their bag.</p>
+					</div>
 				</div>
-				<div class="case-study__versions checkout-case__compare">
-					<figure>
-						<div class="case-study__panel">
-							<img src="/assets/images/checkout/cart-existing.jpg" alt="Old Coach cart: a promo code field and an Apply code button sit above the order summary, and a sticky panel of payment buttons covers the bottom of the screen" width="375" height="832" loading="lazy" decoding="async">
-						</div>
-						<figcaption class="type-body">Old cart</figcaption>
-					</figure>
-					<figure>
-						<div class="case-study__panel">
-							<img src="/assets/images/checkout/cart-new-full.png" alt="New Coach cart, full page: Your Bag and Saved For Later tabs, an item card with its delivery date, a gift message and gift wrap option, an order summary with a collapsed promo code, then the payment buttons and Proceed to Checkout" width="402" height="1092" loading="lazy" decoding="async">
-						</div>
-						<figcaption class="type-body">New cart</figcaption>
-					</figure>
-				</div>
-				<ul class="checkout-case__changes" role="list">
-					<li>
-						<h4 class="type-body type-strong">The buttons no longer stick</h4>
-						<p class="type-body">Payment buttons now sit below the total, so nothing covers the order while customers review it.</p>
-					</li>
-					<li>
-						<h4 class="type-body type-strong">The promo code is one quiet line</h4>
-						<p class="type-body">It’s collapsed inside the order summary. Customers who have a code can still add it, and everyone else can move on.</p>
-					</li>
-					<li>
-						<h4 class="type-body type-strong">Saved items have their own tab</h4>
-						<p class="type-body">They used to sit under the order summary, where they were easy to miss. Now they’re one tap away at the top of the page.</p>
-					</li>
-					<li>
-						<h4 class="type-body type-strong">Gift options come before payment</h4>
-						<p class="type-body">Gift message and gift wrap were only offered in checkout, but about 32% of users pay directly from the cart. Now they can add both there too.</p>
-					</li>
-				</ul>
+				<figure class="checkout-case__demo">
+					<div class="checkout-case__motion">
+						<img src="/assets/images/checkout/cart-saved.webp" alt="New Coach cart on an iPhone with two tabs at the top, Your Bag (2) and Saved For Later (4). As it plays, a tap on Save for later moves the first bag out of the cart, a message says it was saved, and the count goes up to 5. A tap on the Saved For Later tab then shows the saved items, each with an Add to Bag button." width="446" height="821" loading="lazy" decoding="async">
+						<video class="checkout-case__motion-video checkout-case__motion-video--screen" src="/assets/videos/checkout/cart-saved.mp4" width="652" height="1400" muted loop playsinline preload="metadata" aria-hidden="true" data-demo></video>
+					</div>
+				</figure>
 			</article>
+
+			<article class="case-study__topic" aria-labelledby="checkout-case-gift">
+				<div class="case-study__story">
+					<h3 id="checkout-case-gift" class="type-display-xs">Gift options before checkout</h3>
+					<div>
+						<p class="type-body">Gift message and gift wrap already existed in checkout. But about 32% of users check out directly from the cart page using payment options, so they skipped that step.</p>
+						<p class="type-body">We added both to the cart. Customers can choose a message or gift wrap for each item, and the order summary updates with the cost.</p>
+					</div>
+				</div>
+				<figure class="checkout-case__demo">
+					<div class="checkout-case__motion">
+						<img src="/assets/images/checkout/cart-gift.webp" alt="New Coach cart on an iPhone with a Gift Message and Gift Wrap option above the order summary. As it plays, a tap on it opens a sheet with gift messaging and gift wrapping for each bag. Gift wrapping is added to the first bag, and the cart then shows Gift Wrap Added for $7 and a new total of $921." width="446" height="821" loading="lazy" decoding="async">
+						<video class="checkout-case__motion-video checkout-case__motion-video--screen" src="/assets/videos/checkout/cart-gift.mp4" width="652" height="1400" muted loop playsinline preload="metadata" aria-hidden="true" data-demo></video>
+					</div>
+				</figure>
+			</article>
+
+			<script>
+			// The two feature clips. Each plays from its first frame when it comes
+			// into view and stops when it leaves.
+			(function () {
+				if (!("IntersectionObserver" in window)) return;
+				var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+				var seen = new IntersectionObserver(function (entries) {
+					entries.forEach(function (entry) {
+						var video = entry.target;
+						video.inView = entry.isIntersecting;
+						if (!video.inView) return video.pause();
+						if (reduce.matches) return;
+						try { video.currentTime = 0; } catch (e) {}
+						var pending = video.play();
+						if (pending && pending.catch) pending.catch(function () {});
+					});
+				}, { threshold: 0.5 });
+				document.querySelectorAll("[data-demo]").forEach(function (video) {
+					// The case window starts every video when it opens
+					video.addEventListener("play", function () {
+						if (!video.inView) video.pause();
+					});
+					seen.observe(video);
+				});
+			})();
+			</script>
 
 			<article class="case-study__topic" aria-labelledby="checkout-case-tile">
 				<div class="case-study__story">
@@ -274,6 +296,11 @@
 					</figure>
 				</div>
 			</article>
+
+			<figure class="checkout-case__screen checkout-case__result">
+				<img src="/assets/images/checkout/cart-new-full.png?v=2" alt="New Coach cart, full page: Your Bag and Saved For Later tabs, an item card with its delivery date, a gift message and gift wrap option, an order summary with a collapsed promo code, then the payment buttons and Proceed to Checkout" width="402" height="1092" loading="lazy" decoding="async">
+				<figcaption class="type-body">New cart page</figcaption>
+			</figure>
 		</section>
 
 		<!-- Checkout chapter: the problem and data, three updates with their impact, then the new page. -->
