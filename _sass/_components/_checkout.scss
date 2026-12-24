@@ -81,6 +81,53 @@
 	}
 }
 
+// The old and new cart. Whole screens rather than cut ones, so both start at
+// the top of panels of one height and the longer page shows as longer.
+.checkout-case__compare {
+	figure {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.case-study__panel {
+		flex: 1;
+		align-items: flex-start;
+		padding: 32px 24px;
+	}
+
+	img {
+		width: #{'min(100%, 280px)'};
+		border-radius: 14px;
+	}
+}
+
+// What changed, two to a row on the same columns as the screens above
+.checkout-case__changes {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 32px 24px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	@include phone {
+		grid-template-columns: 1fr;
+	}
+
+	li {
+		margin: 0;
+	}
+
+	h4 {
+		margin: 0 0 4px;
+		color: var(--day-ink);
+	}
+
+	p {
+		margin: 0;
+	}
+}
+
 // How a tested version did. Its color marks the result, beside an arrow and
 // the words, so color is never the only cue. Mixing in the ink keeps it
 // readable on every hour's page.
