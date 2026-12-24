@@ -36,7 +36,7 @@
 	}
 }
 
-// A chapter's heading with the outcome under it, for the reader who scans
+// A chapter's heading with its problem and goal under it
 .case-study__opener {
 	display: flex;
 	flex-direction: column;
@@ -44,6 +44,11 @@
 
 	:is(h2, p) {
 		margin: 0;
+	}
+
+	// Short enough lines to read at this size
+	p {
+		max-width: 640px;
 	}
 }
 
