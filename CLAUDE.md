@@ -13,6 +13,16 @@ Audience, purpose, and content rules for case studies live in PRODUCT.md:
 - Ruby version is pinned in `.ruby-version` (4.0.7) and must match `.github/workflows/jekyll-pages.yml`.
 - Deploy = push to `master`. The workflow builds and deploys; there is no manual deploy step.
 
+## Cloud sessions
+
+Cong works on this project in Claude Code cloud sessions.
+
+- `.claude/hooks/cloud-setup.sh` installs Ruby and the gems when a cloud session starts. When you change `.ruby-version`, update the checksum in it too.
+- Work on the session's branch and open a pull request. Merging it into `master` puts it live, so merge or push to `master` only when Cong says so.
+- Run `bundle exec jekyll build` before you push. Cong may not be able to open a cloud session's local server, so never give a `127.0.0.1` link as the way to check the work.
+- Files that Git ignores (such as `dev/`, the local test pages) exist only on Cong's Mac. If a task needs them, say so.
+- Report design changes in text. Send screenshots only when Cong asks for them.
+
 ## Project map
 
 - `index.html` — home page (front matter flags such as `split: true`, `day: true`, `gate: true` switch behavior in `_layouts/default.html`).
