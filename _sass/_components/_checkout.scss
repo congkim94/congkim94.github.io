@@ -253,6 +253,127 @@
 	}
 }
 
+// The new cart, live in the phone. The page inside is laid out at an iPhone's
+// 402 × 813 points and scaled down as one. The frame is the same render as the
+// clips' (1338 × 2463, its screen 957 wide at 190, 337), with the screen cut
+// out, and it lies over the page without catching a tap.
+.checkout-case__live {
+	--live-scale: 0.78;
+	--live-point: calc(var(--live-scale) * 1px);
+
+	// Two columns of clear margin come with the render; the panel has its own
+	padding-top: 0;
+
+	@media (max-width: 379px) {
+		--live-scale: 0.68;
+	}
+}
+
+.checkout-case__live-phone {
+	position: relative;
+	width: calc(562 * var(--live-point));
+	height: calc(1034.6 * var(--live-point));
+	margin: 0 -120px -20px;
+}
+
+.checkout-case__live-screen {
+	position: absolute;
+	top: 13.6825%;
+	left: 14.2003%;
+	width: calc(402 * var(--live-point));
+	height: calc(812.8 * var(--live-point));
+	background: #fff;
+	// Clips the page inside, its own layers included, to the screen's corners
+	clip-path: inset(0 round 0 0 calc(62 * var(--live-point)) calc(62 * var(--live-point)));
+
+	iframe {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: calc(402px + var(--live-bar, 0px));
+		height: 813px;
+		border: 0;
+		transform: scale(var(--live-scale));
+		transform-origin: 0 0;
+	}
+
+	img {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		border-radius: 0;
+		box-shadow: none;
+		transition: opacity 0.3s ease;
+	}
+}
+
+.checkout-case__live .checkout-case__live-frame {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+	border-radius: 0;
+	box-shadow: none;
+	pointer-events: none;
+}
+
+.checkout-case__live[data-ready] .checkout-case__live-screen img {
+	opacity: 0;
+	pointer-events: none;
+}
+
+// The whole screen starts it; the pill says so
+.checkout-case__live-start {
+	position: absolute;
+	top: 13.6825%;
+	left: 14.2003%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: calc(402 * var(--live-point));
+	height: calc(812.8 * var(--live-point));
+	padding: 0;
+	border: 0;
+	border-radius: 0 0 calc(62 * var(--live-point)) calc(62 * var(--live-point));
+	background: rgba(0, 0, 0, 0.12);
+	cursor: pointer;
+	transition: background-color 0.2s ease;
+
+	&[hidden] {
+		display: none;
+	}
+
+	span {
+		padding: 12px 22px;
+		border-radius: 24px;
+		background: #111;
+		color: #fff;
+		box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+	}
+
+	&:hover {
+		background: rgba(0, 0, 0, 0.2);
+	}
+
+	&:focus-visible {
+		outline: 0;
+
+		span {
+			outline: 2px solid #111;
+			outline-offset: 3px;
+			box-shadow: 0 0 0 3px #fff;
+		}
+	}
+}
+
+.checkout-case__live :is(img, .checkout-case__live-start) {
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
+}
+
 .checkout-case__stats {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -286,10 +286,61 @@
 				</div>
 			</article>
 
-			<figure class="checkout-case__screen checkout-case__result">
-				<img src="/assets/images/checkout/cart-new-full.png?v=2" alt="New Coach cart, full page: Your Bag and Saved For Later tabs, an item card with its delivery date, a gift message and gift wrap option, an order summary with a collapsed promo code, then the payment buttons and Proceed to Checkout" width="402" height="1092" loading="lazy" decoding="async">
+			<!-- The new cart, live: the published prototype runs in the phone once someone asks for it. Until then it is a still, so the page loads nothing from Figma and scrolls past freely. -->
+			<figure class="checkout-case__screen checkout-case__result checkout-case__live" data-live>
+				<div class="checkout-case__live-phone">
+					<div class="checkout-case__live-screen">
+						<img src="/assets/images/checkout/cart-live.webp" alt="New Coach cart on an iPhone: Your Bag and Saved For Later tabs, two item cards each with a delivery date, and a gift message and gift wrap option" width="804" height="1624" loading="lazy" decoding="async">
+					</div>
+					<img class="checkout-case__live-frame" src="/assets/images/checkout/phone-frame.webp" alt="" width="1338" height="2463" loading="lazy" decoding="async">
+					<button class="checkout-case__live-start" type="button" data-live-start hidden>
+						<span class="type-cta" data-live-label>Try the cart</span>
+					</button>
+				</div>
 				<figcaption class="type-body">New cart page. The new design increased conversion by <strong class="type-strong">1.7%</strong>.</figcaption>
 			</figure>
+			<script>
+			// Puts the prototype in the phone when it is asked for, then fades the
+			// still away and hands it the keyboard.
+			(function () {
+				var root = document.querySelector("[data-live]");
+				if (!root) return;
+				var start = root.querySelector("[data-live-start]");
+				var label = root.querySelector("[data-live-label]");
+				var screen = root.querySelector(".checkout-case__live-screen");
+				start.hidden = false;
+
+				// A scrollbar that takes up room would narrow the page inside, so
+				// the frame grows by its width and the screen clips it
+				function scrollbar() {
+					var probe = document.createElement("div");
+					probe.style.cssText = "position:absolute;visibility:hidden;width:50px;height:50px;overflow:scroll";
+					document.body.appendChild(probe);
+					var size = probe.offsetWidth - probe.clientWidth;
+					probe.remove();
+					return size;
+				}
+
+				start.addEventListener("click", function () {
+					if (root.hasAttribute("data-loading")) return;
+					root.setAttribute("data-loading", "");
+					label.textContent = "Loading…";
+					var frame = document.createElement("iframe");
+					frame.title = "Interactive prototype of the new cart";
+					frame.style.setProperty("--live-bar", scrollbar() + "px");
+					frame.addEventListener("load", function () {
+						// The page draws itself a moment after it loads
+						setTimeout(function () {
+							root.setAttribute("data-ready", "");
+							start.hidden = true;
+							frame.focus();
+						}, 900);
+					});
+					frame.src = "https://launch-setup-12791404.figma.site/";
+					screen.insertBefore(frame, screen.firstChild);
+				});
+			})();
+			</script>
 		</section>
 
 		<!-- Checkout chapter: the problem and data, three updates with their impact, then the new page. -->
