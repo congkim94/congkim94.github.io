@@ -6,3 +6,11 @@
 - **Font:** rendered with Nimbus Sans standing in for Helvetica Neue, which the machine did not have.
 - **Film lines left on purpose:** `loose list` (the page's own sections, not a list), `uneven padding` (the summary runs on into the page's last lines), `uneven inset` (the marks are annotations, drawn outside the column as in `coach-promo`).
 - **Not checked:** Safari, and a fresh-eye review by someone else.
+
+## coach-saved-old and coach-saved-new
+
+- **Started from:** `coach-cart` (its page and panel moved to `coach-cart/screen.tsx`, unchanged) and `coach-cart-new`.
+- **Story:** two swipes to reach saved items in the old cart, one tap in the new one.
+- **Rendered to:** `cart-old-saved.mp4` and `cart-new-saved.mp4`, 268 frames each, plus a still each.
+- **Film line left on purpose:** `uneven inset` on the new tab, whose mark is an annotation.
+- **Stand-in:** there is no capture of the old Saved For Later section. Its place under the summary comes from Cong; its row of photos is a simplified guess. The photos are the prototype's.

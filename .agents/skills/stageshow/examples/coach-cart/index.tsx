@@ -1,9 +1,5 @@
-import { Stage, Phone, Icon, Bar, type Act } from '../../kit'
-import bag from './bag.png'
-import navTab from './nav-tab.svg'
-import navCoach from './nav-coach.svg'
-import navOutlet from './nav-outlet.svg'
-import './coach-cart.css'
+import { Stage, Phone, type Act } from '../../kit'
+import { OldPage, OldPanel, W, H, PHONE } from './screen'
 
 // Coach's existing mobile cart, for Problem #1: the sticky payment panel
 // covers about 30% of the screen. The nav bar is Coach's own (the tab and
@@ -23,10 +19,6 @@ import './coach-cart.css'
 // everything on the panel. The summary's later rows aren't in the
 // screenshot, so they are bars.
 // Ground: transparent. The case study's page is the ground in every theme.
-
-const W = 446
-const H = 821
-const PHONE = 340
 
 // y: how far the page is scrolled, in screen points
 type S = { y: number }
@@ -75,85 +67,12 @@ export default function CoachCart() {
                 {/* The page scrolls in a view under the status bar; the panel sits over it */}
                 <div className="cc-view" data-target="view" style={{ ['--cc-fade' as string]: `${Math.min(s.y, 18)}px` }}>
                   <div className="cc-page" data-target="page" style={{ transform: `translateY(${-s.y}px)` }}>
-                    <div className="cc-nav">
-                      <img className="cc-nav__tab" src={navTab} alt="" />
-                      <img className="cc-nav__coach" src={navCoach} alt="" />
-                      <img className="cc-nav__outlet" src={navOutlet} alt="" />
-                    </div>
-                    <div className="cc-title"><span>My Bag (2): $614.00</span></div>
-
-                    <div className="cc-item">
-                      <img className="cc-item__photo" src={bag} alt="" />
-                      <div className="cc-item__body">
-                        <Bar w={168} h={10} r={4} tone={4} />
-                        <Bar w={92} h={7} r={3} tone={2} />
-                        <div className="cc-item__mid">
-                          <span className="cc-qty" />
-                          <Bar w={62} h={10} r={4} tone={4} />
-                        </div>
-                        <div className="cc-item__links">
-                          <Bar w={96} h={8} r={4} tone={3} />
-                          <Bar w={40} h={8} r={4} tone={3} />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="cc-promo">
-                      <div className="cc-field">
-                        <Bar w={132} h={8} r={4} tone={2} />
-                        <span className="cc-field__apply"><Bar w={56} h={8} r={4} style={{ background: 'rgb(255 255 255 / 0.55)' }} /></span>
-                      </div>
-                      <div className="cc-promo__more">
-                        <Bar w={176} h={9} r={4} tone={3} />
-                        <Icon name="chevron-right" size={16} stroke={2} />
-                      </div>
-                    </div>
-
-                    <div className="cc-summary">
-                      <div className="cc-summary__title">Order Summary</div>
-                      <div className="cc-summary__row">
-                        <span>Subtotal</span>
-                        <span>$614.00</span>
-                      </div>
-                      <div className="cc-summary__row">
-                        <span>Standard Shipping</span>
-                        <span>FREE</span>
-                      </div>
-                      <div className="cc-summary__row">
-                        <Bar w={112} h={9} r={4} tone={2} />
-                        <Bar w={58} h={9} r={4} tone={2} />
-                      </div>
-                      <div className="cc-summary__row">
-                        <Bar w={84} h={9} r={4} tone={2} />
-                        <Bar w={46} h={9} r={4} tone={2} />
-                      </div>
-                      <div className="cc-summary__row cc-summary__total">
-                        <Bar w={64} h={11} r={4} tone={4} />
-                        <Bar w={72} h={11} r={4} tone={4} />
-                      </div>
-                    </div>
+                    <OldPage />
                   </div>
                 </div>
 
                 {/* The sticky panel: pinned to the screen's foot over the page */}
-                <div className="cc-panel" data-target="panel">
-                  <div className="cc-pay">
-                    <span className="cc-pay__btn cc-pay__btn--paypal">PayPal</span>
-                    <span className="cc-pay__btn cc-pay__btn--apple">Apple Pay</span>
-                    <span className="cc-pay__btn cc-pay__btn--amazon">Amazon Pay</span>
-                    <span className="cc-pay__btn cc-pay__btn--shop">Shop Pay</span>
-                  </div>
-                  <div className="cc-panel__note">Pay in installments over time</div>
-                  <div className="cc-pay cc-pay--split">
-                    <span className="cc-pay__btn cc-pay__btn--klarna">Klarna</span>
-                    <span className="cc-pay__btn cc-pay__btn--afterpay">Afterpay</span>
-                  </div>
-                  <div className="cc-or">
-                    <span>OR</span>
-                  </div>
-                  <span className="cc-proceed">PROCEED TO CHECKOUT</span>
-                  <div className="cc-panel__guide" />
-                </div>
+                <OldPanel guide />
               </div>
             </Phone>
 

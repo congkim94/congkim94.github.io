@@ -1,0 +1,106 @@
+/* The new cart's Saved For Later tab. The rest of the screen is
+   coach-cart-new's. */
+.sn {
+  /* The kit's tabs at the cart's own size */
+  .sn-tabs {
+    gap: 24px;
+    height: 51px;
+    padding: 0 16px;
+    border-color: var(--cn-rule);
+  }
+
+  .sn-tabs .ss-tabs__tab {
+    display: flex;
+    align-items: center;
+    padding: 0;
+    color: #707070;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+
+    &[data-on] {
+      color: var(--cn-ink);
+    }
+  }
+
+  .sn-tabs .ss-tabs__bar {
+    background: var(--cn-ink);
+  }
+
+  .sn-tab {
+    position: relative;
+
+    /* The mark: where saved items live now */
+    &::after {
+      position: absolute;
+      inset: -7px -10px;
+      border: 2px dashed var(--cn-mark);
+      border-radius: 12px;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      content: "";
+      pointer-events: none;
+    }
+
+    &[data-mark]::after {
+      opacity: 1;
+    }
+  }
+
+  /* The page under the tabs: one crossfades to the other in place */
+  .sn-panes {
+    position: relative;
+    height: 713px;
+  }
+
+  .sn-pane {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+      opacity 0.22s ease,
+      transform 0.4s var(--cn-ui);
+
+    &[data-on] {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .sn-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 24px 12px;
+    padding: 16px;
+    background: #fff;
+  }
+
+  .sn-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 11px;
+
+    & img {
+      display: block;
+      width: 100%;
+      height: 204px;
+      margin-bottom: 1px;
+      border-radius: 12px;
+      object-fit: cover;
+    }
+  }
+
+  .sn-item__add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    padding: 0 18px;
+    border: 1px solid #d4d4d4;
+    border-radius: 18px;
+    font-size: 13px;
+  }
+}

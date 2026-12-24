@@ -16,19 +16,20 @@ export const W = 446
 export const H = 821
 export const PHONE = 340
 
-export function Page({ promo, summary, children }: { promo: ReactNode; summary: ReactNode; children?: ReactNode }) {
+export function Nav() {
+  return (
+    <div className="cn-nav">
+      <img className="cn-nav__tab" src={navTab} alt="" />
+      <img className="cn-nav__coach" src={navCoach} alt="" />
+      <img className="cn-nav__outlet" src={navOutlet} alt="" />
+    </div>
+  )
+}
+
+/** The cart under its tabs. */
+export function Cart({ promo, summary, children }: { promo: ReactNode; summary: ReactNode; children?: ReactNode }) {
   return (
     <>
-      <div className="cn-nav">
-        <img className="cn-nav__tab" src={navTab} alt="" />
-        <img className="cn-nav__coach" src={navCoach} alt="" />
-        <img className="cn-nav__outlet" src={navOutlet} alt="" />
-      </div>
-      <div className="cn-tabs">
-        <span className="cn-tabs__on">Your Bag (1)</span>
-        <Bar w={128} h={9} r={4} tone={3} />
-      </div>
-
       <div className="cn-item">
         <img className="cn-item__photo" src={bag} alt="" />
         <div className="cn-item__body">
@@ -65,6 +66,20 @@ export function Page({ promo, summary, children }: { promo: ReactNode; summary: 
         {summary}
       </div>
       {children}
+    </>
+  )
+}
+
+/** The whole page, for scenes that are not about the tabs. */
+export function Page(props: { promo: ReactNode; summary: ReactNode; children?: ReactNode }) {
+  return (
+    <>
+      <Nav />
+      <div className="cn-tabs">
+        <span className="cn-tabs__on">Your Bag (1)</span>
+        <Bar w={128} h={9} r={4} tone={3} />
+      </div>
+      <Cart {...props} />
     </>
   )
 }
