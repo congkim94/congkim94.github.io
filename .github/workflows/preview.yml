@@ -1,0 +1,80 @@
+# A preview link for every pull request, so changes can be reviewed in a browser before merging.
+# GitHub builds the site with the same Ruby as the live site; Cloudflare Pages only hosts the result.
+# The live site (congkim.com) is not touched: jekyll-pages.yml still publishes it from master.
+#
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   CLOUDFLARE_ACCOUNT_ID
+#   CLOUDFLARE_API_TOKEN   with one permission: Account → Cloudflare Pages → Edit
+name: Preview pull request
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  PROJECT: congkim-preview
+  WRANGLER: wrangler@4.177.0
+
+jobs:
+  preview:
+    # Forks and Dependabot do not get the secrets, so they get no preview
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: preview
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - name: Check that Cloudflare is connected
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Add the CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN repository secrets, then re-run this job."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0.7"
+          bundler-cache: true
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build with Jekyll
+        run: |
+          bundle exec jekyll build
+          # Keep previews out of search results
+          printf '/*\n  X-Robots-Tag: noindex\n' > _site/_headers
+
+      - name: Deploy the preview
+        id: deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
+          BRANCH: pr-${{ github.event.pull_request.number }}
+        run: |
+          projects="$(npx --yes "$WRANGLER" pages project list --json)"
+          if ! grep -q "\"Project Name\": \"$PROJECT\"" <<< "$projects"; then
+            npx --yes "$WRANGLER" pages project create "$PROJECT" --production-branch master
+          fi
+          npx --yes "$WRANGLER" pages deploy _site --project-name "$PROJECT" --branch "$BRANCH" --commit-dirty=true
+          url="$(jq -r 'select(.type == "pages-deploy-detailed") | .alias // .url' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
