@@ -26,13 +26,29 @@
 	border-top: 1px solid var(--case-rule);
 
 	// The heading belongs to its first section
-	> h2 {
+	> :is(h2, .case-study__opener) {
 		margin: 0 0 calc(var(--case-inner) - var(--case-section));
 	}
 
 	@include phone {
 		margin-top: 32px;
 		padding-top: 48px;
+	}
+}
+
+// A chapter's heading with its problem and goal under it
+.case-study__opener {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+
+	:is(h2, p) {
+		margin: 0;
+	}
+
+	// Short enough lines to read at this size
+	p {
+		max-width: 640px;
 	}
 }
 

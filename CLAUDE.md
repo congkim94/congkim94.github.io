@@ -10,7 +10,7 @@ Audience, purpose, and content rules for case studies live in PRODUCT.md:
 - Run locally: `bundle exec jekyll serve --host 0.0.0.0 --livereload --force_polling` → http://127.0.0.1:4000/ (also `/launch`)
 - Build only: `bundle exec jekyll build` (output goes to `_site/`, which is ignored — never edit it)
 - Re-encrypt protected case studies: `STATICRYPT_PASSWORD=<password> npm run encrypt-cases` (needs StatiCrypt via `npm install`). Never write the password into a file in this repo.
-- Ruby version is pinned in `.ruby-version` (4.0.7) and must match `.github/workflows/jekyll-pages.yml`.
+- Ruby version is pinned in `.ruby-version` (4.0.7) and must match `.github/workflows/jekyll-pages.yml` and `.github/workflows/preview.yml`.
 - Deploy = push to `master`. The workflow builds and deploys; there is no manual deploy step.
 
 ## Cloud sessions
@@ -21,6 +21,7 @@ Cong works on this project in Claude Code cloud sessions.
 - Work on the session's branch and open a pull request. Merging it into `master` puts it live, so merge or push to `master` only when Cong says so.
 - Run `bundle exec jekyll build` before you push. Cong may not be able to open a cloud session's local server, so never give a `127.0.0.1` link as the way to check the work.
 - Files that Git ignores (such as `dev/`, the local test pages) exist only on Cong's Mac. If a task needs them, say so.
+- Each pull request gets a preview link from `.github/workflows/preview.yml` (hosted on Cloudflare Pages). Point Cong to it to review the work before merging.
 - Report design changes in text. Send screenshots only when Cong asks for them.
 
 ## Project map

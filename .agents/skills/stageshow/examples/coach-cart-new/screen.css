@@ -1,0 +1,379 @@
+/* Coach's new mobile cart, shared by coach-cart-new and coach-promo-new. The
+   screen is laid out in iPhone points (402 × 874); the Phone scales it.
+   Shared geometry matches coach-cart. */
+.cn {
+  & .ss-stage {
+    --cn-ink: #111;
+    --cn-quiet: #6b6b6b;
+    --cn-rule: #dcdcdc;
+    --cn-band: #f6f6f6;
+    /* The old cart is marked in red. What replaced it is marked the same
+       way in the case study's green for a result that went up */
+    --cn-mark: #12894b;
+    --cn-ui: cubic-bezier(0.3, 0.75, 0.1, 1);
+    overflow: visible;
+    background: transparent;
+  }
+
+  .cn-phone {
+    position: absolute;
+    top: 53px;
+    left: 53px;
+    box-shadow:
+      0 21px 21px rgb(0 0 0 / 0.09),
+      0 5px 11px rgb(0 0 0 / 0.1);
+  }
+
+  .cn-screen {
+    color: var(--cn-ink);
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+
+  /* From under the status bar to the screen's foot, as in coach-cart */
+  .cn-view {
+    position: absolute;
+    top: 62px;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    overflow: hidden;
+    mask-image: linear-gradient(to bottom, transparent 0, #000 var(--cn-fade, 0px));
+  }
+
+  .cn-page {
+    will-change: transform;
+  }
+
+  .cn-nav {
+    position: relative;
+    height: 48px;
+    background: #333;
+  }
+
+  .cn-nav img {
+    position: absolute;
+    display: block;
+  }
+
+  .cn-nav__tab { top: 8px; left: 10px; width: 102px; height: 40px; }
+  .cn-nav__coach { top: 24px; left: 24px; width: 74px; height: 8px; }
+  .cn-nav__outlet { top: 24px; left: 125px; width: 124px; height: 8px; }
+
+  .cn-tabs {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    height: 51px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--cn-rule);
+  }
+
+  .cn-tabs__on {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    font-weight: 700;
+    line-height: 1.3;
+
+    &::after {
+      position: absolute;
+      right: 0;
+      bottom: -1px;
+      left: 0;
+      height: 2px;
+      background: var(--cn-ink);
+      content: "";
+    }
+  }
+
+  /* The item in its own card, delivery included */
+  .cn-item {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 12px 16px;
+    margin: 16px 16px 0;
+    padding: 12px;
+    border-radius: 16px;
+    background: var(--cn-band);
+  }
+
+  .cn-item__photo {
+    display: block;
+    width: 112px;
+    height: 154px;
+    border-radius: 10px;
+    object-fit: cover;
+    background: #f0f0f0;
+    box-shadow: inset 0 0 0 1px #e4e4e4;
+  }
+
+  .cn-item__body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 11px;
+    padding-top: 6px;
+  }
+
+  .cn-item__qty {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 4px;
+    color: #8a8a8a;
+  }
+
+  .cn-item__minus {
+    width: 10px;
+    height: 2px;
+    margin: 0 2px;
+    border-radius: 1px;
+    background: currentcolor;
+  }
+
+  .cn-item__links {
+    display: flex;
+    gap: 16px;
+    margin-top: auto;
+    padding-bottom: 6px;
+  }
+
+  .cn-item__ship {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    height: 52px;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: #ededed;
+  }
+
+  .cn-item__when {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .cn-gift {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 46px;
+    margin: 18px 16px;
+    padding: 0 13px;
+    border: 1px solid var(--cn-rule);
+    border-radius: 8px;
+  }
+
+  .cn-gift__box {
+    width: 20px;
+    height: 20px;
+    border: 1px solid #bdbdbd;
+    border-radius: 5px;
+  }
+
+  .cn-summary {
+    padding: 20px 16px 0;
+    border-radius: 12px 12px 0 0;
+    background: var(--cn-band);
+  }
+
+  .cn-summary__title {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .cn-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 20px;
+    margin-top: 16px;
+    line-height: 1.3;
+  }
+
+  .cn-row--total {
+    height: 40px;
+    margin-top: 16px;
+    padding-top: 1px;
+    border-top: 1px solid var(--cn-rule);
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .cn-row--more {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  /* Everything one taps to pay, in the page's flow */
+  .cn-end {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    margin-top: 14px;
+
+    /* The mark: the buttons, now part of the page */
+    &::after {
+      position: absolute;
+      inset: -11px -9px;
+      border: 2px dashed var(--cn-mark);
+      border-radius: 28px;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      content: "";
+      pointer-events: none;
+    }
+
+    &[data-mark]::after {
+      opacity: 1;
+    }
+  }
+
+  .cn-pay {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 11px 8px;
+  }
+
+  .cn-pay__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .cn-pay__btn--paypal { background: #ffc439; color: #003087; }
+  .cn-pay__btn--apple { background: #000; color: #fff; }
+  .cn-pay__btn--amazon { background: #ffd814; color: #111; }
+  .cn-pay__btn--shop { background: #5a31f4; color: #fff; }
+  .cn-pay__btn--klarna { background: #ffb3c7; color: #111; }
+  .cn-pay__btn--afterpay { background: #b2fce4; color: #111; }
+  .cn-pay__btn--affirm { background: #4a4af4; color: #fff; }
+
+  .cn-or {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--cn-quiet);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+
+    &::before,
+    &::after {
+      flex: 1;
+      height: 1px;
+      background: var(--cn-rule);
+      content: "";
+    }
+  }
+
+  .cn-proceed {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 50px;
+    border-radius: 25px;
+    background: #000;
+    color: #fff;
+    font-size: 15px;
+  }
+
+  /* The page's last lines, under the buttons */
+  .cn-more {
+    padding: 14px 16px 40px;
+    background: var(--cn-band);
+
+    & > div {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 52px;
+      color: #8a8a8a;
+    }
+
+    & > div + div {
+      border-top: 1px solid var(--cn-rule);
+    }
+  }
+
+  /* The promo line and the field it opens */
+  .cn-promo {
+    position: relative;
+    margin-top: 14px;
+  }
+
+  .cn-promo__line {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 24px;
+    line-height: 1.3;
+
+    /* The mark: one line, where the old cart had a whole band */
+    &::after {
+      position: absolute;
+      inset: -6px -10px;
+      border: 2px dashed var(--cn-mark);
+      border-radius: 12px;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      content: "";
+      pointer-events: none;
+    }
+
+    &[data-mark]::after {
+      opacity: 1;
+    }
+  }
+
+  .cn-promo__sign {
+    display: flex;
+    transition: transform 0.4s var(--cn-ui);
+
+    &[data-open] {
+      transform: rotate(45deg);
+    }
+  }
+
+  .cn-promo__form {
+    display: flex;
+    gap: 8px;
+    padding-top: 12px;
+  }
+
+  .cn-promo__field {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    height: 48px;
+    padding: 0 14px;
+    border: 1px solid #cfcfcf;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--cn-quiet);
+  }
+
+  .cn-promo__redeem {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 96px;
+    height: 48px;
+    border-radius: 24px;
+    background: #d6d6d6;
+    color: #444;
+  }
+}
