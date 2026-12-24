@@ -14,3 +14,9 @@
 - **Rendered to:** `cart-old-saved.mp4` and `cart-new-saved.mp4`, 268 frames each, plus a still each.
 - **Film line left on purpose:** `uneven inset` on the new tab, whose mark is an annotation.
 - **Stand-in:** there is no capture of the old Saved For Later section. Its place under the summary comes from Cong; its row of photos is a simplified guess. The photos are the prototype's.
+
+## coach-gift-new
+
+- **Started from:** `coach-cart-new`'s page. The steps, photos and the $7 price are the prototype's.
+- **Rendered to:** `cart-gift.mp4`, 315 frames, plus a still. It has no old scene beside it: the option was new to the cart.
+- **Film lines left on purpose:** `loose list` (sections of a page and a sheet, not lists) and `tight control` between a page button and the sheet passing over it.

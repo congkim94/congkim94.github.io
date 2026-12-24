@@ -26,8 +26,8 @@ export function Nav() {
   )
 }
 
-/** The cart under its tabs. */
-export function Cart({ promo, summary, children }: { promo: ReactNode; summary: ReactNode; children?: ReactNode }) {
+/** The cart under its tabs. `gift` replaces the simplified gift line. */
+export function Cart({ promo, gift, summary, children }: { promo: ReactNode; gift?: ReactNode; summary: ReactNode; children?: ReactNode }) {
   return (
     <>
       <div className="cn-item">
@@ -55,10 +55,12 @@ export function Cart({ promo, summary, children }: { promo: ReactNode; summary: 
         </div>
       </div>
 
-      <div className="cn-gift">
-        <span className="cn-gift__box" />
-        <Bar w={172} h={9} r={4} tone={3} />
-      </div>
+      {gift ?? (
+        <div className="cn-gift">
+          <span className="cn-gift__box" />
+          <Bar w={172} h={9} r={4} tone={3} />
+        </div>
+      )}
 
       <div className="cn-summary">
         <div className="cn-summary__title">Order Summary</div>
