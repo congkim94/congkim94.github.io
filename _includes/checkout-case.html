@@ -66,117 +66,107 @@
 			</div>
 		</section>
 
-		<!-- Cart chapter: the problems on the existing page, two features shown as they work, two decisions, then the new page. -->
+		<!-- Cart chapter: the old page, how each problem was solved, two features shown as they work, two decisions, then the new page. -->
 		<section class="case-study__chapter" aria-labelledby="checkout-case-cart">
 			<div class="case-study__opener">
 				<h2 id="checkout-case-cart" class="type-display-s">Cart page</h2>
 				<p class="type-body-xl">I redesigned the cart to match the rest of the site, with a clearer hierarchy and less noise. The new design increased conversion by 1.7%.</p>
 			</div>
 
-			<!-- The problems as a carousel: an index names them, then each card is the problem beside the existing screen that shows it. The stills are the phone and its marks; each video plays only what moves, laid over the same pixels. -->
-			<section class="checkout-case__carousel" aria-roledescription="carousel" aria-label="Problems with the existing cart" data-carousel>
-				<div class="checkout-case__index">
-					<button class="type-label" type="button" aria-controls="checkout-case-problem-1" aria-current="true" data-carousel-to>Problem #1</button>
-					<button class="type-label" type="button" aria-controls="checkout-case-problem-2" data-carousel-to>Problem #2</button>
+			<!-- The page before, with the two problems marked. The next two sections take them in the same order. The stills are the phone and its marks; each video plays only what moves, laid over the same pixels. -->
+			<article class="case-study__topic" aria-labelledby="checkout-case-old">
+				<div class="case-study__story">
+					<h3 id="checkout-case-old" class="type-display-xs">The old cart</h3>
+					<p class="type-body">Two parts of the old cart got in the way of checking out.</p>
 				</div>
-				<div class="checkout-case__slides" role="group" aria-label="Problem cards" tabindex="0" data-carousel-track>
-					<div class="checkout-case__slide" id="checkout-case-problem-1" role="group" aria-roledescription="slide" aria-label="Problem #1, 1 of 2">
-						<div class="checkout-case__slide-copy">
-							<h3 class="type-display-xs">The sticky buttons take up too much room</h3>
-							<p class="type-body">The sticky button container covers ~30% of the viewport, making it hard for customers to scan important details before moving on.</p>
-							<p class="type-body">In the new cart, the buttons sit below the total and no longer stick.</p>
-						</div>
-						<figure class="checkout-case__slide-media">
+				<figure class="checkout-case__demo">
+					<div class="checkout-case__motion">
+						<img src="/assets/images/checkout/cart-old-marked.webp" alt="Old Coach cart on an iPhone: the bag total, an item, a promo code field with an Apply code button, and the start of the order summary. Two parts are outlined in red. 1 is the sticky panel of payment buttons at the bottom of the screen. 2 is the promo code field." width="446" height="821" loading="lazy" decoding="async">
+					</div>
+				</figure>
+				<ol class="checkout-case__marks" role="list">
+					<li>
+						<span class="type-body type-strong">1</span>
+						<p class="type-body"><strong class="type-strong">Sticky buttons</strong> took up too much room.</p>
+					</li>
+					<li>
+						<span class="type-body type-strong">2</span>
+						<p class="type-body"><strong class="type-strong">The promo code</strong> got too much attention.</p>
+					</li>
+				</ol>
+			</article>
+
+			<article class="case-study__topic" aria-labelledby="checkout-case-buttons">
+				<div class="case-study__story">
+					<h3 id="checkout-case-buttons" class="type-display-xs">The buttons no longer stick</h3>
+					<div>
+						<p class="type-body">The sticky button container covered ~30% of the viewport, making it hard for customers to scan important details before moving on.</p>
+						<p class="type-body">In the new cart, the buttons sit below the total, so customers can review their whole order first.</p>
+					</div>
+				</div>
+				<div class="case-study__versions">
+					<figure>
+						<div class="checkout-case__demo">
 							<div class="checkout-case__motion">
 								<img src="/assets/images/checkout/cart-sticky-panel.png?v=2" alt="Existing Coach cart on an iPhone, simplified: the Coach nav bar, the bag total, an item, the promo code row, and the order summary. A sticky panel with six payment buttons and a Proceed to checkout button covers the bottom of the screen and half hides the shipping row. A red bracket marks the panel at about 30% of the screen. As the page scrolls, the rest of the order summary passes under the panel." width="446" height="821" loading="lazy" decoding="async">
-								<video class="checkout-case__motion-video checkout-case__motion-video--scroll" src="/assets/videos/checkout/cart-scroll.mp4?v=2" width="960" height="1350" muted loop playsinline preload="metadata" aria-hidden="true"></video>
+								<video class="checkout-case__motion-video checkout-case__motion-video--scroll" src="/assets/videos/checkout/cart-scroll.mp4?v=2" width="960" height="1350" muted loop playsinline preload="metadata" aria-hidden="true" data-demo></video>
 							</div>
-						</figure>
-					</div>
-					<div class="checkout-case__slide" id="checkout-case-problem-2" role="group" aria-roledescription="slide" aria-label="Problem #2, 2 of 2">
-						<div class="checkout-case__slide-copy">
-							<h3 class="type-display-xs">The promo code gets too much attention</h3>
-							<p class="type-body">Coach is moving away from heavy promotions and limiting the use of promo codes, but the existing design puts a lot of emphasis on the field. Analytics showed that it sent customers elsewhere to find a code, which led to cart abandonment.</p>
-							<p class="type-body">In the new cart, the promo code is one collapsed line in the order summary.</p>
 						</div>
-						<figure class="checkout-case__slide-media">
+						<figcaption class="type-body">
+							<span>Before</span>
+							Covers ~30% of the screen
+						</figcaption>
+					</figure>
+					<figure>
+						<div class="checkout-case__demo">
 							<div class="checkout-case__motion">
-								<img src="/assets/images/checkout/cart-promo.png" alt="Existing Coach cart on an iPhone, simplified, with the promo code row marked in red: a Redeem a promo code field with an Apply code button, and a Check available promos (2) link. As it plays, a finger taps the field and the keyboard opens on the empty field, then a tap on the page closes it." width="446" height="821" loading="lazy" decoding="async">
-								<video class="checkout-case__motion-video checkout-case__motion-video--screen" src="/assets/videos/checkout/cart-promo.mp4" width="978" height="2100" muted loop playsinline preload="metadata" aria-hidden="true"></video>
+								<img src="/assets/images/checkout/cart-new-scroll.webp" alt="New Coach cart on an iPhone, scrolled to the order summary: the total, then the payment buttons, then Proceed to Checkout. As it plays, the page scrolls from the items down to the buttons, and nothing covers the order." width="446" height="821" loading="lazy" decoding="async">
+								<video class="checkout-case__motion-video checkout-case__motion-video--screen" src="/assets/videos/checkout/cart-new-scroll.mp4" width="652" height="1400" muted loop playsinline preload="metadata" aria-hidden="true" data-demo></video>
 							</div>
-						</figure>
+						</div>
+						<figcaption class="type-body">
+							<span>After</span>
+							Below the total
+						</figcaption>
+					</figure>
+				</div>
+			</article>
+
+			<article class="case-study__topic" aria-labelledby="checkout-case-promo">
+				<div class="case-study__story">
+					<h3 id="checkout-case-promo" class="type-display-xs">The promo code steps back</h3>
+					<div>
+						<p class="type-body">Coach is moving away from heavy promotions and limiting the use of promo codes, but the old design put a lot of emphasis on the field. Analytics showed that it sent customers elsewhere to find a code, which led to cart abandonment.</p>
+						<p class="type-body">I collapsed it into one line in the order summary. Customers who have a code can still tap to add it.</p>
 					</div>
 				</div>
-			</section>
-			<script>
-			// The problems carousel. The index's marker follows the track as it
-			// scrolls; its buttons bring their card to the front. Only the card
-			// in front plays, from its first frame.
-			(function () {
-				var root = document.querySelector("[data-carousel]");
-				if (!root) return;
-				var track = root.querySelector("[data-carousel-track]");
-				var slides = Array.prototype.slice.call(track.children);
-				var buttons = Array.prototype.slice.call(root.querySelectorAll("[data-carousel-to]"));
-				var videos = slides.map(function (slide) { return slide.querySelector("video"); });
-				var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-				var front = 0;
-
-				function step() {
-					return slides[1].offsetLeft - slides[0].offsetLeft;
-				}
-
-				function follow() {
-					var size = step();
-					if (!size) return;
-					var at = Math.min(slides.length - 1, Math.max(0, track.scrollLeft / size));
-					root.style.setProperty("--checkout-at", at.toFixed(4));
-					var next = Math.round(at);
-					if (next === front) return;
-					front = next;
-					buttons.forEach(function (button, i) {
-						if (i === front) button.setAttribute("aria-current", "true");
-						else button.removeAttribute("aria-current");
-					});
-					videos.forEach(function (video, i) {
-						if (i !== front) return video.pause();
-						if (reduce.matches) return;
-						try { video.currentTime = 0; } catch (e) {}
-						var pending = video.play();
-						if (pending && pending.catch) pending.catch(function () {});
-					});
-				}
-
-				buttons.forEach(function (button, i) {
-					button.addEventListener("click", function () {
-						track.scrollTo({ left: i * step(), behavior: reduce.matches ? "auto" : "smooth" });
-					});
-				});
-
-				// The case window starts every video when it opens
-				videos.forEach(function (video, i) {
-					video.addEventListener("play", function () {
-						if (i !== front) video.pause();
-					});
-				});
-
-				// The card in front stays in front when the track changes size,
-				// including when the case window opens from hidden
-				function hold() {
-					if (step()) track.scrollTo({ left: front * step(), behavior: "instant" });
-					follow();
-				}
-				if ("ResizeObserver" in window) new ResizeObserver(hold).observe(track);
-				else window.addEventListener("resize", hold);
-				follow();
-
-				var pending = 0;
-				track.addEventListener("scroll", function () {
-					if (pending) return;
-					pending = requestAnimationFrame(function () { pending = 0; follow(); });
-				}, { passive: true });
-			})();
-			</script>
+				<div class="case-study__versions">
+					<figure>
+						<div class="checkout-case__demo">
+							<div class="checkout-case__motion">
+								<img src="/assets/images/checkout/cart-promo.png" alt="Existing Coach cart on an iPhone, simplified, with the promo code row marked in red: a Redeem a promo code field with an Apply code button, and a Check available promos (2) link. As it plays, a finger taps the field and the keyboard opens on the empty field, then a tap on the page closes it." width="446" height="821" loading="lazy" decoding="async">
+								<video class="checkout-case__motion-video checkout-case__motion-video--screen" src="/assets/videos/checkout/cart-promo.mp4" width="978" height="2100" muted loop playsinline preload="metadata" aria-hidden="true" data-demo></video>
+							</div>
+						</div>
+						<figcaption class="type-body">
+							<span>Before</span>
+							An open field
+						</figcaption>
+					</figure>
+					<figure>
+						<div class="checkout-case__demo">
+							<div class="checkout-case__motion">
+								<img src="/assets/images/checkout/cart-gift.webp" alt="New Coach cart on an iPhone with a single Add a Promo Code line in the order summary. As it plays, a tap on the line opens a promo code field with a Redeem button." width="446" height="821" loading="lazy" decoding="async">
+								<video class="checkout-case__motion-video checkout-case__motion-video--screen" src="/assets/videos/checkout/cart-new-promo.mp4" width="652" height="1400" muted loop playsinline preload="metadata" aria-hidden="true" data-demo></video>
+							</div>
+						</div>
+						<figcaption class="type-body">
+							<span>After</span>
+							One line, opens on tap
+						</figcaption>
+					</figure>
+				</div>
+			</article>
 
 			<article class="case-study__topic" aria-labelledby="checkout-case-saved">
 				<div class="case-study__story">
@@ -211,7 +201,7 @@
 			</article>
 
 			<script>
-			// The two feature clips. Each plays from its first frame when it comes
+			// The cart clips. Each plays from its first frame when it comes
 			// into view and stops when it leaves.
 			(function () {
 				if (!("IntersectionObserver" in window)) return;
