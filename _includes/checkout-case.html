@@ -199,33 +199,6 @@
 				</figure>
 			</article>
 
-			<script>
-			// The cart clips. Each plays from its first frame when it comes
-			// into view and stops when it leaves.
-			(function () {
-				if (!("IntersectionObserver" in window)) return;
-				var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-				var seen = new IntersectionObserver(function (entries) {
-					entries.forEach(function (entry) {
-						var video = entry.target;
-						video.inView = entry.isIntersecting;
-						if (!video.inView) return video.pause();
-						if (reduce.matches) return;
-						try { video.currentTime = 0; } catch (e) {}
-						var pending = video.play();
-						if (pending && pending.catch) pending.catch(function () {});
-					});
-				}, { threshold: 0.5 });
-				document.querySelectorAll("[data-demo]").forEach(function (video) {
-					// The case window starts every video when it opens
-					video.addEventListener("play", function () {
-						if (!video.inView) video.pause();
-					});
-					seen.observe(video);
-				});
-			})();
-			</script>
-
 			<article class="case-study__topic" aria-labelledby="checkout-case-tile">
 				<div class="case-study__story">
 					<h3 id="checkout-case-tile" class="type-display-xs">Testing ruled out the edit icon</h3>
@@ -287,7 +260,7 @@
 			</article>
 
 			<!-- The new cart, live: the published prototype runs in the phone once someone asks for it. Until then it is a still, so the page loads nothing from Figma and scrolls past freely. -->
-			<figure class="checkout-case__screen checkout-case__result checkout-case__live" data-live>
+			<figure class="checkout-case__screen checkout-case__result checkout-case__live" data-live="https://launch-setup-12791404.figma.site/" data-live-title="Interactive prototype of the new cart">
 				<div class="checkout-case__live-phone">
 					<div class="checkout-case__live-screen">
 						<img src="/assets/images/checkout/cart-live.webp" alt="New Coach cart on an iPhone: Your Bag and Saved For Later tabs, two item cards each with a delivery date, and a gift message and gift wrap option" width="804" height="1624" loading="lazy" decoding="async">
@@ -299,64 +272,19 @@
 				</div>
 				<figcaption class="type-body">New cart page. The new design increased conversion by <strong class="type-strong">1.7%</strong>.</figcaption>
 			</figure>
-			<script>
-			// Puts the prototype in the phone when it is asked for, then fades the
-			// still away and hands it the keyboard.
-			(function () {
-				var root = document.querySelector("[data-live]");
-				if (!root) return;
-				var start = root.querySelector("[data-live-start]");
-				var label = root.querySelector("[data-live-label]");
-				var screen = root.querySelector(".checkout-case__live-screen");
-				start.hidden = false;
-
-				// A scrollbar that takes up room would narrow the page inside, so
-				// the frame grows by its width and the screen clips it
-				function scrollbar() {
-					var probe = document.createElement("div");
-					probe.style.cssText = "position:absolute;visibility:hidden;width:50px;height:50px;overflow:scroll";
-					document.body.appendChild(probe);
-					var size = probe.offsetWidth - probe.clientWidth;
-					probe.remove();
-					return size;
-				}
-
-				start.addEventListener("click", function () {
-					if (root.hasAttribute("data-loading")) return;
-					root.setAttribute("data-loading", "");
-					label.textContent = "Loading…";
-					var frame = document.createElement("iframe");
-					frame.title = "Interactive prototype of the new cart";
-					frame.style.setProperty("--live-bar", scrollbar() + "px");
-					frame.addEventListener("load", function () {
-						// The page draws itself a moment after it loads
-						setTimeout(function () {
-							root.setAttribute("data-ready", "");
-							start.hidden = true;
-							frame.focus();
-						}, 900);
-					});
-					frame.src = "https://launch-setup-12791404.figma.site/";
-					screen.insertBefore(frame, screen.firstChild);
-				});
-			})();
-			</script>
 		</section>
 
-		<!-- Checkout chapter: the problem and data, three updates with their impact, then the new page. -->
+		<!-- Checkout chapter: the problem with the old steps and data, three updates before and after, then the new page, live. -->
 		<section class="case-study__chapter" aria-labelledby="checkout-case-checkout">
-			<h2 id="checkout-case-checkout" class="type-display-s">Checkout page</h2>
+			<div class="case-study__opener">
+				<h2 id="checkout-case-checkout" class="type-display-s">Checkout page</h2>
+				<p class="type-body-lg">The existing multi-step checkout experience contains unnecessary friction with unclear information hierarchy and lengthy page content. This leads to abandonment and a disconnect between the brand experience and the checkout experience.</p>
+			</div>
 
-			<div class="case-study__topic">
-				<div class="case-study__story">
-					<h3 class="type-display-xs">Problem statement</h3>
-					<p class="type-body">The existing multi-step checkout experience contains unnecessary friction with unclear information hierarchy and lengthy page content. This leads to abandonment and a disconnect between the brand experience and the checkout experience.</p>
-				</div>
-				<div class="case-study__panel case-study__panel--steps">
-					<img src="/assets/images/checkout/checkout-step-address.jpg" alt="Existing checkout, step 1 of 2: express checkout buttons and the Add Your Address form" width="375" height="812" loading="lazy" decoding="async">
-					<img src="/assets/images/checkout/checkout-step-shipping.jpg" alt="Existing checkout: shipping method choice, gifting options, and a Click to Proceed button above the payment step" width="375" height="812" loading="lazy" decoding="async">
-					<img src="/assets/images/checkout/checkout-step-payment.jpg" alt="Existing checkout, step 2 of 2: payment by card, PayPal, Amazon Pay, or Klarna, and a Click to Submit button" width="375" height="812" loading="lazy" decoding="async">
-				</div>
+			<div class="case-study__panel case-study__panel--steps">
+				<img src="/assets/images/checkout/checkout-old-address.webp" alt="Existing checkout, step 1 of 2: express checkout buttons and the Add Your Address form" width="446" height="821" loading="lazy" decoding="async">
+				<img src="/assets/images/checkout/checkout-old-shipping.webp" alt="Existing checkout: shipping method choice, gifting options, and a Click to Proceed button above the payment step" width="446" height="821" loading="lazy" decoding="async">
+				<img src="/assets/images/checkout/checkout-old-payment.webp" alt="Existing checkout, step 2 of 2: payment by card, PayPal, Amazon Pay, or Klarna, and a Click to Submit button" width="446" height="821" loading="lazy" decoding="async">
 			</div>
 
 			<div class="case-study__topic">
@@ -388,8 +316,31 @@
 						</dl>
 					</div>
 				</div>
-				<div class="case-study__panel case-study__panel--screen case-study__panel--short">
-					<img src="/assets/images/checkout/checkout-single-page.jpg" alt="Single page checkout: delivery details, the delivery estimate, and payment on one screen" width="402" height="874" loading="lazy" decoding="async">
+				<div class="case-study__versions">
+					<figure>
+						<div class="checkout-case__demo">
+							<div class="checkout-case__motion">
+								<img src="/assets/images/checkout/checkout-steps-old.webp" alt="Existing Coach checkout on an iPhone, simplified, scrolled to the end of step 1: a Continue to Payment button outlined in red, with step 2, Payment, grayed out below it. As it plays, a finger swipes through step 1 and taps the button before payment opens." width="446" height="821" loading="lazy" decoding="async">
+								<video class="checkout-case__motion-video checkout-case__motion-video--screen" src="/assets/videos/checkout/checkout-steps-old.mp4" width="978" height="2100" muted loop playsinline preload="metadata" aria-hidden="true" data-demo></video>
+							</div>
+						</div>
+						<figcaption class="type-body">
+							<span>Before</span>
+							A button between steps
+						</figcaption>
+					</figure>
+					<figure>
+						<div class="checkout-case__demo">
+							<div class="checkout-case__motion">
+								<img src="/assets/images/checkout/checkout-steps-new.webp" alt="New Coach checkout on an iPhone, simplified, scrolled from delivery straight to payment, which is outlined in green and ends in a Place Your Order button. As it plays, the page scrolls from one to the other with nothing in between." width="446" height="821" loading="lazy" decoding="async">
+								<video class="checkout-case__motion-video checkout-case__motion-video--screen" src="/assets/videos/checkout/checkout-steps-new.mp4" width="978" height="2100" muted loop playsinline preload="metadata" aria-hidden="true" data-demo></video>
+							</div>
+						</div>
+						<figcaption class="type-body">
+							<span>After</span>
+							One page
+						</figcaption>
+					</figure>
 				</div>
 			</article>
 
@@ -406,8 +357,31 @@
 						</ul>
 					</div>
 				</div>
-				<div class="case-study__panel case-study__panel--screen case-study__panel--short">
-					<img src="/assets/images/checkout/checkout-form.jpg" alt="Delivery details form with five fields: email, first name, last name, address, and phone number" width="402" height="874" loading="lazy" decoding="async">
+				<div class="case-study__versions">
+					<figure>
+						<div class="checkout-case__demo">
+							<div class="checkout-case__motion">
+								<img src="/assets/images/checkout/checkout-fields-old.webp" alt="Existing Add Your Address form on an iPhone, simplified, with a red bracket measuring nine joined fields. As it plays, the fields fill in one after another." width="446" height="821" loading="lazy" decoding="async">
+								<video class="checkout-case__motion-video checkout-case__motion-video--screen" src="/assets/videos/checkout/checkout-fields-old.mp4" width="978" height="2100" muted loop playsinline preload="metadata" aria-hidden="true" data-demo></video>
+							</div>
+						</div>
+						<figcaption class="type-body">
+							<span>Before</span>
+							9 fields
+						</figcaption>
+					</figure>
+					<figure>
+						<div class="checkout-case__demo">
+							<div class="checkout-case__motion">
+								<img src="/assets/images/checkout/checkout-fields-new.webp" alt="New delivery form on an iPhone, simplified, with a green bracket measuring five fields: email, first name, last name, address, and phone number. As it plays, the email is skipped and an Email is required message appears under it, then all five fill in." width="446" height="821" loading="lazy" decoding="async">
+								<video class="checkout-case__motion-video checkout-case__motion-video--screen" src="/assets/videos/checkout/checkout-fields-new.mp4" width="978" height="2100" muted loop playsinline preload="metadata" aria-hidden="true" data-demo></video>
+							</div>
+						</div>
+						<figcaption class="type-body">
+							<span>After</span>
+							5 fields
+						</figcaption>
+					</figure>
 				</div>
 			</article>
 
@@ -429,19 +403,117 @@
 					</div>
 				</div>
 				<div class="case-study__versions">
-					<div class="case-study__panel case-study__panel--part">
-						<img src="/assets/images/checkout/shipping-methods.png" alt="Shipping Methods with two cards: Standard, free, arrives by Friday, Jan 30, and Express for 17.50" width="1138" height="324" loading="lazy" decoding="async">
-					</div>
-					<div class="case-study__panel case-study__panel--part">
-						<img src="/assets/images/checkout/shipping-arrives.png" alt="Arrives by Friday, Jan 30 with a Free Shipping badge and a More shipping methods link" width="1406" height="424" loading="lazy" decoding="async">
-					</div>
+					<figure>
+						<div class="checkout-case__demo">
+							<div class="checkout-case__motion">
+								<img src="/assets/images/checkout/checkout-shipping-old.webp" alt="Checkout on an iPhone, simplified, with Shipping Methods outlined in red: a Standard, free card and an Express, $17.50 card running off the screen. As it plays, a finger swipes to the second card and back." width="446" height="821" loading="lazy" decoding="async">
+								<video class="checkout-case__motion-video checkout-case__motion-video--screen" src="/assets/videos/checkout/checkout-shipping-old.mp4" width="978" height="2100" muted loop playsinline preload="metadata" aria-hidden="true" data-demo></video>
+							</div>
+						</div>
+						<figcaption class="type-body">
+							<span>Before</span>
+							Every method shown
+						</figcaption>
+					</figure>
+					<figure>
+						<div class="checkout-case__demo">
+							<div class="checkout-case__motion">
+								<img src="/assets/images/checkout/checkout-shipping-new.webp" alt="New checkout on an iPhone, simplified, with one line outlined in green: Arrives by Friday, Jan 30, a Free Shipping badge, and a More shipping methods link. As it plays, a tap on the link opens a sheet with Standard, Express, and Overnight." width="446" height="821" loading="lazy" decoding="async">
+								<video class="checkout-case__motion-video checkout-case__motion-video--screen" src="/assets/videos/checkout/checkout-shipping-new.mp4" width="978" height="2100" muted loop playsinline preload="metadata" aria-hidden="true" data-demo></video>
+							</div>
+						</div>
+						<figcaption class="type-body">
+							<span>After</span>
+							One default, the rest on tap
+						</figcaption>
+					</figure>
 				</div>
 			</article>
 
-			<figure class="checkout-case__screen checkout-case__result">
-				<img src="/assets/images/checkout/checkout-new.jpg" alt="New Coach checkout with the order total, Apple Pay express checkout, and delivery details" width="599" height="1304" loading="lazy" decoding="async">
+			<figure class="checkout-case__screen checkout-case__result checkout-case__live" data-live="https://launch-setup-12791404.figma.site/checkout" data-live-title="Interactive prototype of the new checkout">
+				<div class="checkout-case__live-phone">
+					<div class="checkout-case__live-screen">
+						<img src="/assets/images/checkout/checkout-live.webp" alt="New Coach checkout on an iPhone: the order total, Apple Pay express checkout, the delivery form, and one line with the delivery date and free shipping" width="804" height="1624" loading="lazy" decoding="async">
+					</div>
+					<img class="checkout-case__live-frame" src="/assets/images/checkout/phone-frame.webp" alt="" width="1338" height="2463" loading="lazy" decoding="async">
+					<button class="checkout-case__live-start" type="button" data-live-start hidden>
+						<span class="type-cta" data-live-label>Try the checkout</span>
+					</button>
+				</div>
 				<figcaption class="type-body">New checkout page</figcaption>
 			</figure>
 		</section>
+
+		<script>
+		// The clips. Each plays from its first frame when it comes
+		// into view and stops when it leaves.
+		(function () {
+			if (!("IntersectionObserver" in window)) return;
+			var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+			var seen = new IntersectionObserver(function (entries) {
+				entries.forEach(function (entry) {
+					var video = entry.target;
+					video.inView = entry.isIntersecting;
+					if (!video.inView) return video.pause();
+					if (reduce.matches) return;
+					try { video.currentTime = 0; } catch (e) {}
+					var pending = video.play();
+					if (pending && pending.catch) pending.catch(function () {});
+				});
+			}, { threshold: 0.5 });
+			document.querySelectorAll("[data-demo]").forEach(function (video) {
+				// The case window starts every video when it opens
+				video.addEventListener("play", function () {
+					if (!video.inView) video.pause();
+				});
+				seen.observe(video);
+			});
+		})();
+		</script>
+
+		<script>
+		// Puts the prototype in the phone when it is asked for, then fades the
+		// still away and hands it the keyboard.
+		(function () {
+			// A scrollbar that takes up room would narrow the page inside, so
+			// the frame grows by its width and the screen clips it
+			function scrollbar() {
+				var probe = document.createElement("div");
+				probe.style.cssText = "position:absolute;visibility:hidden;width:50px;height:50px;overflow:scroll";
+				document.body.appendChild(probe);
+				var size = probe.offsetWidth - probe.clientWidth;
+				probe.remove();
+				return size;
+			}
+
+			document.querySelectorAll("[data-live]").forEach(function (root) {
+				var start = root.querySelector("[data-live-start]");
+				var label = root.querySelector("[data-live-label]");
+				var screen = root.querySelector(".checkout-case__live-screen");
+				start.hidden = false;
+
+				start.addEventListener("click", function (event) {
+					// A click from the keyboard; a finger should not raise one
+					var typed = event.detail === 0;
+					if (root.hasAttribute("data-loading")) return;
+					root.setAttribute("data-loading", "");
+					label.textContent = "Loading…";
+					var frame = document.createElement("iframe");
+					frame.title = root.getAttribute("data-live-title");
+					frame.style.setProperty("--live-bar", scrollbar() + "px");
+					frame.addEventListener("load", function () {
+						// The page draws itself a moment after it loads
+						setTimeout(function () {
+							root.setAttribute("data-ready", "");
+							start.hidden = true;
+							if (typed) frame.focus();
+						}, 900);
+					});
+					frame.src = root.getAttribute("data-live");
+					screen.insertBefore(frame, screen.firstChild);
+				});
+			});
+		})();
+		</script>
 	</div>
 </article>

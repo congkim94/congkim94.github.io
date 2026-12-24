@@ -112,37 +112,30 @@
 	clip-path: inset(0.62% 0.93% 0 round 14px 14px 0 0);
 }
 
-// The old checkout's three steps in one panel. On a phone they keep a
+// The old checkout's three steps in one panel, each in its phone. The renders
+// carry a clear margin, so they overlap by some of it. On a phone they keep a
 // readable size and swipe sideways.
 .case-study__panel--steps {
-	gap: 24px;
-	padding: 32px 32px 0;
+	padding: 4px 20px;
 
 	img {
 		flex: 1 1 0;
 		width: 0;
-		border-radius: 10px 10px 0 0;
+		margin: 0 -10px;
 	}
 
 	@include phone {
 		justify-content: flex-start;
-		gap: 16px;
-		padding: 24px 24px 0;
+		padding: 4px 0;
 		overflow-x: auto;
 		scroll-snap-type: x proximity;
-		scroll-padding: 24px;
 		scrollbar-width: none;
 
 		img {
-			flex: 0 0 220px;
-			scroll-snap-align: start;
+			flex: 0 0 270px;
+			scroll-snap-align: center;
 		}
 	}
-}
-
-// One piece of interface rather than a screen
-.case-study__panel--part img {
-	border-radius: 12px;
 }
 
 // The page as it works, in a phone on a panel of its own
