@@ -192,43 +192,6 @@
 	}
 }
 
-// What the marks on the old page point to, on the study's two columns
-.checkout-case__marks {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 12px 24px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-
-	@include phone {
-		grid-template-columns: 1fr;
-	}
-
-	li {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		margin: 0;
-	}
-
-	p {
-		margin: 0;
-	}
-
-	// The same badge as on the page
-	span {
-		display: grid;
-		flex: none;
-		place-items: center;
-		width: 28px;
-		height: 28px;
-		border-radius: 50%;
-		background: #c9343a;
-		color: #fff;
-	}
-}
-
 // Phone screens, treated like the AE phones.
 .checkout-case__screen {
 	display: flex;
