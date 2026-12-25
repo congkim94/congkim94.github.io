@@ -208,6 +208,11 @@
 	var minutes = nowMinutes();
 	var followingClock = true;
 
+	// A previewed time lasts while the page is in use. Left alone this long, the page
+	// goes back to the real time.
+	var IDLE_MS = 10 * 60 * 1000;
+	var lastUsed = Date.now();
+
 	function stop(hour, theme, label, colors) {
 		return { h: hour, theme: theme, label: label, colors: colors };
 	}
@@ -230,6 +235,21 @@
 	// between two neighbors. When we know where the visitor is, those bands
 	// follow today's sunrise and sunset instead of fixed hours.
 	var solar = null;
+	var place = null;
+	var solarDay = "";
+
+	// A tab can stay open past midnight, or cross a time zone. Returns true when the
+	// sun times were worked out again.
+	function refreshSun() {
+		if (!place) return false;
+		var now = new Date();
+		var key = now.toDateString() + now.getTimezoneOffset();
+		if (key === solarDay) return false;
+		solarDay = key;
+		solar = sunTimes(now, place.lat, place.lon);
+		paintTrack();
+		return true;
+	}
 
 	function sample(totalMinutes) {
 		var named = nameFor(wrap(totalMinutes));
@@ -635,7 +655,8 @@
 		minutes = wrap(totalMinutes);
 		var theme = sample(minutes);
 		syncControls(theme);
-		if (!shownTheme || shownTheme === theme.theme || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+		// A hidden page draws no frames, so a fade would never finish there.
+		if (document.hidden || !shownTheme || shownTheme === theme.theme || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			tween += 1;
 			if (anim) cancelAnimationFrame(anim);
 			anim = 0;
@@ -646,22 +667,62 @@
 	}
 
 	apply(minutes, false);
-	locate().then(function (place) {
-		if (!place || !followingClock) return;
-		var times = sunTimes(new Date(), place.lat, place.lon);
-		if (!times) return;
-		solar = times;
-		paintTrack();
-		apply(nowMinutes(), false);
+	locate().then(function (found) {
+		if (!found) return;
+		place = found;
+		if (!followingClock) return;
+		if (refreshSun()) apply(nowMinutes(), false);
 	});
-	window.setInterval(function () {
+
+	function followIfIdle() {
+		if (!followingClock && Date.now() - lastUsed >= IDLE_MS) followingClock = true;
+	}
+
+	function tick() {
+		followIfIdle();
 		if (!followingClock) {
 			syncNowMark();
 			return;
 		}
+		var sunMoved = refreshSun();
 		var next = nowMinutes();
-		if (next !== minutes) apply(next, false);
-	}, 15000);
+		if (sunMoved || next !== minutes) apply(next, false);
+	}
+	window.setInterval(tick, 15000);
+
+	// Phones freeze a page in the background, timers and fades included. Coming back
+	// goes straight to the right theme, and drops any fade that was cut off.
+	function catchUp() {
+		if (document.hidden) return;
+		followIfIdle();
+		if (!followingClock) {
+			syncNowMark();
+			return;
+		}
+		refreshSun();
+		minutes = nowMinutes();
+		var theme = sample(minutes);
+		syncControls(theme);
+		tween += 1;
+		cancelAnimationFrame(anim);
+		anim = 0;
+		commit(theme);
+	}
+	document.addEventListener("visibilitychange", catchUp);
+	window.addEventListener("pageshow", function (event) {
+		if (event.persisted) catchUp();
+	});
+
+	// A computer can wake from sleep without the page ever counting as hidden, so the
+	// first move after a gap checks the time too.
+	function used() {
+		var now = Date.now();
+		if (now - lastUsed >= 15000) tick();
+		lastUsed = now;
+	}
+	["pointerdown", "pointermove", "keydown", "scroll"].forEach(function (type) {
+		window.addEventListener(type, used, { passive: true, capture: true });
+	});
 
 	window.ovalDayMount = function () {
 		var scrub = document.querySelector("[data-day-scrub]");
