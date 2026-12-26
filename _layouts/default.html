@@ -7,7 +7,11 @@
     <title>Cong Kim</title>
     <link href="/assets/stylesheets/main.css?v=497" rel="stylesheet">
     {% if page.oval or page.gate or page.day or page.split %}
-    <script src="/assets/javascripts/home-day.js?v=69"></script>
+    <script src="/assets/javascripts/home-day.js?v=70"></script>
+    <style>
+      /* Theme color from the first paint, before the script reaches body. */
+      html, body.site-v2 { background-color: var(--day-page, #fcfcfc); }
+    </style>
     {% endif %}
     {% if page.legacy %}
     <meta name="robots" content="noindex">
@@ -16,7 +20,9 @@
     {% else %}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:GRAD,ROND,opsz,slnt,wdth,wght@0..100,0..100,6..144,-10..0,25..151,1..1000&display=swap">
+    {% comment %} Loads without holding back the first paint, which stays white until then. {% endcomment %}
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:GRAD,ROND,opsz,slnt,wdth,wght@0..100,0..100,6..144,-10..0,25..151,1..1000&display=swap" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:GRAD,ROND,opsz,slnt,wdth,wght@0..100,0..100,6..144,-10..0,25..151,1..1000&display=swap"></noscript>
     {% endif %}
     <link rel="icon" type="image/png" href="/favicon.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
