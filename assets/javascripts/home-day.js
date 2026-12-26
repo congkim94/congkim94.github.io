@@ -238,6 +238,76 @@
 	var place = null;
 	var solarDay = "";
 
+	// A city for each common time zone. On a first visit it stands in for the visitor's
+	// location, so the first color painted is already close to their own sunset.
+	var ZONE_CITIES = {
+		"America/New_York": [40.7, -74],
+		"America/Detroit": [42.3, -83],
+		"America/Toronto": [43.7, -79.4],
+		"America/Chicago": [41.9, -87.6],
+		"America/Denver": [39.7, -105],
+		"America/Phoenix": [33.4, -112.1],
+		"America/Los_Angeles": [34.1, -118.2],
+		"America/Vancouver": [49.3, -123.1],
+		"America/Anchorage": [61.2, -149.9],
+		"Pacific/Honolulu": [21.3, -157.9],
+		"America/Halifax": [44.6, -63.6],
+		"America/Mexico_City": [19.4, -99.1],
+		"America/Bogota": [4.7, -74.1],
+		"America/Lima": [-12, -77],
+		"America/Sao_Paulo": [-23.6, -46.6],
+		"America/Argentina/Buenos_Aires": [-34.6, -58.4],
+		"America/Santiago": [-33.4, -70.7],
+		"Europe/London": [51.5, -0.1],
+		"Europe/Dublin": [53.3, -6.3],
+		"Europe/Lisbon": [38.7, -9.1],
+		"Europe/Madrid": [40.4, -3.7],
+		"Europe/Paris": [48.9, 2.4],
+		"Europe/Brussels": [50.9, 4.4],
+		"Europe/Amsterdam": [52.4, 4.9],
+		"Europe/Berlin": [52.5, 13.4],
+		"Europe/Zurich": [47.4, 8.5],
+		"Europe/Rome": [41.9, 12.5],
+		"Europe/Vienna": [48.2, 16.4],
+		"Europe/Prague": [50.1, 14.4],
+		"Europe/Copenhagen": [55.7, 12.6],
+		"Europe/Stockholm": [59.3, 18.1],
+		"Europe/Oslo": [59.9, 10.8],
+		"Europe/Helsinki": [60.2, 24.9],
+		"Europe/Warsaw": [52.2, 21],
+		"Europe/Athens": [38, 23.7],
+		"Europe/Istanbul": [41, 29],
+		"Europe/Kiev": [50.5, 30.5],
+		"Europe/Kyiv": [50.5, 30.5],
+		"Europe/Moscow": [55.8, 37.6],
+		"Africa/Cairo": [30, 31.2],
+		"Africa/Lagos": [6.5, 3.4],
+		"Africa/Nairobi": [-1.3, 36.8],
+		"Africa/Johannesburg": [-26.2, 28],
+		"Asia/Jerusalem": [31.8, 35.2],
+		"Asia/Dubai": [25.2, 55.3],
+		"Asia/Karachi": [24.9, 67],
+		"Asia/Kolkata": [22.6, 77.2],
+		"Asia/Calcutta": [22.6, 77.2],
+		"Asia/Dhaka": [23.8, 90.4],
+		"Asia/Bangkok": [13.8, 100.5],
+		"Asia/Ho_Chi_Minh": [10.8, 106.7],
+		"Asia/Saigon": [10.8, 106.7],
+		"Asia/Jakarta": [-6.2, 106.8],
+		"Asia/Singapore": [1.4, 103.8],
+		"Asia/Manila": [14.6, 121],
+		"Asia/Hong_Kong": [22.3, 114.2],
+		"Asia/Shanghai": [31.2, 121.5],
+		"Asia/Taipei": [25, 121.6],
+		"Asia/Seoul": [37.6, 127],
+		"Asia/Tokyo": [35.7, 139.7],
+		"Australia/Perth": [-32, 115.9],
+		"Australia/Brisbane": [-27.5, 153],
+		"Australia/Sydney": [-33.9, 151.2],
+		"Australia/Melbourne": [-37.8, 145],
+		"Pacific/Auckland": [-36.8, 174.8],
+	};
+
 	// A tab can stay open past midnight, or cross a time zone. Returns true when the
 	// sun times were worked out again.
 	function refreshSun() {
@@ -666,13 +736,13 @@
 		fadeTo(theme);
 	}
 
+	// The theme is settled before the first paint and never corrected in front of the
+	// visitor. A better location found now is kept for the next page.
+	place = startPlace();
+	sharePlace(place);
+	refreshSun();
 	apply(minutes, false);
-	locate().then(function (found) {
-		if (!found) return;
-		place = found;
-		if (!followingClock) return;
-		if (refreshSun()) apply(nowMinutes(), false);
-	});
+	locate();
 
 	function followIfIdle() {
 		if (!followingClock && Date.now() - lastUsed >= IDLE_MS) followingClock = true;
@@ -961,18 +1031,19 @@
 	}
 
 	function locate() {
-		var cached = readPlace();
-		if (cached) return Promise.resolve(cached);
-		return grantedCoords().then(function (coords) {
+		try {
+			if (sessionStorage.getItem("oval-day-located")) return;
+		} catch (error) {}
+		grantedCoords().then(function (coords) {
 			if (coords) return rememberPlace(coords);
 			return fetch("https://ipwho.is/", { credentials: "omit" })
 				.then(function (response) { return response.json(); })
 				.then(function (data) {
-					if (!data || data.success === false) return null;
-					if (typeof data.latitude !== "number" || typeof data.longitude !== "number") return null;
-					return rememberPlace({ lat: data.latitude, lon: data.longitude });
+					if (!data || data.success === false) return;
+					if (typeof data.latitude !== "number" || typeof data.longitude !== "number") return;
+					rememberPlace({ lat: data.latitude, lon: data.longitude });
 				});
-		}).catch(function () { return null; });
+		}).catch(function () {});
 	}
 
 	function grantedCoords() {
@@ -989,21 +1060,45 @@
 		}).catch(function () { return null; });
 	}
 
-	function readPlace() {
+	function timeZone() {
 		try {
-			var place = JSON.parse(sessionStorage.getItem("oval-day-place") || "null");
-			if (!place || typeof place.lat !== "number" || typeof place.lon !== "number") return null;
-			return place;
+			return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
 		} catch (error) {
-			return null;
+			return "";
 		}
 	}
 
-	function rememberPlace(place) {
+	// The place from an earlier page, unless the visitor has changed time zone since.
+	function startPlace() {
+		var zone = timeZone();
 		try {
-			sessionStorage.setItem("oval-day-place", JSON.stringify(place));
+			var saved = JSON.parse(localStorage.getItem("oval-day-place") || "null");
+			if (saved && saved.zone === zone && typeof saved.lat === "number" && typeof saved.lon === "number") {
+				return { lat: saved.lat, lon: saved.lon };
+			}
 		} catch (error) {}
-		return place;
+		var city = ZONE_CITIES[zone];
+		return city ? { lat: city[0], lon: city[1] } : null;
+	}
+
+	// The glass panel reads this, so its light and the page's colors use one place.
+	function sharePlace(current) {
+		try {
+			if (current) sessionStorage.setItem("oval-day-place", JSON.stringify(current));
+			else sessionStorage.removeItem("oval-day-place");
+		} catch (error) {}
+	}
+
+	// Rounded to about 10 km, which moves sunset by less than a minute.
+	function rememberPlace(coords) {
+		try {
+			localStorage.setItem("oval-day-place", JSON.stringify({
+				lat: Math.round(coords.lat * 10) / 10,
+				lon: Math.round(coords.lon * 10) / 10,
+				zone: timeZone(),
+			}));
+			sessionStorage.setItem("oval-day-located", "1");
+		} catch (error) {}
 	}
 
 	function contrastHex(a, b) {
