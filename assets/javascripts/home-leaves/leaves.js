@@ -34,6 +34,7 @@ const rays = (all, sites) => `
 uniform sampler2D uMap; // the tree
 uniform vec2 uRoot, uUp; // css px: the foot of the tree, and where one leaf's length up its stem falls
 uniform float uWind, uLeaf, uSnow; // uLeaf: one leaf's length across, in css px; uSnow: 0 when it is clear, 1 when it snows
+const float FLAKE = 0.62; // how dark a flake is. Blurred, it comes out like the snow on the tree.
 vec4 a, b, c, d, e; // the part being drawn, see grow()
 void read(int i) {
 	ivec2 at = ivec2((i % ${ROW}) * ${TEXELS}, i / ${ROW});
@@ -172,8 +173,8 @@ void main() {
 		weigh();
 		vec2 to = sway(snowAt(vec2(0.5, 1.0), lies));
 		to += vec2(blown(uTime) - blown(uTime + wait), wait * mix(1.9, 2.7, chance(id, 1.0))) + flitting(id) * min(wait * 0.7, 1.0);
-		at = onWall(to + flakeAt(g, id, mix(0.17, 0.27, chance(id, 2.0))));
-		vHue = vec3(0.95 * uSnow, 0.0, 0.0); // close to the wall, so it can be followed down
+		at = onWall(to + flakeAt(g, id, mix(0.22, 0.33, chance(id, 2.0))));
+		vHue = vec3(FLAKE * uSnow, 0.0, 0.0); // close to the wall, so it can be followed down
 	} else { // a flake that misses the tree. It leaves at one edge and comes back at the other.
 		float id = float(i - ${all + 2 * sites}) + 0.5;
 		float far = chance(id, 3.0);
@@ -181,8 +182,8 @@ void main() {
 		at.y = mod(chance(id, 1.0) * room.y - uTime * mix(1.9, 2.9, chance(id, 2.0)) * uUp.y, room.y) - 40.0;
 		at.x = chance(id, 4.0) * room.x + at.y * uUp.x / uUp.y + (blown(uTime) + flitting(id).x) * uLeaf;
 		at.x = mod(at.x, room.x) - 40.0;
-		at += flakeAt(g, id, far < 0.8 ? mix(0.16, 0.29, chance(id, 8.0)) : 0.46) * uLeaf;
-		vHue = layer(far < 0.45 ? 0.0 : far < 0.8 ? 1.0 : 2.0) * 0.9 * uSnow;
+		at += flakeAt(g, id, far < 0.8 ? mix(0.2, 0.35, chance(id, 8.0)) : 0.52) * uLeaf;
+		vHue = layer(far < 0.45 ? 0.0 : far < 0.8 ? 1.0 : 2.0) * FLAKE * uSnow;
 	}
 	gl_Position = onPanel(at);
 	vRay = at;
@@ -197,7 +198,7 @@ void main() { color = vec4(vHue, vPass); }`;
 
 const glass = `
 uniform vec3 uThick; // how much sun each distance holds back
-const float SNOW = 0.36; // and the snow on the tree
+const float SNOW = 0.48; // and the snow on the tree, the same as a flake in the air
 void find(vec2 at) {}
 float shadowAt(vec2 at) {
 	vec2 uv = at / uPanel;
