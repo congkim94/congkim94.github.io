@@ -1,6 +1,10 @@
 // Time-of-day themes for the oval homepage. Noon is the original daytime
 // palette. Each theme holds, and the slider blends it into the next one as
 // the thumb crosses the boundary.
+//
+// The weather where the visitor is can change them too. Snow has its own six themes.
+// Rain is noticed (data-weather="rain") but has no themes yet, so it looks like a clear
+// day. To see one whatever the weather, add ?weather=snow, rain or clear to the address.
 (function () {
 	// The page and the cards take the hue of the left panel at each time: rose peach at
 	// sunrise, apricot at sunset, violet at dusk, indigo at night. The panel stays the
@@ -201,6 +205,120 @@
 		if (item.h >= 5) PALETTE[item.theme] = item.colors;
 	});
 
+	// The same hours under snow cloud. The sun is spread over the whole sky, so there is no
+	// gold in it: morning is pearl with a trace of rose, midday a cool white, late afternoon a
+	// dim blue gray, and dusk turns blue early. A snowy night is brighter than a clear
+	// one, because cloud and ground both hand the light back.
+	var SNOW = {
+		dawn: {
+			page: "#1b2733",
+			sky: "#14202b",
+			ink: "#eaf0f5",
+			muted: "#a3b1be",
+			clock: "#bccad6",
+			tile: "#36475a",
+			onTile: "#f3f7fa",
+			onTileMuted: "#d3dde6",
+			paper: "#2f4152",
+			paperB: "#4a5f73",
+			warmth: "#66798a",
+			paperD: "#24333f",
+			highlight: "#5b7389",
+		},
+		sunrise: {
+			page: "#f6f4f6",
+			sky: "#dfdae1",
+			ink: "#26252b",
+			muted: "#666270",
+			clock: "#6b6076",
+			tile: "#e7e3e9",
+			onTile: "#26252b",
+			onTileMuted: "#605c69",
+			paper: "#e6e0e8",
+			paperB: "#d9d3df",
+			warmth: "#e3cdd2",
+			paperD: "#cfcad8",
+			highlight: "#f0e4e6",
+		},
+		noon: {
+			page: "#f9fbfc",
+			sky: "#f9fbfc",
+			ink: "#23282d",
+			muted: "#66707a",
+			clock: "#566a7d",
+			tile: "#e8edf1",
+			onTile: "#23282d",
+			onTileMuted: "#59636d",
+			paper: "#e4ebf1",
+			paperB: "#d6e0e9",
+			warmth: "#c3d1de",
+			paperD: "#ccd8e2",
+			highlight: "#f1f6fa",
+		},
+		sunset: {
+			page: "#ebeef2",
+			sky: "#cdd3dc",
+			ink: "#24272d",
+			muted: "#5b636e",
+			clock: "#586374",
+			tile: "#d9dee5",
+			onTile: "#24272d",
+			onTileMuted: "#525a65",
+			paper: "#d5dbe3",
+			paperB: "#c4ccd8",
+			warmth: "#d8c6cd",
+			paperD: "#b5bfcc",
+			highlight: "#e5e6ec",
+		},
+		dusk: {
+			page: "#222938",
+			sky: "#1b1f2e",
+			ink: "#f1f3f9",
+			muted: "#b6bccd",
+			clock: "#c3cade",
+			tile: "#3b455a",
+			onTile: "#f5f7fb",
+			onTileMuted: "#d5dae7",
+			paper: "#3a4159",
+			paperB: "#5f6884",
+			warmth: "#7f7f99",
+			paperD: "#2e3449",
+			highlight: "#6d7696",
+		},
+		evening: {
+			page: "#1a1e27",
+			sky: "#151820",
+			ink: "#f3f5f8",
+			muted: "#b3bbc6",
+			clock: "#b8c1cd",
+			tile: "#373e4d",
+			onTile: "#f3f5f8",
+			onTileMuted: "#d2d8e0",
+			paper: "#2a3140",
+			paperB: "#8d99ab",
+			warmth: "#77869a",
+			paperD: "#212733",
+			highlight: "#4e5b70",
+		},
+	};
+	var WEATHERS = { snow: SNOW };
+
+	// "clear", "rain" or "snow". Clear is also the answer when the weather is not known.
+	var weather = "clear";
+	var ASK_MS = 15 * 60 * 1000; // from one look at the weather to the next
+	var KEEP_MS = 60 * 60 * 1000; // how long an answer is good enough to open a page with
+	var known = null; // where the visitor really is. A city standing in for them has its own weather.
+	var asked = 0; // when the weather was last looked up
+
+	function paletteFor(theme) {
+		return (WEATHERS[weather] || PALETTE)[theme];
+	}
+
+	// The orb on the password page is a photograph at midday, in midday's own colors.
+	function stillFor(theme) {
+		return theme === "noon" && !WEATHERS[weather] ? 1 : 0;
+	}
+
 	try {
 		sessionStorage.removeItem("oval-day-minutes");
 	} catch (error) {}
@@ -323,7 +441,7 @@
 
 	function sample(totalMinutes) {
 		var named = nameFor(wrap(totalMinutes));
-		return themeResult(totalMinutes, named, PALETTE[named.theme], named.theme === "noon" ? 1 : 0);
+		return themeResult(totalMinutes, named, paletteFor(named.theme), stillFor(named.theme));
 	}
 
 	function themeResult(totalMinutes, named, colors, still) {
@@ -331,14 +449,14 @@
 			minutes: totalMinutes,
 			theme: named.theme,
 			label: named.label,
+			weather: weather,
 			colors: colors,
 			still: String(still),
 		};
 	}
 
 	function isLightDark(from, to) {
-		if (!PALETTE[from] || !PALETTE[to]) return false;
-		return Math.abs(hexToLab(PALETTE[from].page)[0] - hexToLab(PALETTE[to].page)[0]) > 0.35;
+		return Math.abs(hexToLab(from.page)[0] - hexToLab(to.page)[0]) > 0.35;
 	}
 
 	// Whole themes, in the order the sky actually changes.
@@ -434,7 +552,7 @@
 				start: start,
 				end: end,
 				theme: cuts[i].theme,
-				color: PALETTE[cuts[i].theme].page
+				color: paletteFor(cuts[i].theme).page
 			});
 		}
 		var stops = [segments[0].color + " 0%"];
@@ -504,6 +622,7 @@
 		root.style.setProperty("--day-highlight", colors.highlight);
 		root.style.setProperty("--day-still", theme.still);
 		root.dataset.timeOfDay = theme.theme;
+		root.dataset.weather = theme.weather;
 		root.style.colorScheme = hexToLab(colors.page)[0] < 0.45 ? "dark" : "light";
 
 		var detail = {
@@ -565,6 +684,9 @@
 
 	var shown = null;
 	var shownTheme = null;
+	var shownWeather = null;
+	var shownPalette = null; // the last whole theme on screen, not a mix of two
+	var shownStill = 0;
 	var shownSun = null;
 	var fadeTarget = null;
 	var anim = 0;
@@ -681,32 +803,40 @@
 		paint(theme);
 		shown = theme.colors;
 		shownTheme = theme.theme;
+		shownWeather = theme.weather;
+		shownPalette = theme.colors;
+		shownStill = Number(theme.still);
 		fadeTarget = null;
 		paintSky(sunFor(theme.theme), !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 	}
 
 	// Crossing a boundary eases from the theme on screen to the next real
 	// palette. The mix is only the animation, so letting go never lands on
-	// a color that isn't one of the themes.
+	// a color that isn't one of the themes. A change of weather takes its time.
 	function fadeTo(theme) {
-		if (fadeTarget === theme.theme && anim) return;
+		var target = theme.weather + " " + theme.theme;
+		if (fadeTarget === target && anim) return;
 		var fromTheme = shownTheme;
 		var fromColors = shown;
 		var toColors = theme.colors;
-		var crossing = isLightDark(fromTheme, theme.theme);
+		var fromPalette = shownPalette;
+		var fromStill = shownStill;
+		var toStill = Number(theme.still);
+		var crossing = isLightDark(fromPalette, toColors);
+		var long = shownWeather === theme.weather ? 680 : 1800;
 		var fromSun = shownSun == null ? sunFor(fromTheme) : shownSun;
 		var toSun = sunFor(theme.theme);
 		var id = ++tween;
 		var start = performance.now();
-		fadeTarget = theme.theme;
+		fadeTarget = target;
 		if (anim) cancelAnimationFrame(anim);
 		function frame(now) {
 			if (id !== tween) return;
-			var t = Math.min(1, (now - start) / 680);
+			var t = Math.min(1, (now - start) / long);
 			var eased = smootherstep(t);
 			var colors = mixColors(fromColors, toColors, eased, crossing);
-			if (crossing) colors = readableText(PALETTE[fromTheme], toColors, colors);
-			var still = theme.theme === "noon" ? eased : fromTheme === "noon" ? 1 - eased : 0;
+			if (crossing) colors = readableText(fromPalette, toColors, colors);
+			var still = lerp(fromStill, toStill, eased);
 			shown = colors;
 			paint(themeResult(minutes, { theme: theme.theme, label: theme.label }, colors, still));
 			if (fromSun !== toSun) paintSky(fromSun + (toSun - fromSun) * eased, true);
@@ -726,7 +856,7 @@
 		var theme = sample(minutes);
 		syncControls(theme);
 		// A hidden page draws no frames, so a fade would never finish there.
-		if (document.hidden || !shownTheme || shownTheme === theme.theme || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+		if (document.hidden || !shownTheme || (shownTheme === theme.theme && shownWeather === theme.weather) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			tween += 1;
 			if (anim) cancelAnimationFrame(anim);
 			anim = 0;
@@ -736,19 +866,22 @@
 		fadeTo(theme);
 	}
 
-	// The theme is settled before the first paint and never corrected in front of the
-	// visitor. A better location found now is kept for the next page.
+	// The time of day is settled before the first paint and never corrected in front of the
+	// visitor. A better location found now is kept for the next page. The weather has to be
+	// asked for, so on a first visit it eases in once the answer is here.
 	place = startPlace();
 	sharePlace(place);
 	refreshSun();
+	weather = startWeather();
 	apply(minutes, false);
-	locate();
+	locate().then(checkWeather);
 
 	function followIfIdle() {
 		if (!followingClock && Date.now() - lastUsed >= IDLE_MS) followingClock = true;
 	}
 
 	function tick() {
+		checkWeather();
 		followIfIdle();
 		if (!followingClock) {
 			syncNowMark();
@@ -764,6 +897,7 @@
 	// goes straight to the right theme, and drops any fade that was cut off.
 	function catchUp() {
 		if (document.hidden) return;
+		checkWeather();
 		followIfIdle();
 		if (!followingClock) {
 			syncNowMark();
@@ -1032,9 +1166,9 @@
 
 	function locate() {
 		try {
-			if (sessionStorage.getItem("oval-day-located")) return;
+			if (sessionStorage.getItem("oval-day-located")) return Promise.resolve();
 		} catch (error) {}
-		grantedCoords().then(function (coords) {
+		return grantedCoords().then(function (coords) {
 			if (coords) return rememberPlace(coords);
 			return fetch("https://ipwho.is/", { credentials: "omit" })
 				.then(function (response) { return response.json(); })
@@ -1068,13 +1202,69 @@
 		}
 	}
 
+	// ---- the weather
+
+	// The weather codes of the World Meteorological Organization, as Open-Meteo sends them.
+	function weatherFrom(code) {
+		if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
+		if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) return "rain";
+		return "clear";
+	}
+
+	// ?weather=snow shows the snow whatever the weather, to check it by eye.
+	function chosenWeather() {
+		var match = /[?&]weather=(snow|rain|clear)\b/.exec(location.search);
+		return match ? match[1] : null;
+	}
+
+	function spot(at) {
+		return at.lat.toFixed(1) + "," + at.lon.toFixed(1);
+	}
+
+	// A recent answer for this place, so the next page opens in the right colors.
+	function startWeather() {
+		if (chosenWeather()) return chosenWeather();
+		try {
+			var saved = JSON.parse(localStorage.getItem("oval-day-weather") || "null");
+			var age = saved ? Date.now() - saved.at : -1;
+			if (known && age >= 0 && age < KEEP_MS && saved.spot === spot(known)) {
+				asked = saved.at;
+				return saved.weather;
+			}
+		} catch (error) {}
+		return "clear";
+	}
+
+	function checkWeather() {
+		if (!known || chosenWeather() || document.hidden || Date.now() - asked < ASK_MS) return;
+		asked = Date.now();
+		var here = spot(known);
+		var at = here.split(",");
+		fetch("https://api.open-meteo.com/v1/forecast?latitude=" + at[0] + "&longitude=" + at[1] + "&current=weather_code", { credentials: "omit" })
+			.then(function (response) { return response.json(); })
+			.then(function (data) {
+				var code = data && data.current && data.current.weather_code;
+				if (typeof code !== "number" || here !== spot(known)) return;
+				var next = weatherFrom(code);
+				try {
+					localStorage.setItem("oval-day-weather", JSON.stringify({ weather: next, at: Date.now(), spot: here }));
+				} catch (error) {}
+				if (next === weather) return;
+				weather = next;
+				paintTrack();
+				apply(minutes, false);
+			})
+			.catch(function () {});
+	}
+
 	// The place from an earlier page, unless the visitor has changed time zone since.
 	function startPlace() {
 		var zone = timeZone();
 		try {
 			var saved = JSON.parse(localStorage.getItem("oval-day-place") || "null");
 			if (saved && saved.zone === zone && typeof saved.lat === "number" && typeof saved.lon === "number") {
-				return { lat: saved.lat, lon: saved.lon };
+				known = { lat: saved.lat, lon: saved.lon };
+				return known;
 			}
 		} catch (error) {}
 		var city = ZONE_CITIES[zone];
@@ -1091,10 +1281,13 @@
 
 	// Rounded to about 10 km, which moves sunset by less than a minute.
 	function rememberPlace(coords) {
+		var found = { lat: Math.round(coords.lat * 10) / 10, lon: Math.round(coords.lon * 10) / 10 };
+		if (!known || spot(known) !== spot(found)) asked = 0;
+		known = found;
 		try {
 			localStorage.setItem("oval-day-place", JSON.stringify({
-				lat: Math.round(coords.lat * 10) / 10,
-				lon: Math.round(coords.lon * 10) / 10,
+				lat: found.lat,
+				lon: found.lon,
 				zone: timeZone(),
 			}));
 			sessionStorage.setItem("oval-day-located", "1");

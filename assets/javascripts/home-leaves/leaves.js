@@ -1,4 +1,5 @@
-// The window with nothing in it but the shadow of a tree outside, in falling snow.
+// The window with nothing in it but the shadow of a tree outside, and of snow when it is
+// snowing where the visitor is (home-day.js finds out).
 //
 // The tree is grown once, in three dimensions: a stem, boughs around it, twigs along
 // them, and leaves that face every way. What falls on the wall is its shadow, so a leaf
@@ -14,12 +15,12 @@
 // Wind comes in slow gusts. It leans the stem, sways the boughs, swings the twigs and
 // turns the leaves, each a little later than the last.
 //
-// The same wind carries the snow. Some flakes fall past. The others each have a leaf or a
+// When it snows, the same wind carries it. Some flakes fall past. The others each have a leaf or a
 // branch under them: they land on it, and what lies there grows by that much. Snow scatters
 // the light through it, so it falls paler than the leaf it lies on. When a leaf holds all
 // it can, the next flake to land sends it sliding off, and it starts again.
 
-import { clamp } from "./scene.js?v=4";
+import { clamp } from "./scene.js?v=5";
 import { lightAt, today } from "./sun.js?v=1";
 
 const TEXELS = 5; // numbers per leaf, in fours
@@ -32,7 +33,7 @@ const FULL = 7; // flakes a leaf can hold before they slide off
 const rays = (all, sites) => `
 uniform sampler2D uMap; // the tree
 uniform vec2 uRoot, uUp; // css px: the foot of the tree, and where one leaf's length up its stem falls
-uniform float uWind, uLeaf; // uLeaf: one leaf's length across, in css px
+uniform float uWind, uLeaf, uSnow; // uLeaf: one leaf's length across, in css px; uSnow: 0 when it is clear, 1 when it snows
 vec4 a, b, c, d, e; // the part being drawn, see grow()
 void read(int i) {
 	ivec2 at = ivec2((i % ${ROW}) * ${TEXELS}, i / ${ROW});
@@ -65,7 +66,7 @@ vec2 sway(vec2 p) {
 		float loose = d.z > 1.5 ? 2.2 : 1.0; // the branch that reaches out catches more of it
 		p = pivot + spin(gust(pivot, 0.1) * uWind * loose * (0.013 * sin(uTime * 1.9 + d.y) + 0.006 * sin(uTime * 3.4 + d.y * 2.0) - 0.006)) * (p - pivot);
 	}
-	p.y -= 0.0045 * p.x * p.x; // the boughs hang a little under the snow
+	p.y -= uSnow * 0.0045 * p.x * p.x; // the boughs hang a little under the snow
 	float up = max(p.y, 0.0) / ${TALL.toFixed(1)};
 	p.x += up * up * uWind * gust(vec2(0.0), 0.0) * (0.1 + 0.09 * sin(uTime * 1.45) + 0.04 * sin(uTime * 2.6 + 1.0));
 	return p;
@@ -84,6 +85,8 @@ void weigh() {
 	wait = e.y - since;
 	lies = flakes < 0.5 ? 0.0 : mix(heap(flakes - 1.0), heap(flakes), smoothstep(0.0, 0.5, since));
 	slid = flakes < 0.5 ? heap(${(FULL - 1).toFixed(1)}) : 0.0;
+	lies *= uSnow;
+	slid *= uSnow;
 	if (e.x <= 0.0) lies = slid = 0.0;
 }
 
@@ -170,7 +173,7 @@ void main() {
 		vec2 to = sway(snowAt(vec2(0.5, 1.0), lies));
 		to += vec2(blown(uTime) - blown(uTime + wait), wait * mix(1.9, 2.7, chance(id, 1.0))) + flitting(id) * min(wait * 0.7, 1.0);
 		at = onWall(to + flakeAt(g, id, mix(0.17, 0.27, chance(id, 2.0))));
-		vHue = vec3(0.95, 0.0, 0.0); // close to the wall, so it can be followed down
+		vHue = vec3(0.95 * uSnow, 0.0, 0.0); // close to the wall, so it can be followed down
 	} else { // a flake that misses the tree. It leaves at one edge and comes back at the other.
 		float id = float(i - ${all + 2 * sites}) + 0.5;
 		float far = chance(id, 3.0);
@@ -179,7 +182,7 @@ void main() {
 		at.x = chance(id, 4.0) * room.x + at.y * uUp.x / uUp.y + (blown(uTime) + flitting(id).x) * uLeaf;
 		at.x = mod(at.x, room.x) - 40.0;
 		at += flakeAt(g, id, far < 0.8 ? mix(0.16, 0.29, chance(id, 8.0)) : 0.46) * uLeaf;
-		vHue = layer(far < 0.45 ? 0.0 : far < 0.8 ? 1.0 : 2.0) * 0.9;
+		vHue = layer(far < 0.45 ? 0.0 : far < 0.8 ? 1.0 : 2.0) * 0.9 * uSnow;
 	}
 	gl_Position = onPanel(at);
 	vRay = at;
@@ -353,7 +356,8 @@ export const leaves = {
 	dials: { size: ["tree size", 0.6, 2], wind: ["wind", 0, 3] },
 	rays: rays(TREE.length, SITES), land, glass, map,
 	grid: [8, 2],
-	copies: TREE.length + SITES * 2 + PASSING, // the tree, the snow on it, the flakes landing, the flakes passing
+	// The tree. When it snows, also the snow on it, the flakes landing, and the flakes passing.
+	copies: ({ snow }) => (snow < 0.004 ? TREE.length : TREE.length + SITES * 2 + PASSING),
 	empty: true, // nothing to pick up
 	stretch: 0.2,
 	// A real sun would lay the shadows flat by evening and take the tree off the panel, so
@@ -369,14 +373,15 @@ export const leaves = {
 	half: ({ width, text }) => Math.min(width * 0.44, Math.max(text * 0.5, 190)),
 	// How soft each distance falls, in css px: the near side of the crown, its far side,
 	// and the tree behind.
-	soft: ({ round, reach }) => [round * 0.115 * reach, round * 0.23 * reach, round * 0.5 * reach],
-	trace({ size, round, aim, home, reach, look }) {
+	// Through snow cloud the light comes from more of the sky, and all but the nearest blurs more.
+	soft: ({ round, reach, snow }) => [round * 0.115 * reach, round * (0.23 + 0.06 * snow) * reach, round * (0.5 + 0.15 * snow) * reach],
+	trace({ size, round, aim, home, reach, look, snow }) {
 		const slope = aim[0] / aim[1]; // across for each step up, the same for all that stands upright
 		// It stands behind the window, so its shadow starts farther back and crosses the
 		// window's as the light moves.
 		const foot = -1.5 * round;
 		const root = home[0] + size.width * 0.03 + (foot - home[1] + BEHIND * round) * slope;
-		return { uRoot: [root, foot], uUp: [slope * round * reach, round * reach], uLeaf: round, uWind: look.wind };
+		return { uRoot: [root, foot], uUp: [slope * round * reach, round * reach], uLeaf: round, uWind: look.wind, uSnow: snow };
 	},
-	paint: ({ half }) => ({ uSunlit: 0, uThick: [0.94, 0.94, 0.84], uBars: [half * -0.52, half * -0.52], uSill: half * 0.62, uEdge: 1.8 }),
+	paint: ({ half, snow }) => ({ uSunlit: 0, uThick: [0.94, 0.94, 0.84], uBars: [half * -0.52, half * -0.52], uSill: half * 0.62, uEdge: 1.8 + 0.9 * snow }),
 };

@@ -21,6 +21,7 @@ const FPS = 30;
 const MAX_DPR = 2;
 const FINE = 1.5; // light pixels per css pixel, on every screen
 const TURN = 900; // ms, between themes
+const SETTLE = 1600; // ms, for snow to begin or to clear
 const SET_DOWN = 1050; // ms after the page opens, the glass is put down
 const SWAPS = 800; // ms, for the glass to turn from one drawing to the other
 const SWAP = 420; // ms after another piece is picked, it is put down
@@ -36,6 +37,17 @@ const MOOD = {
 	sunset: { lit: "#ffdcba", shade: "#d89a70", light: [1.7, 0.8, 0.2], power: 1.15, dark: 0 },
 	dusk: { lit: "#543e56", shade: "#2f2437", light: [1.85, 0.86, 0.74], power: 0.6, dark: 1 },
 	evening: { lit: "#2f3246", shade: "#191b27", light: [1.02, 1.06, 1.14], power: 0.5, dark: 1 },
+};
+
+// The same wall under snow cloud, to go with the page's colors in home-day.js. The sun comes
+// through thin, so it is paler and bluer, and the shade is not as deep.
+const SNOW = {
+	dawn: { lit: "#3b4d60", shade: "#263544" },
+	sunrise: { lit: "#f4f1f3", shade: "#cccad2" },
+	noon: { lit: "#f8fafc", shade: "#cad3dc" },
+	sunset: { lit: "#e6eaef", shade: "#b7bfcb" },
+	dusk: { lit: "#414b62", shade: "#282f3f" },
+	evening: { lit: "#3b4354", shade: "#222731" },
 };
 
 const BASICS = `
@@ -315,7 +327,8 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 
 	const wanted = () => {
 		const theme = document.documentElement.dataset.timeOfDay;
-		const mood = MOOD[theme] || MOOD.noon;
+		const snow = document.documentElement.dataset.weather === "snow";
+		const mood = { ...(MOOD[theme] || MOOD.noon), ...(snow ? SNOW[theme] || SNOW.noon : null), snow: snow ? 1 : 0 };
 		const minutes = Number(slider ? slider.value : 720);
 		return { ...mood, lit: rgb(mood.lit), shade: rgb(mood.shade), ...piece.sky(minutes) };
 	};
@@ -329,6 +342,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		}
 		const blend = toward(TURN / 4.2, elapsed);
 		for (const key of ["lit", "shade", "light", "power", "dark"]) now[key] = mix(now[key], next[key], blend);
+		now.snow = mix(now.snow, next.snow, toward(SETTLE, elapsed));
 		for (const key of ["lean", "low"]) now[key] = mix(now[key], next[key], toward(140, elapsed));
 
 		const was = [glass.x, glass.y];
@@ -403,7 +417,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		const angle = -now.lean;
 		const aim = [Math.sin(angle), -Math.cos(angle)];
 		const at = [home[0] + glass.x, home[1] + glass.y];
-		return { size, look, glass, aim, angle, at, home, low: now.low, reach: 1 + piece.stretch * now.low, half: piece.half(size), round };
+		return { size, look, glass, aim, angle, at, home, low: now.low, snow: now.snow, reach: 1 + piece.stretch * now.low, half: piece.half(size), round };
 	}
 
 	function draw() {
@@ -441,7 +455,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		gl.useProgram(parts.rays.made);
 		gl.bindVertexArray(parts.grid.array);
 		put(gl, parts.rays, { ...shared, uGrid: piece.grid, uScale: per, uSpread: look.rainbow, ...piece.trace(at) });
-		gl.drawElementsInstanced(gl.TRIANGLES, parts.grid.count, gl.UNSIGNED_INT, 0, piece.copies);
+		gl.drawElementsInstanced(gl.TRIANGLES, parts.grid.count, gl.UNSIGNED_INT, 0, piece.copies(at));
 		gl.disable(gl.BLEND);
 		gl.blendEquation(gl.FUNC_ADD);
 		gl.bindVertexArray(plain);
