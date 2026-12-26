@@ -2343,9 +2343,14 @@ body.home-split .home-split {
 	z-index: 1;
 }
 
-// The lit cloth is a shade deeper than the page, so the clock needs more ink.
+// The lit cloth is a shade deeper than the page, so the clock needs more ink. At sunset the
+// shade of the wall is deeper still, and on tablets and wide screens it reaches the clock.
 .home-split__bar .day-scrub__clock {
 	color: color-mix(in srgb, var(--day-clock) 60%, var(--day-ink));
+
+	html[data-time-of-day="sunset"] & {
+		color: color-mix(in srgb, var(--day-clock) 20%, var(--day-ink));
+	}
 }
 
 .home-split__name,
