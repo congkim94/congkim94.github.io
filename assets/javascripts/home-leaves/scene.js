@@ -195,9 +195,11 @@ void main() {
 
 	// ---- the cloth
 	float calm = mix(1.0, 0.3, smoothstep(uText - 120.0, uText + 40.0, seen.y));
-	float sun = mix(1.0, window_(seen), uWindow * calm);
+	float through = mix(1.0, window_(seen), uWindow); // the sun that comes in here
+	float sun = mix(1.0, through, calm); // the shade is lighter behind the words, so they read well
 	float shadow = shadowAt(seen) * uShadow * (1.0 - 0.25 * uLift);
-	vec3 base = mix(uShade, uLit, sun * (1.0 - shadow));
+	// Only sun that comes in at the window can be held back. There are no shadows in the shade.
+	vec3 base = mix(uShade, uLit, sun - shadow * through);
 	// Where the glass touches the cloth.
 	base *= 1.0 - 0.42 * (1.0 - uLift) * (1.0 - inGlass) * exp(-max(touch(seen), 0.0) / 5.0);
 	float thread = weave(seen) * uCloth * mix(1.0, 0.5, inGlass);

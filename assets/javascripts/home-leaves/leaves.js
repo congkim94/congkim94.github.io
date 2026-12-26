@@ -19,7 +19,7 @@
 // the light through it, so it falls paler than the leaf it lies on. When a leaf holds all
 // it can, the next flake to land sends it sliding off, and it starts again.
 
-import { clamp } from "./scene.js?v=2";
+import { clamp } from "./scene.js?v=3";
 import { lightAt, today } from "./sun.js?v=1";
 
 const TEXELS = 5; // numbers per leaf, in fours
