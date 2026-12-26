@@ -11,7 +11,7 @@
 //
 // Set down, it throws loose threads of light, and they draw together into writing.
 
-import { smooth } from "./scene.js?v=3";
+import { smooth } from "./scene.js?v=4";
 import { lightAt, today } from "./sun.js?v=1";
 
 // Half its width, its height as drawn, its thickness seen from above, and how far down the
@@ -277,7 +277,7 @@ export function ripple({ shape, other }) {
 		grid: [256, 128],
 		copies: 5,
 		stretch: STRETCH,
-		blur: 0.8,
+		blur: 0.017, // of its size, how far out of focus the words go in the hand. They can still be read
 		power: 0.42, // the panel dims it: all of it goes through glaze()
 		night: 0.9,
 		lifts: 0.3, // it is a wide sheet, so a little is enough
