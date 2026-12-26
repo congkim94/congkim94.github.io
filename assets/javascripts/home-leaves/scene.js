@@ -91,15 +91,15 @@ uniform float uSigma;
 in vec2 vUv;
 out vec4 color;
 void main() {
-	vec3 sum = texture(uFrom, vUv).rgb;
+	vec4 sum = texture(uFrom, vUv);
 	float total = 1.0;
 	int reach = int(clamp(ceil(uSigma * 2.5), 1.0, 24.0));
 	for (int i = 1; i <= reach; i++) {
 		float w = exp(-0.5 * float(i * i) / (uSigma * uSigma));
-		sum += (texture(uFrom, vUv + uStep * float(i)).rgb + texture(uFrom, vUv - uStep * float(i)).rgb) * w;
+		sum += (texture(uFrom, vUv + uStep * float(i)) + texture(uFrom, vUv - uStep * float(i))) * w;
 		total += 2.0 * w;
 	}
-	color = vec4(sum / total, 1.0);
+	color = sum / total;
 }`;
 
 // The sun is a disc, so what stands in its way far off is blurred by a disc. Two sizes
