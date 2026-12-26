@@ -396,7 +396,9 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		gl.disable(gl.BLEND);
 		gl.bindVertexArray(plain);
 
-		const light = soften(raw, "light", w, h, (0.85 + piece.blur * glass.lift) * per);
+		// Lifted, the glass is too far from the cloth to focus. It is never softer than in the hand.
+		const lost = piece.blur * size.round * Math.min(glass.lift / piece.lifts, 1);
+		const light = soften(raw, "light", w, h, (0.85 + lost) * per);
 		const halo = soften(light, "halo", Math.ceil(w / 5), Math.ceil(h / 5), (22 * per) / 5);
 
 		gl.useProgram(parts.panel.made);
