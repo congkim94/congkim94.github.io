@@ -2,9 +2,8 @@
 // palette. Each theme holds, and the slider blends it into the next one as
 // the thumb crosses the boundary.
 //
-// The weather where the visitor is can change them too. Snow has its own six themes.
-// Rain is noticed (data-weather="rain") but has no themes yet, so it looks like a clear
-// day. To see one whatever the weather, add ?weather=snow, rain or clear to the address.
+// The weather where the visitor is can change them too. Snow and rain each have their own
+// six themes. To see one whatever the weather, add ?weather=snow, rain or clear to the address.
 // The season is noted as well, for the tree on the home page: ?season=winter or green.
 (function () {
 	// The page and the cards take the hue of the left panel at each time: rose peach at
@@ -302,7 +301,103 @@
 			highlight: "#4e5b70",
 		},
 	};
-	var WEATHERS = { snow: SNOW };
+
+	// And under rain cloud. It is thicker than snow cloud and hands nothing back from the
+	// ground, so every hour is darker and nearly gray, with a little of the green of wet
+	// leaves by day. All that is left of sunrise and sunset is a trace of warmth.
+	var RAIN = {
+		dawn: {
+			page: "#1c2528",
+			sky: "#151d20",
+			ink: "#e9eff0",
+			muted: "#a3afb2",
+			clock: "#b9c5c8",
+			tile: "#384448",
+			onTile: "#f2f6f6",
+			onTileMuted: "#cfd9da",
+			paper: "#2f3b3f",
+			paperB: "#495a5d",
+			warmth: "#66777a",
+			paperD: "#232d30",
+			highlight: "#5a6d70",
+		},
+		sunrise: {
+			page: "#ecece8",
+			sky: "#d3d4ce",
+			ink: "#252725",
+			muted: "#555853",
+			clock: "#4a4d44",
+			tile: "#dcddd7",
+			onTile: "#252725",
+			onTileMuted: "#555853",
+			paper: "#d9dad4",
+			paperB: "#cbcdc6",
+			warmth: "#d6cfc4",
+			paperD: "#bcbfb7",
+			highlight: "#e6e4dc",
+		},
+		noon: {
+			page: "#edf0ee",
+			sky: "#edf0ee",
+			ink: "#222725",
+			muted: "#5c6662",
+			clock: "#42544d",
+			tile: "#dbe0dd",
+			onTile: "#222725",
+			onTileMuted: "#515b57",
+			paper: "#d8dedb",
+			paperB: "#c8d0cc",
+			warmth: "#bcc7c0",
+			paperD: "#b9c3be",
+			highlight: "#e6ebe8",
+		},
+		sunset: {
+			page: "#dfe1dc",
+			sky: "#c2c6bf",
+			ink: "#232522",
+			muted: "#4c514a",
+			clock: "#53594f",
+			tile: "#ced1ca",
+			onTile: "#232522",
+			onTileMuted: "#4a4f48",
+			paper: "#c9ccc5",
+			paperB: "#b7bbb3",
+			warmth: "#c5bdb0",
+			paperD: "#a8ada4",
+			highlight: "#d8dad2",
+		},
+		dusk: {
+			page: "#22282b",
+			sky: "#1b2023",
+			ink: "#f0f3f3",
+			muted: "#b3bbbd",
+			clock: "#c2cbcc",
+			tile: "#3b4447",
+			onTile: "#f4f7f7",
+			onTileMuted: "#d3dada",
+			paper: "#394245",
+			paperB: "#5b676a",
+			warmth: "#77807c",
+			paperD: "#2c3437",
+			highlight: "#69767a",
+		},
+		evening: {
+			page: "#181c1d",
+			sky: "#131617",
+			ink: "#f1f4f3",
+			muted: "#afb7b5",
+			clock: "#b6bfbc",
+			tile: "#353c3c",
+			onTile: "#f1f4f3",
+			onTileMuted: "#cfd6d4",
+			paper: "#272d2e",
+			paperB: "#87928f",
+			warmth: "#737f7b",
+			paperD: "#1f2425",
+			highlight: "#4b5654",
+		},
+	};
+	var WEATHERS = { snow: SNOW, rain: RAIN };
 
 	// "clear", "rain" or "snow". Clear is also the answer when the weather is not known.
 	var weather = "clear";

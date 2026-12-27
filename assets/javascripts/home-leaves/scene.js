@@ -18,11 +18,11 @@
 // and how it is sized, moved and lit.
 
 const FPS = 30;
-const FPS_SNOW = 60; // at thirty, small flakes seem to jump from place to place
+const FPS_FALLING = 60; // at thirty, snow and rain seem to jump from place to place
 const MAX_DPR = 2;
 const FINE = 1.5; // light pixels per css pixel, on every screen
 const TURN = 900; // ms, between themes
-const SETTLE = 1600; // ms, for snow to begin or to clear
+const SETTLE = 1600; // ms, for snow or rain to begin or to clear
 const SET_DOWN = 1050; // ms after the page opens, the glass is put down
 const SWAPS = 800; // ms, for the glass to turn from one drawing to the other
 const SWAP = 420; // ms after another piece is picked, it is put down
@@ -50,6 +50,18 @@ const SNOW = {
 	dusk: { lit: "#414b62", shade: "#282f3f" },
 	evening: { lit: "#3b4354", shade: "#222731" },
 };
+
+// And under rain cloud: thicker, so there is less light to tell from shade, and grayer, with a
+// little of the green of wet leaves in it.
+const RAIN = {
+	dawn: { lit: "#38444a", shade: "#212b2f" },
+	sunrise: { lit: "#d9dad5", shade: "#aeb1ab" },
+	noon: { lit: "#dbdfdd", shade: "#aab2af" },
+	sunset: { lit: "#cbcdc7", shade: "#9ca19b" },
+	dusk: { lit: "#3e4649", shade: "#262c2f" },
+	evening: { lit: "#323939", shade: "#1b2020" },
+};
+const WEATHERS = { snow: SNOW, rain: RAIN };
 
 const BASICS = `
 const float TAU = 6.2831853;
@@ -263,6 +275,16 @@ function put(gl, { at }, values) {
 	}
 }
 
+// Numbers for a shader to read that change with every picture.
+function table(gl, { wide, high }) {
+	const texture = gl.createTexture();
+	gl.bindTexture(gl.TEXTURE_2D, texture);
+	gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, wide, high);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+	return texture;
+}
+
 // Triangles over a grid of rays. The positions come from the vertex's own number.
 function lattice(gl, across, up) {
 	const index = new Uint32Array(across * up * 6);
@@ -320,6 +342,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 				panel: program(gl, QUAD, panelShader(next.glass)),
 				grid: lattice(gl, ...next.grid),
 				map: next.map ? next.map(gl) : null,
+				water: next.water ? table(gl, next.water) : null,
 				look: { ...next.look },
 			});
 		}
@@ -329,8 +352,8 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 	const wanted = () => {
 		const theme = document.documentElement.dataset.timeOfDay;
 		const { weather, season } = document.documentElement.dataset;
-		const snow = weather === "snow";
-		const mood = { ...(MOOD[theme] || MOOD.noon), ...(snow ? SNOW[theme] || SNOW.noon : null), snow: snow ? 1 : 0, bare: snow || season === "winter" ? 1 : 0 };
+		const cloud = WEATHERS[weather], snow = weather === "snow";
+		const mood = { ...(MOOD[theme] || MOOD.noon), ...(cloud && (cloud[theme] || cloud.noon)), snow: snow ? 1 : 0, rain: weather === "rain" ? 1 : 0, bare: snow || season === "winter" ? 1 : 0 };
 		const minutes = Number(slider ? slider.value : 720);
 		return { ...mood, lit: rgb(mood.lit), shade: rgb(mood.shade), ...piece.sky(minutes) };
 	};
@@ -344,7 +367,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		}
 		const blend = toward(TURN / 4.2, elapsed);
 		for (const key of ["lit", "shade", "light", "power", "dark"]) now[key] = mix(now[key], next[key], blend);
-		for (const key of ["snow", "bare"]) now[key] = mix(now[key], next[key], toward(SETTLE, elapsed));
+		for (const key of ["snow", "rain", "bare"]) now[key] = mix(now[key], next[key], toward(SETTLE, elapsed));
 		for (const key of ["lean", "low"]) now[key] = mix(now[key], next[key], toward(140, elapsed));
 
 		const was = [glass.x, glass.y];
@@ -419,7 +442,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		const angle = -now.lean;
 		const aim = [Math.sin(angle), -Math.cos(angle)];
 		const at = [home[0] + glass.x, home[1] + glass.y];
-		return { size, look, glass, aim, angle, at, home, low: now.low, snow: now.snow, bare: now.bare, reach: 1 + piece.stretch * now.low, half: piece.half(size), round };
+		return { size, look, glass, aim, angle, at, home, low: now.low, snow: now.snow, rain: now.rain, bare: now.bare, reach: 1 + piece.stretch * now.low, half: piece.half(size), round };
 	}
 
 	function draw() {
@@ -442,9 +465,14 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		const per = w / size.width;
 		const shared = {
 			uPanel: [size.width, size.height], uGlass: at.at, uAim: at.aim, uPane: at.home, uRound: size.round,
-			uHalf: at.half, uTime: clock, uStir: glass.stir, uLift: glass.lift, uMap: 2,
+			uHalf: at.half, uTime: clock, uStir: glass.stir, uLift: glass.lift, uMap: 2, uWater: 3,
 		};
 		if (parts.map) bind(2, parts.map);
+		if (parts.water) {
+			bind(3, parts.water);
+			const { wide, high } = piece.water;
+			if (at.rain > 0.004) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, wide, high, gl.RGBA, gl.FLOAT, piece.water.at(clock, size, at.home[1], at.reach, at.half));
+		}
 
 		const raw = target("raw", w, h);
 		into(raw);
@@ -475,8 +503,9 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		gl.useProgram(parts.panel.made);
 		bind(0, light.texture);
 		bind(1, halo.texture);
+		bind(4, raw.texture);
 		put(gl, parts.panel, {
-			...shared, uLight: 0, uHalo: 1, uYear: size.year, uScale: size.scale, uText: size.text, uReach: at.reach,
+			...shared, uLight: 0, uHalo: 1, uRaw: 4, uYear: size.year, uScale: size.scale, uText: size.text, uReach: at.reach,
 			uSunlit: 1, uBloom: 0.36,
 			uLit: now.lit, uShade: now.shade, uTint: now.light, uPower: now.power * look.strength * (piece.power ?? 1) * mix(1, piece.night ?? 1, now.dark), uWindow: look.window,
 			uShadow: look.shadow, uCloth: look.cloth, uDark: now.dark, uFrame: motionOk && !piece.still ? frame++ : 0,
@@ -500,7 +529,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		}
 		timer = window.setTimeout(() => {
 			raf = requestAnimationFrame(tick);
-		}, 1000 / (now.snow > 0.01 ? FPS_SNOW : FPS) - 8);
+		}, 1000 / (Math.max(now.snow, now.rain) > 0.01 ? FPS_FALLING : FPS) - 8);
 	}
 
 	function setRunning(again = false) {

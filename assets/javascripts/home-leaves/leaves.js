@@ -1,5 +1,5 @@
-// The window with nothing in it but the shadow of a grown elm outside, and of snow when it is
-// snowing where the visitor is (home-day.js finds out).
+// The window with nothing in it but the shadow of a grown elm outside, and of snow or rain when
+// it snows or rains where the visitor is (home-day.js finds out).
 //
 // The tree is grown once, in three dimensions: an old elm that has stood alone in the open. The
 // trunk divides low into a tight bundle of limbs. They rise together, then sweep far out to
@@ -34,8 +34,16 @@
 // and soft on top. When a length of it is full, it lets go. It cracks, crumbles as it goes, and
 // leaves a veil of powder that hangs in the air. The bough, relieved, springs back.
 
-import { clamp } from "./scene.js?v=12";
+// When it rains, the light comes through more cloud, so everything outside falls softer and
+// fainter. What is sharp is the water on the window itself (rain.js). Each drop is a small lens:
+// dark around the edge, most of all at the top, with the light it has gathered low in the
+// middle. The rain in the air is too fast to be more than faint streaks. The leaves are heavy
+// with water. They hang lower, jump when a drop hits them, and drip from their tips, and in
+// winter the buds do.
+
+import { clamp } from "./scene.js?v=13";
 import { lightAt, today } from "./sun.js?v=1";
+import { pane } from "./rain.js?v=1";
 
 const TEXELS = 6; // numbers per leaf, in fours
 const ROW = 256; // leaves in one row of the texture
@@ -46,17 +54,23 @@ const PASSING = 700; // flakes in the air that miss the tree
 const LANDING = 420; // flakes on their way to a branch, or lying where they landed
 const SPOTS = 768; // places on the tree for them to land
 const AIR = 13, REST = 7; // seconds one is on its way, and then lies there
+const DRIPS = 150; // leaves, or buds, that water drips from
+const STREAKS = 90; // raindrops in the air
 const BITS = 40; // pieces a length of snow breaks into: twelve crumbs, and powder
 const STOUT = [1.05, 1.3]; // how much thicker boughs and twigs are drawn once no leaves hide them
 const LOOSE = 100; // lengths of snow, at most, that are seen to break up as they fall
 
+const WATER = pane();
+
 // Written once the tree is grown, since it needs to know how many parts there are.
-const rays = (all, sites, falls) => `
-uniform sampler2D uMap; // the tree, and after it the spots where flakes land
+const rays = (all, sites, falls, snows) => `
+uniform sampler2D uMap; // the tree, and after it the spots where flakes land and where water drips
+uniform sampler2D uWater; // what is on the window, see rain.js
 uniform vec2 uRoot, uUp; // css px: the foot of the tree, and where one leaf's length up its stem falls
 uniform float uFlake; // a snowflake's own scale, in css px. The tree is closer than they are.
 uniform float uWind, uLeaf; // uLeaf: one leaf's length across, in css px
-uniform float uSnow, uBare; // 1 when it snows, and when the tree has no leaves
+uniform float uSnow, uRain, uBare; // 1 when it snows, when it rains, and when the tree has no leaves
+uniform float uSkip; // parts to leave out after the tree: the snow, when there is only rain
 vec4 a, b, c, d, e, f; // the part being drawn, see grow()
 void read(int i) {
 	ivec2 at = ivec2((i % ${ROW}) * ${TEXELS}, i / ${ROW});
@@ -96,7 +110,7 @@ float burden() {
 
 // Where a spot on the tree has moved to in this wind.
 vec2 sway(vec2 p) {
-	float wind = uWind * (1.0 - 0.45 * uBare);
+	float wind = uWind * (1.0 - 0.45 * uBare) * (1.0 + 0.45 * uRain);
 	float swing = gust(c.xy, 0.25) * wind;
 	if (c.z > -50.0) p = c.xy + spin(swing * (0.06 * sin(when * 2.7 + c.z) + 0.03 * sin(when * 4.9 + c.z * 2.0) - 0.02)) * (p - c.xy);
 	if (d.y > -50.0) {
@@ -104,7 +118,7 @@ vec2 sway(vec2 p) {
 		float loose = d.z > 1.5 ? 2.2 : 1.0; // the branch that reaches out catches more of it
 		p = pivot + spin(gust(pivot, 0.1) * wind * loose * (0.013 * sin(when * 1.9 + d.y) + 0.006 * sin(when * 3.4 + d.y * 2.0) - 0.006)) * (p - pivot);
 	}
-	p.y -= uSnow * 0.007 * p.x * p.x; // the boughs hang under the snow
+	p.y -= (uSnow * 0.007 + uRain * 0.0025) * p.x * p.x; // the boughs hang under the snow, and a little when they are wet
 	if (f.z > 0.0) p.y -= uSnow * 0.07 * f.z * burden() * abs(p.x);
 	float up = max(p.y, 0.0) / ${TALL.toFixed(1)};
 	p.x += up * up * wind * gust(vec2(0.0), 0.0) * (0.1 + 0.09 * sin(when * 1.45) + 0.04 * sin(when * 2.6 + 1.0));
@@ -130,12 +144,16 @@ vec2 treeAt(vec2 g) {
 	if (d.w > 0.5) return a.xy + a.zw * s + across * v * 0.5 * mix(b.x, b.y, s) * mix(1.0, stout(), uBare); // a length of wood
 	// A leaf: a.zw along it, b.xy across it, b.zw the way it faces, as the wind turns it.
 	float push = gust(a.xy, 0.4) * uWind;
-	float turn = push * (0.4 * sin(uTime * (2.3 + 0.6 * sin(c.w * 3.0)) + c.w) + 0.2 * sin(uTime * (5.0 + sin(c.w * 5.0)) + c.w * 2.0));
+	float turn = push * (0.4 * sin(when * (2.3 + 0.6 * sin(c.w * 3.0)) + c.w) + 0.2 * sin(when * (5.0 + sin(c.w * 5.0)) + c.w * 2.0));
 	vec2 wide = b.xy * cos(turn) + b.zw * sin(turn), faces = b.zw * cos(turn) - b.xy * sin(turn);
+	// Wet, it hangs lower, and dips each time a drop hits it.
+	float every = 1.6 + 3.4 * fract(c.w * 7.7), hit = fract(when / every + c.w) * every;
+	float dips = uRain * (0.22 + 0.5 * exp(-6.0 * hit) * sin(min(hit * 19.0, 25.0)));
+	vec2 stalk = spin(-dips * a.z / max(length(a.zw), 0.01)) * a.zw;
 	// One half starts a little farther down the stalk than the other, as an elm's does.
 	float blade = clamp((s - (v < 0.0 ? 0.05 : 0.14)) / 0.86, 0.0, 1.0);
 	float half_ = max(1.75 * pow(blade, 0.62) * pow(1.0 - blade, 0.95), 0.04 * step(s, 0.2));
-	vec2 p = a.xy + a.zw * s + wide * v * half_ + faces * 0.25 * s * s;
+	vec2 p = a.xy + stalk * s + wide * v * half_ + faces * 0.25 * s * s;
 	// In winter there is a bud in its place.
 	vec2 bud = a.xy + normalize(a.zw + 1e-5) * 0.16 * s + across * v * 0.05 * (1.0 - s);
 	return mix(p, bud, uBare);
@@ -182,7 +200,9 @@ vec2 onWall(vec2 p) { return uRoot + uUp * p.y + vec2(uLeaf, 0.0) * p.x; }
 void main() {
 	vec2 g = gridAt(), at = vec2(-1e3);
 	int i = gl_InstanceID;
+	if (i >= ${all}) i += int(uSkip);
 	vHue = vec3(0.0);
+	vPass = 0.0;
 	when = uTime;
 	if (i < ${all}) {
 		read(i);
@@ -235,7 +255,7 @@ void main() {
 			at = onWall(from + drop(t, most)) + flakeAt(g, id, powder ? mix(2.0, 3.8, chance(id, 6.0)) : mix(2.6, 7.0, pow(chance(id, 6.0), 1.6)), vec2(0.0, -fast * uLeaf * 0.016));
 			vHue = vec3(uSnow * (powder ? smoothstep(4.2, 0.4, t) : 1.0), 0.0, 0.0);
 		}
-	} else { // a flake that misses the tree. It leaves at one edge and comes back at the other.
+	} else if (i < ${all + snows}) { // a flake that misses the tree. It leaves at one edge and comes back at the other.
 		float id = float(i - ${all + sites + LANDING + BITS * falls}) + 0.5;
 		// Most are tiny. One in five is farther off, and all that is left of it is a smudge.
 		bool far = chance(id, 3.0) < 0.2;
@@ -254,6 +274,47 @@ void main() {
 		float under = max(9.6 + 9.4 * sqrt(max(1.0 - p.x * p.x / 82.8, 0.0)) - p.y, 0.0) * step(abs(p.x), 9.1);
 		float left = smoothstep(0.0, 0.1, 0.12 + 0.98 * exp(-under / 3.5) - chance(id, 10.0));
 		vHue = layer(far ? 1.0 : 0.0) * uSnow * left * mix(0.6, 0.9, chance(id, 9.0));
+	} else if (i < ${all + snows + DRIPS}) { // water that gathers at the tip of a leaf, and falls
+		int n = i - ${all + snows};
+		float id = float(n) + 0.5, every = mix(2.5, 7.0, chance(id, 1.0));
+		float t = (fract(uTime / every + chance(id, 2.0)) - 0.8) * every; // seconds since it let go
+		int spot = ${SPOTS} + n;
+		read(int(texelFetch(uMap, ivec2(spot % ${ROW * TEXELS}, ${Math.ceil(all / ROW)} + spot / ${ROW * TEXELS}), 0).x));
+		when = uTime - max(t, 0.0);
+		vec2 tip = sway(treeAt(vec2(1.0, 0.5)));
+		float big = mix(3.2, 4.6, chance(id, 3.0)) * uLeaf / 37.0, full = smoothstep(-0.7 * every, 0.0, t), fell = max(t, 0.0);
+		// It hangs as a pear, and is round again once it falls.
+		float turn = g.x * TAU;
+		vec2 drop_ = vec2(cos(turn), sin(turn) * (sin(turn) > 0.0 ? mix(1.7, 1.1 + 2.0 * min(fell, 0.4), step(0.001, fell)) : 1.0)) * big * full * g.y;
+		at = onWall(tip - vec2(0.0, 24.0 * fell * fell)) + drop_ - vec2(0.0, big * full);
+		if (t < 1.1) vHue = vec3(uRain, 0.0, 0.0);
+	} else if (i < ${all + snows + DRIPS + STREAKS}) { // rain in the air, too fast to see as drops
+		float id = float(i - ${all + snows + DRIPS}) + 0.5;
+		float fast = mix(1500.0, 2300.0, chance(id, 1.0)), long_ = fast * mix(0.03, 0.06, chance(id, 5.0));
+		vec2 room = uPanel + 200.0;
+		float turns = uTime * fast / room.y + chance(id, 2.0), slant = uUp.x / uUp.y - 0.05 - 0.09 * uWind * gust(vec2(0.0), 0.0);
+		at.y = (1.0 - fract(turns)) * room.y - 100.0;
+		at.x = chance(id + mod(floor(turns), 89.0), 3.0) * (room.x + 300.0) - 250.0 + at.y * slant;
+		at += vec2(slant, 1.0) * long_ * g.x + vec2((g.y - 0.5) * mix(1.4, 2.6, chance(id, 4.0)), 0.0);
+		vHue = vec3(uRain, 0.0, 0.0);
+	} else { // the water on the window
+		int n = i - ${all + snows + DRIPS + STREAKS};
+		ivec2 spot = ivec2((n % (${WATER.wide / 2})) * 2, n / ${WATER.wide / 2});
+		vec4 p = texelFetch(uWater, spot, 0), q = texelFetch(uWater, spot + ivec2(1, 0), 0);
+		vec2 on;
+		if (q.x < 0.5) { // a drop, uneven, and deepest a little below its middle
+			float turn = g.x * TAU;
+			vec2 rim = vec2(cos(turn), sin(turn)) * (1.0 + 0.13 * sin(turn * 2.0 + q.w) + 0.08 * sin(turn * 3.0 + q.w * 1.7));
+			if (rim.y > 0.0) rim *= vec2(1.0 - 0.3 * rim.y, 1.0 + p.w); // drawn out upward, as a tear
+			on = p.xy + p.z * mix(vec2(0.0, -0.36), rim, g.y);
+			vPass = (1.0 - g.y) * clamp(0.3 + p.z / (uRound * 0.24), 0.35, 1.0);
+		} else { // a length of trail
+			vec2 along = q.yz - p.xy, across = normalize(vec2(-along.y, along.x) + 1e-5);
+			on = p.xy + along * mix(-0.06, 1.06, g.x) + across * (g.y - 0.5) * p.z * (0.35 + 0.65 * p.w * p.w);
+			vPass = mix(0.85, 0.05, g.y) * smoothstep(0.0, 0.4, p.w); // bright along one side
+		}
+		// It leans and stretches on the wall as the window does.
+		at = uPane + vec2(on.x, 0.0) + uUp / uLeaf * on.y;
 	}
 	gl_Position = onPanel(at);
 	vRay = at;
@@ -262,11 +323,14 @@ void main() {
 const land = `#version 300 es
 precision highp float;
 flat in vec3 vHue;
+in float vPass; // here, how deep the water on the window is
 out vec4 color;
-void main() { color = vec4(vHue, 1.0); }`;
+void main() { color = vec4(vHue, vPass); }`;
 
 const glass = `
 uniform vec3 uThick; // how much sun each distance holds back
+uniform sampler2D uRaw; // before any of it is softened. The water is as near as the window, so it stays sharp.
+uniform float uRain;
 void find(vec2 at) {}
 float shadowAt(vec2 at) {
 	vec2 uv = at / uPanel;
@@ -274,6 +338,13 @@ float shadowAt(vec2 at) {
 	float through = (1.0 - tree.x) * (1.0 - tree.y) * (1.0 - tree.z);
 	// Leaf on leaf is no darker than leaf, nor is snow on wood.
 	float shade = min(1.0 - through, 0.94);
+	if (uRain > 0.004) {
+		vec2 px = 0.8 / uPanel;
+		float deep = 0.25 * (texture(uRaw, uv + px).a + texture(uRaw, uv - px).a + texture(uRaw, uv + vec2(px.x, -px.y)).a + texture(uRaw, uv + vec2(-px.x, px.y)).a);
+		// The edge of a drop turns the light away, and the middle hands it on, if there is any.
+		float edge = smoothstep(0.02, 0.22, deep) * (1.0 - smoothstep(0.38, 0.6, deep)), middle = smoothstep(0.42, 0.72, deep);
+		shade = mix(shade, 1.0, 0.62 * edge * uRain) - mix(0.9, 2.2, uDark) * middle * through * uRain;
+	}
 	// Behind the words it is only a hint.
 	return shade * mix(1.0, 0.3, smoothstep(uText - 40.0, uText + 60.0, at.y));
 }
@@ -414,20 +485,21 @@ function grow() {
 	const isWood = (part) => part[15] > 0;
 	const middle = (part) => [part[0] + part[2] / 2, part[1] + part[3] / 2];
 	const columns = new Map(); // the wood, by how far across it is, so that what is above a spot is quick to find
-	const column = (layer, across) => `${layer} ${across}`;
+	const keyOf = (layer, across) => `${layer} ${across}`;
 	for (const part of parts) {
 		if (!isWood(part)) continue;
-		const [x, y] = middle(part), key = column(part[14], Math.floor(x));
+		const [x, y] = middle(part), key = keyOf(part[14], Math.floor(x));
 		if (!columns.has(key)) columns.set(key, []);
 		columns.get(key).push([x, y]);
 	}
-	// How far above a part each length of wood over it is.
-	const over = (part, wide) => {
+	// How far above a part, or below it, each length of wood near its line is.
+	const column = (part, wide) => {
 		const [x, y] = middle(part), found = [];
 		for (let i = Math.floor(x - wide); i <= Math.floor(x + wide); i++)
-			for (const other of columns.get(column(part[14], i)) || []) if (Math.abs(other[0] - x) < wide && other[1] > y + 0.25) found.push(other[1] - y);
+			for (const other of columns.get(keyOf(part[14], i)) || []) if (Math.abs(other[0] - x) < wide) found.push(other[1] - y);
 		return found;
 	};
+	const over = (part, wide) => column(part, wide).filter((up) => up > 0.25);
 	const deep = new Map();
 	const met = new Map(); // how many lengths of each shoot so far
 	const boughOf = (part) => `${part[12]},${part[13]}`;
@@ -500,16 +572,23 @@ function grow() {
 		if (((spots.length + 0.5) / SPOTS) * total > sum) sum += open[++i];
 		else spots.push([i, chance(0.15, 0.85), chance(0, 6.28), 0]);
 	}
-	return { all: laden, spots, sites: laden.filter((part) => rank(part) < 2).length, falls: laden.filter((part) => rank(part) < 1).length };
+	// Where water drips: from leaves, or the buds in their place, with the least below to hide it.
+	const drips = laden.map((part, i) => [part, i])
+		.filter(([part]) => !isWood(part) && !part[14] && Math.abs(part[0] - FOCUS[0]) < 7 && part[1] > FOCUS[1] - 5 && part[1] < FOCUS[1] + 8)
+		.map(([part, i]) => [i, column(part, 0.6).filter((up) => up < -0.2 && up > -4).length + chance(0, 3)])
+		.sort((one, other) => one[1] - other[1]).slice(0, DRIPS).map(([i]) => [i, 0, 0, 0]);
+	while (drips.length < DRIPS) drips.push(drips[0]);
+	return { all: laden, spots: [...spots, ...drips], sites: laden.filter((part) => rank(part) < 2).length, falls: laden.filter((part) => rank(part) < 1).length };
 }
 const { all: TREE, spots: LANDS, sites: SITES, falls: FALLS } = grow();
+const SNOWS = SITES + LANDING + FALLS * BITS + PASSING; // all that is drawn for snow
 
 // ---- the light
 const RAD = Math.PI / 180;
 const LEAN = 35; // degrees, the most a shadow leans
 
 function map(gl) {
-	const grown = Math.ceil(TREE.length / ROW), rows = grown + Math.ceil(SPOTS / (ROW * TEXELS));
+	const grown = Math.ceil(TREE.length / ROW), rows = grown + Math.ceil(LANDS.length / (ROW * TEXELS));
 	const numbers = new Float32Array(ROW * rows * TEXELS * 4);
 	numbers.set(TREE.flat());
 	numbers.set(LANDS.flat(), ROW * grown * TEXELS * 4);
@@ -526,11 +605,12 @@ export const leaves = {
 	look: { strength: 1, rainbow: 1, softness: 1, window: 1, shadow: 1, size: 1, cloth: 1, wind: 1 },
 	common: ["softness", "window", "shadow", "cloth"],
 	dials: { size: ["tree size", 0.6, 2], wind: ["wind", 0, 3] },
-	rays: rays(TREE.length, SITES, FALLS), land, glass, map,
+	rays: rays(TREE.length, SITES, FALLS, SNOWS), land, glass, map,
+	water: WATER,
 	grid: [8, 1],
 	// The tree. When it snows, also the snow on it, the flakes landing, what breaks off as it
-	// falls, and the flakes passing.
-	copies: ({ snow }) => (snow < 0.004 ? TREE.length : TREE.length + SITES + LANDING + FALLS * BITS + PASSING),
+	// falls, and the flakes passing. When it rains, what drips, what falls, and what is on the window.
+	copies: ({ snow, rain }) => TREE.length + (snow < 0.004 ? 0 : SNOWS) + (rain < 0.004 ? 0 : DRIPS + STREAKS + WATER.count),
 	empty: true, // nothing to pick up
 	stretch: 0.2,
 	// A real sun would lay the shadows flat by evening and take the tree off the panel, so
@@ -547,13 +627,17 @@ export const leaves = {
 	// How soft each distance falls, in css px: the near side of the crown, its far side,
 	// and the tree behind.
 	// Through snow cloud the light comes from more of the sky, and all but the nearest blurs more.
-	soft: ({ round, reach, snow }) => [round * 0.095 * reach, round * (0.23 + 0.06 * snow) * reach, round * (0.5 + 0.15 * snow) * reach],
-	trace({ size, round, aim, reach, look, snow, bare }) {
+	// Through rain cloud it all does.
+	soft: ({ round, reach, snow, rain }) => [round * (0.095 + 0.06 * rain) * reach, round * (0.23 + 0.06 * snow + 0.15 * rain) * reach, round * (0.5 + 0.15 * snow + 0.25 * rain) * reach],
+	trace({ size, round, aim, reach, look, snow, rain, bare }) {
 		const slope = aim[0] / aim[1]; // across for each step up, the same for all that stands upright
 		const unit_ = round * ZOOM, up = [slope * unit_ * reach, unit_ * reach];
 		// It leans about the middle of what is shown, so that stays in place all day.
 		const root = [size.width * 0.5 - up[0] * FOCUS[1] - unit_ * FOCUS[0], size.text * 0.5 - up[1] * FOCUS[1]];
-		return { uRoot: root, uUp: up, uLeaf: unit_, uFlake: round, uWind: look.wind, uSnow: snow, uBare: bare };
+		return { uRoot: root, uUp: up, uLeaf: unit_, uFlake: round, uWind: look.wind, uSnow: snow, uRain: rain, uBare: bare, uSkip: snow < 0.004 ? SNOWS : 0 };
 	},
-	paint: ({ half, snow }) => ({ uSunlit: 0, uThick: [0.94, 0.94, 0.84], uBars: [half * -0.52, half * -0.52], uSill: half * 0.62, uEdge: 1.8 + 0.9 * snow }),
+	paint: ({ half, snow, rain }) => ({
+		uSunlit: 0, uRain: rain, uThick: [0.94 - 0.12 * rain, 0.94 - 0.24 * rain, 0.84 - 0.3 * rain],
+		uBars: [half * -0.52, half * -0.52], uSill: half * 0.62, uEdge: 1.8 + 0.9 * snow + 1.1 * rain,
+	}),
 };
