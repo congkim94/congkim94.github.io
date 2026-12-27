@@ -45,7 +45,7 @@
 
 import { clamp } from "./scene.js?v=17";
 import { lightAt, today } from "./sun.js?v=1";
-import { pane } from "./rain.js?v=5";
+import { pane } from "./rain.js?v=4";
 
 const TEXELS = 6; // numbers per leaf, in fours
 const ROW = 256; // leaves in one row of the texture
