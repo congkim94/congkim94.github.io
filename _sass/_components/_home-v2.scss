@@ -2351,6 +2351,11 @@ body.home-split .home-split {
 	html[data-time-of-day="sunset"] & {
 		color: color-mix(in srgb, var(--day-clock) 20%, var(--day-ink));
 	}
+
+	// With the view (home-split-view.js) there is sky behind it, and only the ink stands out.
+	.is-view & {
+		color: var(--day-ink);
+	}
 }
 
 .home-split__name,

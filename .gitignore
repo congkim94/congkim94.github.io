@@ -24,3 +24,8 @@ node_modules/
 
 # Impeccable live-session state
 .impeccable/live/
+
+# Renders of the view out of the window, and the tools for them (scripts/home-view)
+/scripts/home-view/work/
+/scripts/home-view/.venv/
+__pycache__/

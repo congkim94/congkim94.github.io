@@ -14,12 +14,17 @@ const ROWS = 6;
 const DROPS = 640; // the most there is room for, of each
 const TRAILS = WIDE * ROWS - DROPS;
 const STEP = 1 / 60, LEAP = 1 / 25; // seconds from one look at the water to the next, and while catching up
-const USUAL = 14; // css px, the length of a leaf where a drop has the size given here
-const LANDS = 34; // drops a second, on a window of 400 by 900
-const COMES = 0.72; // seconds between drops heavy enough to run, over 400
 const BEFORE = 14; // seconds it has been raining when the page opens
 
-export function pane() {
+// How it rains on the shadow of the window. The view out of the window (home-view) has its own.
+//   usual   css px, the length of a leaf where a drop has the size given here
+//   lands   drops a second, on a window of 400 by 900, and the most their size varies
+//   comes   seconds between drops heavy enough to run, over 400
+//   lasts   seconds a trail takes to dry
+const SHADOW = { usual: 14, lands: 34, varies: 2.7, comes: 0.72, lasts: [6, 11] };
+
+export function pane(kind) {
+	const { usual, lands, varies, comes: every, lasts } = { ...SHADOW, ...kind };
 	let seed = 4242;
 	const chance = (low = 0, high = 1) => {
 		seed = (seed * 16807) % 2147483647;
@@ -70,7 +75,7 @@ export function pane() {
 	}
 
 	function run(drop, long) {
-		drop.lasts ||= chance(6, 11);
+		drop.lasts ||= chance(...lasts);
 		drop.change -= long;
 		if (drop.change <= 0) {
 			drop.change = chance(0.12, 0.55);
@@ -105,13 +110,13 @@ export function pane() {
 
 	function step(long) {
 		const wide = (2 * half) / 400;
-		for (due += LANDS * long * wide * ((high - low) / 900); due > 1; due--) {
-			const drop = add(chance(-half, half), chance(low, high), (0.9 + 2.7 * chance() ** 3) * unit);
+		for (due += lands * long * wide * ((high - low) / 900); due > 1; due--) {
+			const drop = add(chance(-half, half), chance(low, high), (0.9 + varies * chance() ** 3) * unit);
 			if (drop) gather(drop);
 		}
 		comes -= long;
 		if (comes <= 0) {
-			comes = (chance(0.4, 1.6) * COMES) / wide;
+			comes = (chance(0.4, 1.6) * every) / wide;
 			// Half of them come from higher up on the window.
 			const drop = add(chance(-half, half), chance() < 0.5 ? high : chance(low + 0.3 * (high - low), high), chance(4.2, 6.2) * unit);
 			if (drop) drop.hold = 0;
@@ -146,7 +151,7 @@ export function pane() {
 			half = open + 10;
 			low = -middle / reach - 20;
 			high = size.height - middle;
-			unit = size.round / USUAL;
+			unit = size.round / usual;
 			const fresh = time === null || half * (high - low) > was * 1.25; // a new pane, or a much larger one
 			if (fresh) {
 				drops = [];
@@ -162,8 +167,8 @@ export function pane() {
 
 			let n = 0;
 			for (const { x, y, r, runs, speed, age, id } of drops) {
-				const lands = Math.min(age / 0.1, 1);
-				numbers.set([x, y, r * lands * (2 - lands), 0.12 + 0.05 * Math.min(r / unit, 6) + Math.min((speed / unit) * 0.01, 0.8), 0, runs ? 1 : 0, 0, id], 8 * n++);
+				const pops = Math.min(age / 0.1, 1);
+				numbers.set([x, y, r * pops * (2 - pops), 0.12 + 0.05 * Math.min(r / unit, 6) + Math.min((speed / unit) * 0.01, 0.8), 0, runs ? 1 : 0, 0, id], 8 * n++);
 			}
 			for (const { from, to, wide, age, lasts } of trails) numbers.set([...from, wide, 1 - age / lasts, 1, ...to, 0], 8 * n++);
 			count = n;
