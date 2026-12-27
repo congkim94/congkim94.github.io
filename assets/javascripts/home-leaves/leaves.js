@@ -21,9 +21,10 @@
 // In winter, and whenever it snows, the tree is bare: what is left is the wood, down to the
 // buds on the twigs, and it moves less because there is less for the wind to catch.
 //
-// When it snows, the same wind carries it. There are many flakes, small and mostly faint, since
-// the sun gets round them. They come down slowly enough to follow with the eye, and do not
-// drift one by one but in the swirls of the air they are in.
+// When it snows, the same wind carries it. The sun is a disc, so whatever is smaller than the
+// blur it makes is all but lost in it. A single flake is hardly more than a faint smudge, and
+// the farther out it is the less is left of it. They come down slowly, in the swirls of the air
+// they are in.
 //
 // The flakes as near the wall as the tree is land on it. Each comes down to a spot on a branch,
 // stops, and lies there as a small bump until it is lost in the rest. The others fall past, but
@@ -226,14 +227,16 @@ void main() {
 		read(int(on.x));
 		when = uTime + max(left, 0.0); // it comes down to where the branch will be by then
 		weigh();
-		float big = mix(3.8, 5.8, chance(id + turn, 3.0)), pace = mix(3.0, 3.9, chance(id + turn, 4.0));
+		float big = mix(2.8, 4.2, chance(id + turn, 3.0)), pace = mix(3.0, 3.9, chance(id + turn, 4.0));
 		vec2 to = sway(snowAt(vec2(on.y, 1.0), lies));
 		float up = max(left, 0.0) * pace;
 		to += vec2(blown(uTime) - blown(when) + swirl(up, on.z) - swirl(0.0, on.z), up) / ${ZOOM};
 		// Once there it sinks in, little by little.
 		float sunk = smoothstep(0.35, 1.0, -left / ${REST.toFixed(1)});
 		at = onWall(to) + normalize(uUp) * big * mix(0.5, -1.0, sunk) + flakeAt(g, id, big, vec2(0.0));
-		if (left > 0.0 || since > -left) vHue = vec3(uSnow * smoothstep(0.0, 1.5, ${AIR.toFixed(1)} - left), 0.0, 0.0); // or else it went with the rest
+		// A smudge like the rest, until it comes near the branch and falls as sharp as that does.
+		float sharp = smoothstep(2.6, 0.0, left), lands = smoothstep(0.0, 0.4, -left);
+		if (left > 0.0 || since > -left) vHue = uSnow * smoothstep(0.0, 1.5, ${AIR.toFixed(1)} - left) * vec3(mix(0.55 * sharp, 1.0, lands), 0.95 * (1.0 - sharp), 0.0); // or else it went with the rest
 	} else if (i < ${all + sites + LANDING + BITS * falls}) { // what breaks off as it falls
 		int n = i - ${all + sites + LANDING};
 		read(n / ${BITS});
@@ -249,14 +252,14 @@ void main() {
 			from.x += (chance(id, 4.0) - 0.5) * (powder ? 2.6 : 1.5) * (1.0 - exp(-2.2 * t)) + (powder ? 0.5 * (swirl(from.y * 2.0, 1.0) - swirl(from.y * 2.0 + 4.0 * t, 1.0)) : 0.0);
 			float most = powder ? mix(0.9, 2.8, chance(id, 5.0)) : mix(7.0, 12.0, chance(id, 5.0));
 			float fast = most * (1.0 - exp(-18.0 / most * t));
-			at = onWall(from + drop(t, most)) + flakeAt(g, id, powder ? mix(2.0, 3.8, chance(id, 6.0)) : mix(2.6, 7.0, pow(chance(id, 6.0), 1.6)), vec2(0.0, -fast * uLeaf * 0.016));
-			vHue = vec3(uSnow * (powder ? smoothstep(4.2, 0.4, t) : 1.0), 0.0, 0.0);
+			at = onWall(from + drop(t, most)) + flakeAt(g, id, powder ? mix(4.0, 9.0, chance(id, 6.0)) : mix(2.6, 7.0, pow(chance(id, 6.0), 1.6)), vec2(0.0, -fast * uLeaf * 0.016));
+			vHue = powder ? vec3(0.0, uSnow * 0.42 * smoothstep(4.2, 0.4, t), 0.0) : vec3(uSnow, 0.0, 0.0); // the powder is only a veil
 		}
 	} else if (i < ${all + snows}) { // a flake that misses the tree. It leaves at one edge and comes back at the other.
 		float id = float(i - ${all + sites + LANDING + BITS * falls}) + 0.5;
-		// Most are tiny. One in five is farther off, and all that is left of it is a smudge.
-		bool far = chance(id, 3.0) < 0.2;
-		float big = 1.5 + 2.9 * pow(chance(id, 8.0), 2.0);
+		// None is as near as the window, and one in three is so far off that it is only a dimness.
+		bool far = chance(id, 3.0) < 0.33;
+		float big = 2.4 + 2.6 * pow(chance(id, 8.0), 2.5);
 		float pace = mix(2.4, 3.3, chance(id, 2.0)) + 0.2 * big;
 		vec2 room = uPanel + 80.0;
 		float y = mod(chance(id, 1.0) * room.y / uFlake - uTime * pace, room.y / uFlake);
@@ -264,13 +267,13 @@ void main() {
 		at.x = chance(id, 4.0) * room.x + at.y * uUp.x / uUp.y + (blown(uTime) + swirl(y, 6.3 * floor(chance(id, 6.0) * 5.0))) * uFlake;
 		at.x = mod(at.x, room.x) - 40.0;
 		float side = 1.1 * uWind * gust(vec2(0.0), 0.0) / pace; // how far it slants
-		at += flakeAt(g, id, far ? big + 3.0 : big, vec2(uUp.x / uUp.y * -1.0 + side, -1.0) * pace * uFlake * 0.016);
+		at += flakeAt(g, id, far ? big + 4.0 : big, vec2(uUp.x / uUp.y * -1.0 + side, -1.0) * pace * uFlake * 0.016);
 		// The deeper into the crown, the fewer are left. The outline is the one in grow().
 		vec2 p = vec2(0.0, (at.y - uRoot.y) / uUp.y);
 		p.x = (at.x - uRoot.x - uUp.x * p.y) / uLeaf;
 		float under = max(9.6 + 9.4 * sqrt(max(1.0 - p.x * p.x / 82.8, 0.0)) - p.y, 0.0) * step(abs(p.x), 9.1);
 		float left = smoothstep(0.0, 0.1, 0.12 + 0.98 * exp(-under / 3.5) - chance(id, 10.0));
-		vHue = layer(far ? 1.0 : 0.0) * uSnow * left * mix(0.6, 0.9, chance(id, 9.0));
+		vHue = layer(far ? 2.0 : 1.0) * uSnow * left * mix(0.6, 1.0, chance(id, 9.0));
 	} else { // the water on the window
 		int n = i - ${all + snows};
 		ivec2 spot = ivec2((n % (${WATER.wide / 2})) * 2, n / ${WATER.wide / 2});
