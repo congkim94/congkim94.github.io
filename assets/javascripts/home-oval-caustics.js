@@ -1,6 +1,6 @@
-// The light on the home page's hero, as if a glass stood beside it. Where it can't be drawn the
+// The light on the home page's hero, shining through a glass of water. Where it can't be drawn the
 // page is the sentence alone.
-import { mountCaustics } from "./home-caustics/caustics.js?v=3";
+import { mountCaustics } from "./home-caustics/caustics.js?v=4";
 
 const hero = document.querySelector(".hero-oval");
 
