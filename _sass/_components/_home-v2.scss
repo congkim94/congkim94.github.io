@@ -803,6 +803,14 @@ body.home-v2.home-oval .hero-oval__disc {
 	}
 }
 
+// At night the glow is pale and the sentence is white, and small on a phone. A little less of
+// the glow keeps every word readable.
+@include phone {
+	html[data-time-of-day="evening"] body.home-v2.home-oval .hero-oval__disc {
+		opacity: 0.8;
+	}
+}
+
 body.home-v2.home-oval .hero-oval__shader {
 	z-index: 1;
 }
