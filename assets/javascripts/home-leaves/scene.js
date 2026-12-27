@@ -18,7 +18,7 @@
 // and how it is sized, moved and lit.
 
 const FPS = 30;
-const FPS_SNOW = 60; // it falls too fast for thirty pictures a second to look like one motion
+const FPS_SNOW = 60; // at thirty, small flakes seem to jump from place to place
 const MAX_DPR = 2;
 const FINE = 1.5; // light pixels per css pixel, on every screen
 const TURN = 900; // ms, between themes
@@ -116,23 +116,22 @@ void main() {
 }`;
 
 // The sun is a disc, so what stands in its way far off is blurred by a disc. Two sizes
-// at once: the middle distance out of green, the far one out of blue. Lying snow, out of
-// alpha, is spread the same way so that lumps side by side can run together.
+// at once: the middle distance out of green, the far one out of blue.
 const DISC = `#version 300 es
 precision highp float;
 uniform sampler2D uFrom;
 uniform vec2 uStep; // one css px
-uniform vec3 uRadius;
+uniform vec2 uRadius;
 in vec2 vUv;
 out vec4 color;
 void main() {
-	vec3 sum = vec3(0.0);
+	vec2 sum = vec2(0.0);
 	for (int i = 0; i < 44; i++) {
 		float a = float(i) * 2.3999632, r = sqrt((float(i) + 0.5) / 44.0);
 		vec2 to = vec2(cos(a), sin(a)) * r * uStep;
-		sum += vec3(texture(uFrom, vUv + to * uRadius.x).g, texture(uFrom, vUv + to * uRadius.y).b, texture(uFrom, vUv + to * uRadius.z).a);
+		sum += vec2(texture(uFrom, vUv + to * uRadius.x).g, texture(uFrom, vUv + to * uRadius.y).b);
 	}
-	color = vec4(sum / 44.0, 1.0);
+	color = vec4(sum / 44.0, 0.0, 1.0);
 }`;
 
 const panelShader = (glass) => `#version 300 es
@@ -402,13 +401,13 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		return done;
 	}
 
-	function spread(from, middle, far, drift) {
+	function spread(from, middle, far) {
 		const { width, height } = size;
 		disc ||= program(gl, QUAD, DISC);
 		const done = target("disc", Math.ceil(width / 2), Math.ceil(height / 2));
 		gl.useProgram(disc.made);
 		bind(0, from.texture);
-		put(gl, disc, { uFrom: 0, uStep: [1 / width, 1 / height], uRadius: [middle, far, drift] });
+		put(gl, disc, { uFrom: 0, uStep: [1 / width, 1 / height], uRadius: [middle, far] });
 		into(done);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		return done;
@@ -465,9 +464,9 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 
 		let light, halo;
 		if (piece.soft) {
-			const [near, middle, far, drift] = piece.soft(at).map((radius) => radius * look.softness);
+			const [near, middle, far] = piece.soft(at).map((radius) => radius * look.softness);
 			light = soften(raw, "light", w, h, near * per);
-			halo = spread(light, middle, far, drift);
+			halo = spread(light, middle, far);
 		} else {
 			light = soften(raw, "light", w, h, (0.85 * look.softness + piece.blur * glass.lift) * per);
 			halo = soften(light, "halo", Math.ceil(w / 5), Math.ceil(h / 5), (22 * per) / 5);
