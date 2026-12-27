@@ -7,16 +7,16 @@
 // too much away it stops and clings again.
 //
 // Lengths are css px on the pane: x from the middle of the window, y up from there. All sizes
-// are for a tree of the usual size, and grow with it.
+// grow with the tree. They are larger than life, since a shadow this soft would swallow them.
 
 const WIDE = 256; // drops, or lengths of trail, in one row of the texture
 const ROWS = 6;
 const DROPS = 640; // the most there is room for, of each
 const TRAILS = WIDE * ROWS - DROPS;
 const STEP = 1 / 60, LEAP = 1 / 25; // seconds from one look at the water to the next, and while catching up
-const USUAL = 21; // css px, the length of a leaf at that size
-const LANDS = 60; // drops a second, on a window of 400 by 900
-const COMES = 2.2; // seconds between drops that run in from above, over 400
+const USUAL = 14; // css px, the length of a leaf where a drop has the size given here
+const LANDS = 34; // drops a second, on a window of 400 by 900
+const COMES = 0.62; // seconds between drops heavy enough to run, over 400
 const BEFORE = 14; // seconds it has been raining when the page opens
 
 export function pane() {
@@ -70,19 +70,19 @@ export function pane() {
 	}
 
 	function run(drop, long) {
-		drop.lasts ||= chance(7, 12);
+		drop.lasts ||= chance(3.5, 6.5);
 		drop.change -= long;
 		if (drop.change <= 0) {
 			drop.change = chance(0.12, 0.55);
 			drop.pace = chance() < 0.2 ? 0.06 : chance(0.5, 1.5); // now and then it all but stops
 		}
-		const speed = Math.max(drop.r / unit - 2.4, 0.2) * 24 * unit * drop.pace;
+		const speed = Math.max(drop.r / unit - 2.4, 0.2) * 16 * unit * drop.pace;
 		drop.speed += (speed - drop.speed) * long * 7;
 		const far = drop.speed * long;
 		drop.bend -= far;
 		if (drop.bend <= 0) {
-			drop.bend = chance(6, 24) * unit;
-			drop.turns = chance(-0.55, 0.55);
+			drop.bend = chance(8, 30) * unit;
+			drop.turns = chance(-0.24, 0.24);
 		}
 		drop.turn += (drop.turns - drop.turn) * Math.min(far / (7 * unit), 1);
 		drop.x += far * drop.turn;
@@ -91,12 +91,12 @@ export function pane() {
 		drop.from ||= [drop.x, drop.y];
 		if (drop.from[1] - drop.y > 6 * unit) {
 			if (trails.length === TRAILS) trails.shift();
-			trails.push({ from: drop.from, to: [drop.x, drop.y], wide: drop.r * (0.5 + 0.12 * Math.sin(drop.y * 0.11)), age: 0, lasts: drop.lasts });
+			trails.push({ from: drop.from, to: [drop.x, drop.y], wide: drop.r * (0.72 + 0.16 * Math.sin(drop.y * 0.08)), age: 0, lasts: drop.lasts });
 			drop.from = [drop.x, drop.y];
 		}
 		drop.bead -= far;
 		if (drop.bead <= 0) {
-			drop.bead = chance(6, 22) * unit;
+			drop.bead = chance(14, 50) * unit;
 			add(drop.x + chance(-0.3, 0.3) * drop.r, drop.y + drop.r * 2.1, chance(0.8, 1.9) * unit);
 		}
 		gather(drop);
@@ -106,13 +106,14 @@ export function pane() {
 	function step(long) {
 		const wide = (2 * half) / 400;
 		for (due += LANDS * long * wide * ((high - low) / 900); due > 1; due--) {
-			const drop = add(chance(-half, half), chance(low, high), (0.9 + 4.1 * chance() ** 3.6) * unit);
+			const drop = add(chance(-half, half), chance(low, high), (0.9 + 2.7 * chance() ** 3) * unit);
 			if (drop) gather(drop);
 		}
 		comes -= long;
 		if (comes <= 0) {
 			comes = (chance(0.4, 1.6) * COMES) / wide;
-			const drop = add(chance(-half, half), high, chance(5.4, 7) * unit);
+			// Half of them come from higher up on the window.
+			const drop = add(chance(-half, half), chance() < 0.5 ? high : chance(low + 0.3 * (high - low), high), chance(4.2, 6.2) * unit);
 			if (drop) drop.hold = 0;
 		}
 		const all = drops.length;

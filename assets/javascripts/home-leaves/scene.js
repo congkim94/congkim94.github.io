@@ -503,9 +503,8 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		gl.useProgram(parts.panel.made);
 		bind(0, light.texture);
 		bind(1, halo.texture);
-		bind(4, raw.texture);
 		put(gl, parts.panel, {
-			...shared, uLight: 0, uHalo: 1, uRaw: 4, uYear: size.year, uScale: size.scale, uText: size.text, uReach: at.reach,
+			...shared, uLight: 0, uHalo: 1, uYear: size.year, uScale: size.scale, uText: size.text, uReach: at.reach,
 			uSunlit: 1, uBloom: 0.36,
 			uLit: now.lit, uShade: now.shade, uTint: now.light, uPower: now.power * look.strength * (piece.power ?? 1) * mix(1, piece.night ?? 1, now.dark), uWindow: look.window,
 			uShadow: look.shadow, uCloth: look.cloth, uDark: now.dark, uFrame: motionOk && !piece.still ? frame++ : 0,
