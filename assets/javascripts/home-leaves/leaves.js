@@ -9,7 +9,8 @@
 // it, close up: where the limbs on the left fan out into the crown. What falls on the wall is
 // its shadow, so a leaf seen flat is an oval, and one seen on edge is a sliver.
 //
-// The sun is a disc and not a point, so what stands farther from the wall falls softer.
+// The sun is a disc and not a point, so what stands farther from the wall falls softer, and so
+// does everything the farther up the panel it falls, away from the window.
 // The window is behind you and the light falls away from you across a flat surface, as on
 // a sundial. So shadows point left in the morning, straight up at midday and right in the
 // evening, and drift back overnight. They are longest when the light is low, and everything upright, in the window
@@ -42,7 +43,7 @@
 // than specks. They are drawn in the same layer as the nearest branches and run together with
 // them. The leaves hang lower, heavy with water, and jump when a drop hits them.
 
-import { clamp } from "./scene.js?v=15";
+import { clamp } from "./scene.js?v=16";
 import { lightAt, today } from "./sun.js?v=1";
 import { pane } from "./rain.js?v=4";
 
@@ -284,11 +285,11 @@ void main() {
 			vec2 rim = vec2(cos(turn), sin(turn)) * (1.0 + 0.13 * sin(turn * 2.0 + q.w) + 0.08 * sin(turn * 3.0 + q.w * 1.7));
 			if (rim.y > 0.0) rim *= vec2(1.0 - 0.3 * rim.y, 1.0 + p.w);
 			on = p.xy + p.z * rim * g.y * mix(0.8, 0.55, q.y);
-			vHue = vec3(uRain * mix(0.36, 0.78, q.y), 0.0, 0.0); // hardly more than a speck, unless it runs
+			vHue = vec3(uRain * mix(0.36, 0.92, q.y), 0.0, 0.0); // hardly more than a speck, unless it runs
 		} else { // a length of trail, thinner and fainter as it dries
 			vec2 along = q.yz - p.xy, across = normalize(vec2(-along.y, along.x) + 1e-5);
-			on = p.xy + along * mix(-0.06, 1.06, g.x) + across * (g.y - 0.5) * p.z * (0.3 + 0.7 * p.w);
-			vHue = vec3(uRain * 0.78 * smoothstep(0.0, 0.7, p.w), 0.0, 0.0);
+			on = p.xy + along * mix(-0.06, 1.06, g.x) + across * (g.y - 0.5) * p.z * (0.4 + 0.8 * p.w);
+			vHue = vec3(uRain * 0.92 * smoothstep(0.0, 0.7, p.w), 0.0, 0.0);
 		}
 		// It leans and stretches on the wall as the window does.
 		at = uPane + vec2(on.x, 0.0) + uUp / uLeaf * on.y;
@@ -588,7 +589,8 @@ export const leaves = {
 	// and the tree behind.
 	// Through snow cloud the light comes from more of the sky, and all but the nearest blurs more.
 	// Through rain cloud it all does.
-	soft: ({ round, reach, snow, rain }) => [round * (0.095 + 0.035 * rain) * reach, round * (0.23 + 0.06 * snow + 0.15 * rain) * reach, round * (0.5 + 0.15 * snow + 0.25 * rain) * reach],
+	soft: ({ round, reach, snow, rain }) => [round * (0.075 + 0.026 * rain) * reach, round * (0.18 + 0.045 * snow + 0.11 * rain) * reach, round * (0.38 + 0.11 * snow + 0.18 * rain) * reach],
+	far: 3, // and all of it falls softer the farther it is from the window, up the panel
 	trace({ size, round, aim, reach, look, snow, rain, bare }) {
 		const slope = aim[0] / aim[1]; // across for each step up, the same for all that stands upright
 		const unit_ = round * ZOOM, up = [slope * unit_ * reach, unit_ * reach];
@@ -598,6 +600,6 @@ export const leaves = {
 	},
 	paint: ({ half, snow, rain }) => ({
 		uSunlit: 0, uThick: [0.94 - 0.12 * rain, 0.94 - 0.24 * rain, 0.84 - 0.3 * rain],
-		uBars: [half * -0.52, half * -0.52], uSill: half * 0.62, uEdge: 0.7 + 0.15 * snow + 0.3 * rain, // the window is nearer the wall than the tree, so it falls sharper
+		uBars: [half * -0.52, half * -0.52], uSill: half * 0.62, uEdge: 0.95 + 0.1 * snow + 0.25 * rain, // the window is nearer the wall than the tree, so it falls sharper
 	}),
 };

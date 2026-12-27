@@ -112,15 +112,15 @@ const BLUR = `#version 300 es
 precision highp float;
 uniform sampler2D uFrom;
 uniform vec2 uStep;
-uniform float uSigma;
+uniform float uSigma, uFar; // uFar: how many times softer it is at the top, which is farthest from the window
 in vec2 vUv;
 out vec4 color;
 void main() {
 	vec4 sum = texture(uFrom, vUv);
-	float total = 1.0;
-	int reach = int(clamp(ceil(uSigma * 2.5), 1.0, 24.0));
+	float total = 1.0, sigma = uSigma * mix(1.0, uFar, vUv.y);
+	int reach = int(clamp(ceil(sigma * 2.5), 1.0, 24.0));
 	for (int i = 1; i <= reach; i++) {
-		float w = exp(-0.5 * float(i * i) / (uSigma * uSigma));
+		float w = exp(-0.5 * float(i * i) / (sigma * sigma));
 		sum += (texture(uFrom, vUv + uStep * float(i)) + texture(uFrom, vUv - uStep * float(i))) * w;
 		total += 2.0 * w;
 	}
@@ -134,13 +134,14 @@ precision highp float;
 uniform sampler2D uFrom;
 uniform vec2 uStep; // one css px
 uniform vec2 uRadius;
+uniform float uFar;
 in vec2 vUv;
 out vec4 color;
 void main() {
 	vec2 sum = vec2(0.0);
 	for (int i = 0; i < 44; i++) {
 		float a = float(i) * 2.3999632, r = sqrt((float(i) + 0.5) / 44.0);
-		vec2 to = vec2(cos(a), sin(a)) * r * uStep;
+		vec2 to = vec2(cos(a), sin(a)) * r * uStep * mix(1.0, uFar, vUv.y);
 		sum += vec2(texture(uFrom, vUv + to * uRadius.x).g, texture(uFrom, vUv + to * uRadius.y).b);
 	}
 	color = vec4(sum / 44.0, 0.0, 1.0);
@@ -154,7 +155,7 @@ uniform vec2 uBars; // the window's upright bars, from its middle
 uniform float uScale, uText, uRound, uReach, uHalf, uSill; // uText: bottom of the words, uHalf: half the window's width
 uniform vec3 uLit, uShade, uTint; // linear light
 uniform float uBloom; // how much the light spreads past its own edges
-uniform float uPower, uWindow, uShadow, uCloth, uDark, uLift, uStir, uTime, uFrame, uSunlit, uEdge; // uEdge: how soft the window falls
+uniform float uPower, uWindow, uShadow, uCloth, uDark, uLift, uStir, uTime, uFrame, uSunlit, uEdge, uFar; // uEdge: how soft the window falls at the bottom, uFar: how many times that at the top
 out vec4 color;
 ${BASICS}
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -186,17 +187,25 @@ float weave(vec2 at) {
 	return mix(warp, weft, over) - 0.72;
 }
 
+// How much of the sun a bar hides, this far from its middle. The sun is a disc, so the edge is a
+// slope and not a step. Where that slope is wider than the bar, some light gets past all of it.
+float hides(float from, float wide, float soft) {
+	return smoothstep(-soft, soft, from + wide) - smoothstep(-soft, soft, from - wide);
+}
+
 // Sun through a window with bars. The light lies along the way it travels, and a low
-// sun draws it out. The frame is solid, so its bars are as dark as the wall beside the window.
+// sun draws it out. The farther it falls from the window, the softer the shadow of the frame:
+// crisp at the bottom of the panel, and three times as soft at the top.
 float window_(vec2 at) {
 	vec2 from = at - uPane;
 	// On a flat surface only the uprights lean, and all by the same amount.
 	float along = -from.y / uReach, across = from.x - from.y * uAim.x / uAim.y;
-	float soft = min(4.0 * uEdge, uHalf * 0.25);
-	float open = smoothstep(uHalf + soft, uHalf - soft, abs(across));
-	float bar = max(smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(across - uBars.x)), smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(across - uBars.y)));
-	float sill = smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(along + uSill));
-	return open * (1.0 - max(bar, sill));
+	float soft = min(3.0 * uEdge * mix(1.0, uFar, at.y / uPanel.y), uHalf * 0.25);
+	float open = 1.0 - smoothstep(uHalf - soft, uHalf + soft, abs(across));
+	// The uprights are thin, and the rail across is thicker.
+	float bar = max(hides(across - uBars.x, uHalf * 0.024, soft), hides(across - uBars.y, uHalf * 0.024, soft));
+	float sill = hides(along + uSill, uHalf * 0.04, soft);
+	return open * (1.0 - bar) * (1.0 - sill);
 }
 
 // Set by find(): how much of this pixel is glass, and which spot on the cloth is seen
@@ -414,7 +423,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		const half = target(`${name}-half`, w, h);
 		const done = target(name, w, h);
 		gl.useProgram(blur.made);
-		put(gl, blur, { uFrom: 0, uSigma: Math.max(sigma, 0.05) });
+		put(gl, blur, { uFrom: 0, uSigma: Math.max(sigma, 0.05), uFar: piece.far ?? 1 });
 		for (const [read, write, x, y] of [[from, half, 1 / w, 0], [half, done, 0, 1 / h]]) {
 			bind(0, read.texture);
 			put(gl, blur, { uStep: [x, y] });
@@ -430,7 +439,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		const done = target("disc", Math.ceil(width / 2), Math.ceil(height / 2));
 		gl.useProgram(disc.made);
 		bind(0, from.texture);
-		put(gl, disc, { uFrom: 0, uStep: [1 / width, 1 / height], uRadius: [middle, far] });
+		put(gl, disc, { uFrom: 0, uStep: [1 / width, 1 / height], uRadius: [middle, far], uFar: piece.far ?? 1 });
 		into(done);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		return done;
@@ -505,7 +514,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		bind(1, halo.texture);
 		put(gl, parts.panel, {
 			...shared, uLight: 0, uHalo: 1, uYear: size.year, uScale: size.scale, uText: size.text, uReach: at.reach,
-			uSunlit: 1, uBloom: 0.36,
+			uSunlit: 1, uBloom: 0.36, uFar: piece.far ?? 1,
 			uLit: now.lit, uShade: now.shade, uTint: now.light, uPower: now.power * look.strength * (piece.power ?? 1) * mix(1, piece.night ?? 1, now.dark), uWindow: look.window,
 			uShadow: look.shadow, uCloth: look.cloth, uDark: now.dark, uFrame: motionOk && !piece.still ? frame++ : 0,
 			...piece.paint(at),
