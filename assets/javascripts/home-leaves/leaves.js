@@ -43,7 +43,7 @@
 // than specks. They are drawn in the same layer as the nearest branches and run together with
 // them. The leaves hang lower, heavy with water, and jump when a drop hits them.
 
-import { clamp } from "./scene.js?v=16";
+import { clamp } from "./scene.js?v=17";
 import { lightAt, today } from "./sun.js?v=1";
 import { pane } from "./rain.js?v=4";
 

@@ -35,7 +35,7 @@ const MOOD = {
 	dawn: { lit: "#35505f", shade: "#1d3441", light: [1.3, 0.82, 0.74], power: 0.46, dark: 1 },
 	sunrise: { lit: "#fdece0", shade: "#dfc1ae", light: [1.55, 0.96, 0.5], power: 1.2, dark: 0 },
 	noon: { lit: "#fcfbf8", shade: "#c5cbcd", light: [1.18, 1.08, 0.92], power: 1.55, dark: 0 },
-	sunset: { lit: "#ffdcba", shade: "#d89a70", light: [1.7, 0.8, 0.2], power: 1.15, dark: 0 },
+	sunset: { lit: "#ffdcba", shade: "#e8b590", light: [1.7, 0.8, 0.2], power: 1.15, dark: 0 },
 	dusk: { lit: "#543e56", shade: "#2f2437", light: [1.85, 0.86, 0.74], power: 0.6, dark: 1 },
 	evening: { lit: "#2f3246", shade: "#191b27", light: [1.02, 1.06, 1.14], power: 0.5, dark: 1 },
 };
