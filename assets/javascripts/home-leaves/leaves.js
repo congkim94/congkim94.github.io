@@ -1,10 +1,11 @@
-// The window with nothing in it but the shadow of a tree outside, and of snow when it is
+// The window with nothing in it but the shadow of a grown elm outside, and of snow when it is
 // snowing where the visitor is (home-day.js finds out).
 //
-// The tree is grown once, in three dimensions: a stem, boughs around it, twigs along
-// them, and leaves that face every way. What falls on the wall is its shadow, so a leaf
-// seen flat is an oval, one seen on edge is a sliver, and where hundreds overlap they
-// make one pale shape with a ragged edge and small holes.
+// The tree is grown once, in three dimensions: an old elm that has stood alone in the open. The
+// trunk divides low into a tight bundle of limbs. They rise together, then sweep far out to
+// the sides, never quite straight, under a crown that is wider than it is tall. All round its
+// edge fine twigs hang down like a curtain, longest at the sides. What falls on the wall is
+// its shadow, so a leaf seen flat is an oval, and one seen on edge is a sliver.
 //
 // The sun is a disc and not a point, so what stands farther from the wall falls softer.
 // The window is behind you and the light falls away from you across a flat surface, as on
@@ -12,11 +13,11 @@
 // evening, and drift back overnight. They are longest when the light is low, and everything upright, in the window
 // or out in the garden, leans by the same amount.
 //
-// Wind comes in slow gusts. It leans the stem, sways the boughs, swings the twigs and
-// turns the leaves, each a little later than the last.
+// Wind comes in slow gusts. It leans the tree, sways the limbs, swings the hanging
+// branches and turns the leaves, each a little later than the last.
 //
 // In winter, and whenever it snows, the tree is bare: what is left is the wood, down to the
-// finest twigs, and it moves less because there is less for the wind to catch.
+// buds on the twigs, and it moves less because there is less for the wind to catch.
 //
 // When it snows, the same wind carries it. Some flakes fall past. The others each have a
 // branch under them: they land on it, and what lies there grows by that much. Snow holds the
@@ -35,7 +36,8 @@ const TALL = 25; // height of the crown, in leaves
 const PASSING = 170; // flakes in the air that miss the tree
 const FULL = 10; // flakes a branch can hold before they fall off
 const BITS = 9; // pieces a length of snow breaks into: four crumbs, and powder
-const STOUT = [1.6, 2.3]; // how much thicker boughs and twigs are drawn once no leaves hide them
+const STOUT = [1.05, 1.7]; // how much thicker boughs and twigs are drawn once no leaves hide them
+const LOOSE = 100; // lengths of snow, at most, that flakes are seen to land on and that break up as they fall
 
 // Written once the tree is grown, since it needs to know how many parts there are.
 const rays = (all, sites, falls) => `
@@ -116,22 +118,22 @@ void weigh() {
 	if (e.x <= 0.0) lies = slid = 0.0;
 }
 
-float stout() { return c.z > -50.0 ? ${STOUT[1].toFixed(1)} : ${STOUT[0].toFixed(1)}; }
+float stout() { return d.w > 1.5 ? ${STOUT[1].toFixed(2)} : ${STOUT[0].toFixed(2)}; }
 vec2 treeAt(vec2 g) {
 	float s = g.x, v = g.y * 2.0 - 1.0;
 	vec2 across = normalize(vec2(-a.w, a.z) + 1e-5);
 	if (d.w > 0.5) return a.xy + a.zw * s + across * v * 0.5 * mix(b.x, b.y, s) * mix(1.0, stout(), uBare); // a length of wood
 	// A leaf: a.zw along it, b.xy across it, b.zw the way it faces, as the wind turns it.
 	float push = gust(a.xy, 0.4) * uWind;
-	float turn = push * (0.36 * sin(uTime * (2.3 + 0.6 * sin(c.w * 3.0)) + c.w) + 0.2 * sin(uTime * (5.0 + sin(c.w * 5.0)) + c.w * 2.0));
+	float turn = push * (0.4 * sin(uTime * (2.3 + 0.6 * sin(c.w * 3.0)) + c.w) + 0.2 * sin(uTime * (5.0 + sin(c.w * 5.0)) + c.w * 2.0));
 	vec2 wide = b.xy * cos(turn) + b.zw * sin(turn), faces = b.zw * cos(turn) - b.xy * sin(turn);
-	float blade = clamp((s - 0.12) / 0.88, 0.0, 1.0);
-	float half_ = max(1.2 * pow(blade, 0.56) * pow(1.0 - blade, 0.84), 0.035 * step(s, 0.2));
-	// It arches along its length, and folds a little along its middle.
-	vec2 leaf = a.xy + a.zw * s + wide * v * half_ + faces * (0.3 * s * s + 0.2 * abs(v) * half_);
-	// Where it grew there is a small twig in winter, or nothing.
-	vec2 twig = a.xy + (a.zw * s * 0.8 + across * v * 0.055 * (1.0 - 0.5 * s)) * step(fract(c.w * 7.0), 0.5);
-	return mix(leaf, twig, uBare);
+	// One half starts a little farther down the stalk than the other, as an elm's does.
+	float blade = clamp((s - (v < 0.0 ? 0.05 : 0.14)) / 0.86, 0.0, 1.0);
+	float half_ = max(1.75 * pow(blade, 0.62) * pow(1.0 - blade, 0.95), 0.04 * step(s, 0.2));
+	vec2 p = a.xy + a.zw * s + wide * v * half_ + faces * 0.25 * s * s;
+	// In winter there is a bud in its place.
+	vec2 bud = a.xy + normalize(a.zw + 1e-5) * 0.16 * s + across * v * 0.05 * (1.0 - s);
+	return mix(p, bud, uBare);
 }
 
 // Snow lies along the top of the wood. Its height follows the place on the bough, so one
@@ -170,7 +172,6 @@ void main() {
 	when = uTime;
 	if (i < ${all}) {
 		read(i);
-		weigh();
 		at = onWall(sway(treeAt(g)));
 		vHue = layer(d.z);
 	} else if (i < ${all + sites}) { // what lies on it, or has just let go
@@ -182,7 +183,7 @@ void main() {
 			float id = float(i), t = max(since - 0.3 - 0.2 * chance(id, 1.0), 0.0), side = a.x < 0.0 ? -1.0 : 1.0;
 			vec2 from = sway(snowAt(vec2(0.5, 0.5), much));
 			// It lets go as a slab, and bunches up into a lump on the way.
-			vec2 lump = flakeAt(g, id, 0.06 + 1.75 * e.x);
+			vec2 lump = flakeAt(g, id, 0.14 + 2.0 * e.x);
 			vec2 p = mix(sway(snowAt(g, much)) - from, lump, smoothstep(0.15, 0.7, since));
 			at = onWall(from + p + vec2(0.35 * side, -0.15) * smoothstep(0.0, 0.5, since) + vec2(1.8 * side * (1.0 - exp(-1.2 * t)), 0.0) + drop(t, mix(9.0, 12.0, chance(id, 3.0))));
 		} else at = onWall(sway(snowAt(g, much)));
@@ -259,14 +260,16 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
 function grow() {
-	let seed = 101; // the best looking of a dozen
+	let seed = 211; // the best looking of a dozen
 	const chance = (low = 0, high = 1) => {
 		seed = (seed * 16807) % 2147483647;
 		return low + ((high - low) * seed) / 2147483647;
 	};
 	const anyway = () => unit([chance(-1, 1), chance(-1, 1), chance(-1, 1)]);
 	const parts = [];
+	const shoots = []; // the shoot each length of wood belongs to
 	const STILL = -99; // no pivot of its own
+	let count = 0;
 
 	// Which way to a side of a direction, turned any amount about it.
 	function beside(way, about) {
@@ -275,91 +278,130 @@ function grow() {
 	}
 
 	function leaf(at, way, long, layer, twig, bough) {
-		const faces = unit(add(anyway(), [0, 0.25, 0.75])); // leaves turn their faces to the light, more or less
+		const faces = unit(add(anyway(), [0, 0.3, 0.9])); // leaves turn their faces to the light, more or less
 		const wide = unit(cross(faces, way)), n = cross(way, wide);
-		const w = long * chance(0.44, 0.58);
+		const w = long * chance(0.36, 0.44);
 		parts.push([at[0], at[1], way[0] * long, way[1] * long, wide[0] * w, wide[1] * w, n[0] * w, n[1] * w, twig[0], twig[1], twig[2], chance(0, 6.28), bough[0], bough[1], layer, 0]);
+		shoots.push(-1);
 	}
-	function wood(a, b, thick, thin, layer, twig, bough) {
-		parts.push([a[0], a[1], (b[0] - a[0]) * 1.04, (b[1] - a[1]) * 1.04, thick, thin, 0, 0, twig[0], twig[1], twig[2], 0, bough[0], bough[1], layer, 1]);
-	}
-
-	function twig(root, way, count, size, layer, bough) {
-		const pivot = [root[0], root[1], chance(0, 6.28)];
-		let at = root, about = chance(0, 6.28);
-		for (let i = 0; i < count; i++) {
-			way = unit(add(add(way, anyway(), 0.2), [0, 1, 0], 0.05));
-			const next = add(at, way, size * chance(0.3, 0.5));
-			wood(at, next, 0.05, 0.04, layer, pivot, bough);
-			at = next;
-			about += 2.4 + chance(-0.4, 0.4);
-			const out = unit(add(way, beside(way, about), chance(0.7, 1.5)));
-			leaf(at, unit(add(out, [0, -1, 0], chance(-0.15, 0.35))), size * chance(0.72, 1.15), layer, pivot, bough);
-		}
-		leaf(at, unit(add(way, anyway(), 0.25)), size * chance(0.85, 1.2), layer, pivot, bough);
+	function wood(a, b, thick, thin, layer, twig, bough, kind, shoot) {
+		parts.push([a[0], a[1], (b[0] - a[0]) * 1.04, (b[1] - a[1]) * 1.04, thick, thin, 0, 0, twig[0], twig[1], twig[2], 0, bough[0], bough[1], layer, kind]);
+		shoots.push(shoot);
 	}
 
-	// A bough climbs as it goes out, with twigs all round it that shorten to its tip.
-	function bough(root, way, long, size, layerOf, climbs = 0.06) {
-		const pivot = [root[1], chance(0, 6.28)];
-		const steps = Math.max(3, Math.round(long / 1.1));
-		let at = root, about = chance(0, 6.28);
+	// The outline of the crown: where a branch ends that leaves the middle at this angle from
+	// upright. in_: how far short of the edge it stops.
+	const edge = (angle, in_ = 1) => [9.1 * Math.sin(angle) * in_, 9.6 + 9.4 * Math.cos(angle) * in_, 0];
+	// Limbs (1) reach for the edge of the crown, branches (2) for the edge near them. They carry
+	// sprigs (3), and those the hanging twigs (4), which carry the leaves.
+	const LENGTH = [0, 1.05, 0.9, 0.7, 0.62]; // of one straight piece
+	const layerOf = (z) => (z > 1.8 ? 1 : 0);
+
+	// Wood that grows toward a spot, slowly at first, swinging from side to side as it goes.
+	function reach(root, way, goal, thick, order, bough, far) {
+		const id = count++;
+		const steps = Math.max(3, Math.round((Math.hypot(...add(goal, root, -1)) * 1.1) / LENGTH[order]));
+		const beat = chance(0.75, 1.15), start = chance(0, 6.28), swing = order === 1 ? 0.2 : 0.26;
+		const line = [];
+		let at = root;
 		for (let i = 0; i < steps; i++) {
 			const t = (i + 1) / steps;
-			way = unit(add(add(way, anyway(), 0.13), [0, 1, 0], climbs));
-			const next = add(at, way, long / steps);
-			const layer = layerOf(next[2]);
-			wood(at, next, 0.13 * (1 - t) + 0.06, 0.12 * (1 - t) + 0.05, layer, [0, 0, STILL], pivot);
+			const toward = unit(add(goal, at, -1));
+			const pull = order === 1 ? 0.06 + 0.5 * t ** 1.6 : 0.16 + 0.4 * t;
+			way = unit(add(add(way, toward, pull), [-way[1], way[0], 0], swing * Math.min(1, i / 3) * Math.sin(start + i * beat)));
+			const next = add(at, way, LENGTH[order]);
+			const width = thick * (1 - 0.74 * t);
+			wood(at, next, thick * (1 - (0.74 * i) / steps), width, layerOf(far * t), [0, 0, STILL], bough, 1, id);
 			at = next;
-			if (t < 0.16) continue;
-			for (let k = 0; k < 2; k++) {
-				about += 2.4 + chance(-0.5, 0.5);
-				if (chance() < 0.26) continue; // a gap, or the crown would be a solid wall
-				const out = unit(add(add(way, beside(way, about), chance(0.7, 1.25)), [0, 1, 0], 0.25));
-				twig(at, out, Math.round(chance(1.8, 4.4) * (1.1 - 0.3 * t)), size, layer, pivot);
-			}
+			line.push({ at, way, t, width });
 		}
-		twig(at, way, 5, size, layerOf(at[2]), pivot);
+		return line;
 	}
 
-	// The stem, never quite straight, forking low like a garden tree.
-	const stem = [[0, -6, 0]];
-	for (let y = -5; y <= TALL - 5; y++) stem.push([Math.sin(y * 0.16 + 0.6) * 0.9 + Math.sin(y * 0.41) * 0.25, y, Math.sin(y * 0.2) * 0.8]);
-	for (let i = 0; i < stem.length - 1; i++) {
-		const t = i / stem.length;
-		wood(stem[i], stem[i + 1], 0.3 * (1 - t) + 0.08, 0.29 * (1 - t) + 0.07, 1, [0, 0, STILL], [0, STILL]);
+	// A sprig and the twigs that hang from it.
+	function sprig(at, way, long, bough, far, thick = 0.1) {
+		const id = count++, pivot = [at[0], at[1], chance(0, 6.28)], layer = layerOf(far);
+		const steps = Math.max(2, Math.round(long / LENGTH[3]));
+		const start = chance(0, 6.28);
+		for (let i = 0; i < steps; i++) {
+			const t = (i + 1) / steps;
+			way = unit(add(add(way, [-way[1], way[0], 0], 0.24 * Math.sin(start + i * 1.3)), [0, -1, 0], 0.1 * t));
+			const next = add(at, way, LENGTH[3]);
+			wood(at, next, thick * (1 - (0.5 * i) / steps), thick * (1 - 0.5 * t), layer, pivot, bough, 1, id);
+			at = next;
+			twig(at, unit([way[0] + chance(-0.9, 0.9), way[1] + chance(-0.5, 0.5), 0]), layer, pivot, bough);
+			if (chance() < 0.55) twig(at, unit([way[0] + chance(-1.2, 1.2), way[1] + chance(-0.5, 0.8), 0]), layer, pivot, bough);
+		}
+		twig(at, way, layer, pivot, bough);
+		if (chance() < 0.6) twig(at, unit([way[0] + chance(-0.6, 0.6), way[1], 0]), layer, pivot, bough);
 	}
-	const depth = (z) => (z > 2.2 ? 1 : 0);
-	let about = 0.4;
-	for (let i = 0; i < 38; i++) {
-		const t = (i / 37) ** 1.12, y = -5 + (TALL - 2) * t; // closer together toward the foot
-		about += 2.4 + chance(-0.35, 0.35);
-		// Wide at the foot, drawn in to a tip, and no two alike.
-		const long = (13.5 * (1 - t) ** 1.3 + 0.7) * chance(0.72, 1.15);
-		const root = stem[Math.min(stem.length - 1, Math.round(y + 6))];
-		bough(root, unit([Math.cos(about), 0.45 + 0.8 * t, Math.sin(about) * 0.6]), long, 1, depth);
-	}
-	twig(stem[stem.length - 1], [0.1, 1, 0], 5, 1, 0, [TALL - 6, 1]);
-	// A branch on the right reaches out toward the sun, far enough from the wall to blur.
-	for (const [x, y, dx, dy, long] of [[2.2, 1.5, 1.0, 1, 10.5], [4.5, -1, 0.9, 1, 7]]) {
-		bough([x, y, 9], unit([dx, dy, 0]), long, 1.22, () => 2, 0.0);
+	function twig(at, way, layer, pivot, bough) {
+		const id = count++;
+		// Low on the crown and out at its sides the twigs are long and hang straight down. On top
+		// they are short, and only bow.
+		const low = clamp((17 - at[1]) / 6, 0, 1) * clamp(Math.abs(at[0]) / 5, 0.3, 1);
+		const long = chance(0.9, 1.7) + low * chance(0.6, 3.4), drawn = 0.14 + 0.46 * low;
+		const steps = Math.max(2, Math.round(long / LENGTH[4]));
+		const inLeaf = chance() < 0.33;
+		let side = chance() < 0.5 ? -1 : 1;
+		for (let i = 0; i < steps; i++) {
+			const t = (i + 1) / steps;
+			way = unit(add(add(way, anyway(), 0.14), [0, -1, 0], drawn * (0.4 + t)));
+			const next = add(at, way, LENGTH[4]);
+			wood(at, next, 0.05 * (1 - (0.4 * i) / steps), 0.05 * (1 - 0.4 * t), layer, pivot, bough, 2, id);
+			at = next;
+			side = -side;
+			if (inLeaf && chance() < 0.7) leaf(at, unit([way[0] - side * way[1] * 0.9, way[1] + side * way[0] * 0.9, chance(-0.3, 0.3)]), chance(0.7, 1.05), layer, pivot, bough);
+		}
+		if (inLeaf) leaf(at, way, chance(0.8, 1.1), layer, pivot, bough);
 	}
 
-	// Snow lies on wood that is not too steep: a ridge on the boughs, a line on the twigs. It
-	// falls off a bough three lengths at a time, and off a twig all at once.
+	const FORK = 5.2;
+	const trunk = [];
+	for (let y = -7; y <= FORK; y += 1.06) trunk.push([Math.sin(y * 0.3 + 0.2) * 0.16, y, 0]);
+	for (let i = 0; i < trunk.length - 1; i++) wood(trunk[i], trunk[i + 1], 1.5 - 0.02 * i, 1.48 - 0.02 * i, 0, [0, 0, STILL], [0, STILL], 1, -1);
+	const top = trunk[trunk.length - 1];
+	// The limbs: the angle each ends at, from upright, how thick, where on the trunk, how far
+	// from the wall.
+	for (const [angle, thick, down, far] of [
+		[-1.66, 0.42, 1, 0], [-1.24, 0.6, 1, 0], [-0.78, 0.62, 0, 3], [-0.3, 0.54, 0, 0], [0.16, 0.54, 0, 3], [0.62, 0.62, 0, 0], [1.12, 0.6, 1, 0], [1.62, 0.44, 1, 0],
+	]) {
+		const root = trunk[trunk.length - 1 - down], bough = [root[1], chance(0, 6.28)];
+		const spot = [root[0] + 0.4 * Math.sin(angle), root[1] - 1.6, 0]; // from inside the trunk, so it grows out of it
+		const limb = reach(spot, unit([0.2 * Math.sin(angle), 1, 0]), edge(angle, chance(0.9, 1)), thick, 1, bough, far);
+		let side = chance() < 0.5 ? -1 : 1;
+		limb.forEach(({ at, way, t, width }, i) => {
+			if (t < 0.34) return;
+			side = -side;
+			// Branches leave by turns, up into the crown and out below it.
+			if (i % 2 === 0 && t < 0.95) {
+				const to = edge(clamp(angle + side * chance(0.14, 0.5), -1.8, 1.8), chance(0.78, 1.02));
+				const branch = reach(at, unit([way[0] - side * way[1] * 0.7, way[1] + side * way[0] * 0.7, 0]), to, clamp(width * 0.62, 0.13, 0.36), 2, bough, far + 0.4);
+				branch.forEach((spot, k) => {
+					if (k % 2 || spot.t > 0.7) sprig(spot.at, unit([spot.way[0] + (k % 4 < 2 ? -1 : 1) * spot.way[1] * 0.8, spot.way[1] + (k % 4 < 2 ? 1 : -1) * spot.way[0] * 0.8, 0]), chance(0.9, 2.2), bough, far);
+				});
+				sprig(branch[branch.length - 1].at, branch[branch.length - 1].way, chance(1.2, 2.4), bough, far);
+			} else if (t > 0.45) sprig(at, unit([way[0] - side * way[1], way[1] + side * way[0], 0]), chance(0.9, 2), bough, far);
+		});
+		sprig(limb[limb.length - 1].at, limb[limb.length - 1].way, chance(1.6, 2.6), bough, far, 0.13);
+	}
+
+	// Snow lies on the limbs and branches where they are not too steep, and falls off three
+	// lengths at a time.
 	const lengths = new Map(); // what falls together
+	const isWood = (part) => part[15] > 0;
 	const deep = new Map();
-	const met = new Map(); // how many lengths of each bough so far
+	const met = new Map(); // how many lengths of each shoot so far
 	const boughOf = (part) => `${part[12]},${part[13]}`;
 	parts.forEach((part, i) => {
-		if (part[15] !== 1 || part[13] === STILL) return;
-		const thick = part[10] === STILL;
+		if (!isWood(part) || part[13] === STILL) return;
+		const thick = part[15] === 1;
 		const flat = Math.abs(part[2]) / (Math.hypot(part[2], part[3]) || 1);
-		const n = met.get(boughOf(part)) || 0;
-		if (thick) met.set(boughOf(part), n + 1);
-		if (flat < 0.3) return;
-		deep.set(i, (thick ? 0.2 + 1.3 * part[4] : 0.18) * (0.35 + 0.75 * flat));
-		const key = thick ? `${boughOf(part)} ${Math.floor(n / 3)}` : `${part[8]},${part[9]},${part[10]}`;
+		const n = met.get(shoots[i]) || 0;
+		met.set(shoots[i], n + 1);
+		if (flat < 0.3 || part[4] < 0.125) return; // the finest wood is too thin for it to stay
+		deep.set(i, clamp(0.46 * part[4], 0.06, 0.28) * (0.35 + 0.75 * flat));
+		const key = `${shoots[i]} ${thick ? Math.floor(n / 3) : 0}`;
 		if (!lengths.has(key)) lengths.set(key, { thick, all: [], bough: boughOf(part) });
 		lengths.get(key).all.push(i);
 	});
@@ -367,20 +409,26 @@ function grow() {
 	// soon after the page opens, from where there is the most open wall to fall across.
 	const clear = ({ all }) => {
 		const [x, y] = parts[all[all.length - 1]];
+		if (y < 7 || y > 18 || Math.abs(x) > 7 || parts[all[0]][14] > 1) return -1e3; // out of sight, or behind the words
 		const lands = x + (x < 0 ? -1.4 : 1.4); // it drifts out as it goes, see drop()
-		let inTheWay = 0;
-		for (const part of parts) if (part[15] && part[1] < y && part[1] > y - 9 && Math.abs(part[0] - lands) < 1.6) inTheWay += part[14] > 1 ? 3 : 1;
-		return all.length * 6 - inTheWay - (y < 7 || y > 18 || Math.abs(x) > 7 || parts[all[0]][14] > 1 ? 200 : 0);
+		let inTheWay = 0; // only thick wood hides what falls behind it
+		for (const part of parts) if (isWood(part) && part[4] > 0.2 && part[1] < y && part[1] > y - 9 && Math.abs(part[0] - lands) < 1.6) inTheWay++;
+		const heavy = all.reduce((sum, i) => sum + deep.get(i), 0);
+		return heavy * 60 - inTheWay;
 	};
-	const ridges = [...lengths.values()].filter(({ thick }) => thick).sort((one, other) => clear(other) - clear(one));
-	ridges.forEach((_, n) => {
-		const next = n % 2 ? ridges[ridges.length - 1 - (n >> 1)] : ridges[n >> 1];
-		next.beat = [chance(52, 60), FULL * (1 - (n + 0.5) / ridges.length)];
+	const ridges = [...lengths.values()].filter(({ thick }) => thick).map((ridge) => ({ ridge, open: clear(ridge) })).sort((one, other) => other.open - one.open).map(({ ridge }) => ridge);
+	const loose = new Set();
+	let shown = 0;
+	for (const { all } of ridges) if ((shown += all.length) <= LOOSE) all.forEach((i) => loose.add(i));
+	const first = ridges.filter(({ all }) => loose.has(all[0]));
+	first.forEach((_, n) => {
+		const next = n % 2 ? first[first.length - 1 - (n >> 1)] : first[n >> 1];
+		next.beat = [chance(28, 33), FULL * (1 - (n + 0.5) / first.length)];
 	});
 	const beat = new Map();
 	const outer = new Map(); // the length nearest the end of each bough weighs on it most
 	for (const length of lengths.values()) {
-		length.beat ||= [chance(48, 80), chance(0, FULL)];
+		length.beat ||= [chance(110, 190), chance(1, FULL)]; // none of it is in the air at the start
 		for (const i of length.all) beat.set(i, length.beat);
 		if (length.thick) outer.set(length.bough, length.beat);
 	}
@@ -388,13 +436,13 @@ function grow() {
 		const end = outer.get(boughOf(part));
 		return [
 			...part,
-			...(deep.has(i) ? [deep.get(i), ...beat.get(i), 0] : [0, 60, 0, 0]),
+			...(deep.has(i) ? [deep.get(i), ...beat.get(i), loose.has(i) ? 1 : 0] : [0, 60, 0, 0]),
 			...(end ? [...end, 0.9, 0] : [1, 0, 0, 0]),
 		];
 	});
-	// The boughs' snow comes first, then the twigs', so what follows can be left out of each
+	// The loose snow comes first, then the rest of it, so what follows can be left out of each
 	// step it has no part in.
-	const rank = (part) => (part[16] ? (part[10] === STILL ? 0 : 1) : 2);
+	const rank = (part) => (part[19] ? 0 : part[16] ? 1 : 2);
 	laden.sort((one, other) => rank(one) - rank(other));
 	return { all: laden, sites: laden.filter((part) => rank(part) < 2).length, falls: laden.filter((part) => rank(part) < 1).length };
 }
@@ -423,7 +471,7 @@ export const leaves = {
 	common: ["softness", "window", "shadow", "cloth"],
 	dials: { size: ["tree size", 0.6, 2], wind: ["wind", 0, 3] },
 	rays: rays(TREE.length, SITES, FALLS), land, glass, map,
-	grid: [8, 2],
+	grid: [8, 1],
 	// The tree. When it snows, also the snow on it, the flakes landing, what breaks off as it
 	// falls, and the flakes passing.
 	copies: ({ snow }) => (snow < 0.004 ? TREE.length : TREE.length + SITES + FALLS * (1 + BITS) + PASSING),
@@ -443,7 +491,7 @@ export const leaves = {
 	// How soft each distance falls, in css px: the near side of the crown, its far side,
 	// and the tree behind.
 	// Through snow cloud the light comes from more of the sky, and all but the nearest blurs more.
-	soft: ({ round, reach, snow }) => [round * 0.115 * reach, round * (0.23 + 0.06 * snow) * reach, round * (0.5 + 0.15 * snow) * reach, round * 0.16 * reach],
+	soft: ({ round, reach, snow }) => [round * 0.095 * reach, round * (0.23 + 0.06 * snow) * reach, round * (0.5 + 0.15 * snow) * reach, round * 0.16 * reach],
 	trace({ size, round, aim, home, reach, look, snow, bare }) {
 		const slope = aim[0] / aim[1]; // across for each step up, the same for all that stands upright
 		// It stands behind the window, so its shadow starts farther back and crosses the
