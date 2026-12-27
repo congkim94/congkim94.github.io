@@ -91,7 +91,7 @@ export function pane() {
 		drop.from ||= [drop.x, drop.y];
 		if (drop.from[1] - drop.y > 6 * unit) {
 			if (trails.length === TRAILS) trails.shift();
-			trails.push({ from: drop.from, to: [drop.x, drop.y], wide: drop.r * (0.78 + 0.16 * Math.sin(drop.y * 0.11)), age: 0, lasts: drop.lasts });
+			trails.push({ from: drop.from, to: [drop.x, drop.y], wide: drop.r * (0.5 + 0.12 * Math.sin(drop.y * 0.11)), age: 0, lasts: drop.lasts });
 			drop.from = [drop.x, drop.y];
 		}
 		drop.bead -= far;

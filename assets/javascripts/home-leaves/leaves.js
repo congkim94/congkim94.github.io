@@ -35,15 +35,15 @@
 // leaves a veil of powder that hangs in the air. The bough, relieved, springs back.
 
 // When it rains, the light comes through more cloud, so everything outside falls softer and
-// fainter. What is sharp is the water on the window itself (rain.js). Each drop is a small lens:
-// dark around the edge, most of all at the top, with the light it has gathered low in the
-// middle. The rain in the air is too fast to be more than faint streaks. The leaves are heavy
-// with water. They hang lower, jump when a drop hits them, and drip from their tips, and in
-// winter the buds do.
+// fainter. Nearest is the water on the window itself (rain.js). It is a shadow like the rest,
+// in the same tone and never brighter than the wall: only the larger drops let a little light
+// through their middle. The rain in the air is too fast to be more than faint streaks. The
+// leaves are heavy with water. They hang lower, jump when a drop hits them, and drip from
+// their tips, and in winter the buds do.
 
 import { clamp } from "./scene.js?v=13";
 import { lightAt, today } from "./sun.js?v=1";
-import { pane } from "./rain.js?v=1";
+import { pane } from "./rain.js?v=2";
 
 const TEXELS = 6; // numbers per leaf, in fours
 const ROW = 256; // leaves in one row of the texture
@@ -311,7 +311,7 @@ void main() {
 		} else { // a length of trail
 			vec2 along = q.yz - p.xy, across = normalize(vec2(-along.y, along.x) + 1e-5);
 			on = p.xy + along * mix(-0.06, 1.06, g.x) + across * (g.y - 0.5) * p.z * (0.35 + 0.65 * p.w * p.w);
-			vPass = mix(0.85, 0.05, g.y) * smoothstep(0.0, 0.4, p.w); // bright along one side
+			vPass = 0.46 * smoothstep(0.0, 0.5, p.w);
 		}
 		// It leans and stretches on the wall as the window does.
 		at = uPane + vec2(on.x, 0.0) + uUp / uLeaf * on.y;
@@ -329,7 +329,7 @@ void main() { color = vec4(vHue, vPass); }`;
 
 const glass = `
 uniform vec3 uThick; // how much sun each distance holds back
-uniform sampler2D uRaw; // before any of it is softened. The water is as near as the window, so it stays sharp.
+uniform sampler2D uRaw; // before any of it is softened, for the water. It is nearer than the tree.
 uniform float uRain;
 void find(vec2 at) {}
 float shadowAt(vec2 at) {
@@ -339,11 +339,14 @@ float shadowAt(vec2 at) {
 	// Leaf on leaf is no darker than leaf, nor is snow on wood.
 	float shade = min(1.0 - through, 0.94);
 	if (uRain > 0.004) {
-		vec2 px = 0.8 / uPanel;
-		float deep = 0.25 * (texture(uRaw, uv + px).a + texture(uRaw, uv - px).a + texture(uRaw, uv + vec2(px.x, -px.y)).a + texture(uRaw, uv + vec2(-px.x, px.y)).a);
-		// The edge of a drop turns the light away, and the middle hands it on, if there is any.
-		float edge = smoothstep(0.02, 0.22, deep) * (1.0 - smoothstep(0.38, 0.6, deep)), middle = smoothstep(0.42, 0.72, deep);
-		shade = mix(shade, 1.0, 0.62 * edge * uRain) - mix(0.9, 2.2, uDark) * middle * through * uRain;
+		// As soft as something that near the wall falls.
+		float deep = 0.0;
+		for (int i = 0; i < 9; i++) {
+			float turn = float(i) * 0.7853982;
+			deep += texture(uRaw, uv + (i < 8 ? vec2(cos(turn), sin(turn)) * 1.3 / uPanel : vec2(0.0))).a / 9.0;
+		}
+		// It takes away the light that is left, so where a branch already does, it adds nothing.
+		shade = max(shade, uRain * 0.86 * smoothstep(0.03, 0.34, deep) * (1.0 - 0.45 * smoothstep(0.5, 0.85, deep)));
 	}
 	// Behind the words it is only a hint.
 	return shade * mix(1.0, 0.3, smoothstep(uText - 40.0, uText + 60.0, at.y));
