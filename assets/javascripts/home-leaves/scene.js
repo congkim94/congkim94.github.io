@@ -31,29 +31,48 @@ const SWAP = 420; // ms after another piece is picked, it is put down
 // white at midday with the blue of the sky in the shade, amber as it sets, the last
 // rose of the sky once it is down, silver at night.
 const MOOD = {
-	dawn: { lit: "#35505f", shade: "#1d3441", light: [1.3, 0.82, 0.74], power: 0.46, dark: 1 },
-	sunrise: { lit: "#fdece0", shade: "#dfc1ae", light: [1.55, 0.96, 0.5], power: 1.2, dark: 0 },
-	noon: { lit: "#fcfbf8", shade: "#c5cbcd", light: [1.18, 1.08, 0.92], power: 1.55, dark: 0 },
-	sunset: { lit: "#ffdcba", shade: "#d89a70", light: [1.7, 0.8, 0.2], power: 1.15, dark: 0 },
-	dusk: { lit: "#543e56", shade: "#2f2437", light: [1.85, 0.86, 0.74], power: 0.6, dark: 1 },
-	evening: { lit: "#2f3246", shade: "#191b27", light: [1.02, 1.06, 1.14], power: 0.5, dark: 1 },
+	dawn: { lit: "#6d93a6", shade: "#1f3643", light: [1.3, 0.82, 0.74], power: 0.46, dark: 1 },
+	sunrise: { lit: "#fff1e4", shade: "#cfa68d", light: [1.55, 0.96, 0.5], power: 1.2, dark: 0 },
+	noon: { lit: "#fffefb", shade: "#a9afb1", light: [1.18, 1.08, 0.92], power: 1.55, dark: 0 },
+	sunset: { lit: "#ffe3c2", shade: "#cc8b5f", light: [1.7, 0.8, 0.2], power: 1.15, dark: 0 },
+	dusk: { lit: "#a27c9d", shade: "#33263a", light: [1.85, 0.86, 0.74], power: 0.6, dark: 1 },
+	evening: { lit: "#6a7196", shade: "#1a1c29", light: [1.02, 1.06, 1.14], power: 0.5, dark: 1 },
 };
 
 // The same wall under snow cloud, to go with the page's colors in home-day.js. The sun comes
-// through thin, so it is paler and bluer, and the shade is not as deep.
+// through thin, so it is paler and bluer, and there is less between the light and the shade.
 const SNOW = {
-	dawn: { lit: "#3b4d60", shade: "#263544" },
-	sunrise: { lit: "#f4f1f3", shade: "#cccad2" },
-	noon: { lit: "#f8fafc", shade: "#cad3dc" },
-	sunset: { lit: "#e6eaef", shade: "#b7bfcb" },
-	dusk: { lit: "#414b62", shade: "#282f3f" },
-	evening: { lit: "#3b4354", shade: "#222731" },
+	dawn: { lit: "#6b849c", shade: "#263646" },
+	sunrise: { lit: "#fbf7fa", shade: "#b5b1bf" },
+	noon: { lit: "#fcfeff", shade: "#acb7c2" },
+	sunset: { lit: "#eff2f6", shade: "#9ea8b6" },
+	dusk: { lit: "#7680a0", shade: "#2a3042" },
+	evening: { lit: "#727d95", shade: "#232832" },
 };
 
 const BASICS = `
 const float TAU = 6.2831853;
 float sq(float x) { return x * x; }
 float line(float x, float at, float wide) { return exp(-sq((x - at) / wide)); }`;
+
+// The window is in the wall at the side, just out of sight, so the light rakes along this one.
+// What it carries lands in slanting rows, lower the farther it goes. The wall runs toward you
+// from the window, so things are small beside it and grow with the distance, and the farther
+// they are from the window the softer they fall.
+//
+// "Pane" is a flat picture in css px, from the middle of the window's light, y up.
+const WALL = `
+uniform float uMid, uFall, uGrow; // the middle of the light, how steeply it falls, how fast things grow
+float size_(vec2 at) { return 1.0 + uGrow * (at.x - 0.5 * uPanel.x); }
+float far_(vec2 at) { return clamp((size_(at) - 0.62) / 0.76, 0.0, 1.0); } // 0 at the window, 1 at the other side
+vec2 toWall(vec2 pane) {
+	float x = abs(uGrow) < 1e-6 ? pane.x : (exp(uGrow * pane.x) - 1.0) / uGrow;
+	return vec2(0.5 * uPanel.x + x, uMid - uFall * x + pane.y * (1.0 + uGrow * x));
+}
+vec2 toPane(vec2 at) {
+	float x = at.x - 0.5 * uPanel.x, size = max(size_(at), 1e-3);
+	return vec2(abs(uGrow) < 1e-6 ? x : log(size) / uGrow, (at.y - uMid + uFall * x) / size);
+}`;
 
 const RAYS = `#version 300 es
 precision highp float;
@@ -65,6 +84,7 @@ flat out vec3 vHue;
 out vec2 vRay; // css px, where this ray would land with no glass in the way
 out float vPass; // how much of it gets through
 ${BASICS}
+${WALL}
 vec2 gridAt() {
 	int row = int(uGrid.x) + 1;
 	return vec2(gl_VertexID % row, gl_VertexID / row) / uGrid;
@@ -114,37 +134,39 @@ void main() {
 	color = sum / total;
 }`;
 
-// The sun is a disc, so what stands in its way far off is blurred by a disc. Two sizes
-// at once: the middle distance out of green, the far one out of blue. Lying snow, out of
-// alpha, is spread the same way so that lumps side by side can run together.
+// The sun is a disc, so a shadow is blurred by a disc, more the farther it has come from the
+// window. Three distances at once out of red, green and blue, and lying snow out of alpha.
 const DISC = `#version 300 es
 precision highp float;
 uniform sampler2D uFrom;
 uniform vec2 uStep; // one css px
-uniform vec3 uRadius;
+uniform vec2 uPanel;
+uniform vec4 uRadius; // css px, at the far side
 in vec2 vUv;
 out vec4 color;
+${WALL}
 void main() {
-	vec3 sum = vec3(0.0);
+	vec4 sum = vec4(0.0), radius = uRadius * (0.1 + 0.9 * pow(far_(vUv * uPanel), 1.25));
 	for (int i = 0; i < 44; i++) {
 		float a = float(i) * 2.3999632, r = sqrt((float(i) + 0.5) / 44.0);
 		vec2 to = vec2(cos(a), sin(a)) * r * uStep;
-		sum += vec3(texture(uFrom, vUv + to * uRadius.x).g, texture(uFrom, vUv + to * uRadius.y).b, texture(uFrom, vUv + to * uRadius.z).a);
+		sum += vec4(texture(uFrom, vUv + to * radius.x).r, texture(uFrom, vUv + to * radius.y).g, texture(uFrom, vUv + to * radius.z).b, texture(uFrom, vUv + to * radius.w).a);
 	}
-	color = vec4(sum / 44.0, 1.0);
+	color = sum / 44.0;
 }`;
 
 const panelShader = (glass) => `#version 300 es
 precision highp float;
 uniform sampler2D uLight, uHalo;
 uniform vec2 uPanel, uYear, uGlass, uAim, uPane; // css px; uPane is the middle of the window's light
-uniform vec2 uBars; // the window's upright bars, from its middle
-uniform float uScale, uText, uRound, uReach, uHalf, uSill; // uText: bottom of the words, uHalf: half the window's width
+uniform float uTop, uFoot, uLeft, uRight; // the edges of the window's light: on the pane, and across the wall
+uniform float uScale, uText, uRound, uReach, uHalf; // uText: bottom of the words
 uniform vec3 uLit, uShade, uTint; // linear light
 uniform float uBloom; // how much the light spreads past its own edges
 uniform float uPower, uWindow, uShadow, uCloth, uDark, uLift, uStir, uTime, uFrame, uSunlit, uEdge; // uEdge: how soft the window falls
 out vec4 color;
 ${BASICS}
+${WALL}
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) {
 	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -174,17 +196,12 @@ float weave(vec2 at) {
 	return mix(warp, weft, over) - 0.72;
 }
 
-// Sun through a window with bars. The light lies along the way it travels, and a low
-// sun draws it out.
-float window_(vec2 at) {
-	vec2 from = at - uPane;
-	// On a flat surface only the uprights lean, and all by the same amount.
-	float along = -from.y / uReach, across = from.x - from.y * uAim.x / uAim.y;
-	float soft = min(7.0 * uEdge, uHalf * 0.25);
-	float open = smoothstep(uHalf + soft, uHalf - soft, abs(across));
-	float bar = max(smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(across - uBars.x)), smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(across - uBars.y)));
-	float sill = smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(along + uSill));
-	return open * (1.0 - 0.8 * max(bar, sill));
+// The light itself: a plain tall window, crisp beside it and soft at the far side.
+float window_(vec2 at, float soft) {
+	vec2 pane = toPane(at);
+	float high = soft / size_(at);
+	return smoothstep(uTop + high, uTop - high, pane.y) * smoothstep(-uFoot - high, -uFoot + high, pane.y)
+		* smoothstep(uLeft - soft, uLeft + soft, at.x) * smoothstep(uRight + soft, uRight - soft, at.x);
 }
 
 // Set by find(): how much of this pixel is glass, and which spot on the cloth is seen
@@ -207,9 +224,11 @@ void main() {
 	find(at);
 
 	// ---- the cloth
-	float sun = mix(1.0, window_(seen), uWindow);
+	float sun = mix(1.0, window_(seen, uEdge * mix(1.2, 11.0, pow(far_(seen), 1.25))), uWindow);
+	sun *= 1.0 - 0.7 * uDark * smoothstep(1.0, 0.35, length((seen - uYear) / vec2(84.0, 46.0))); // the year stays easy to read at night
 	float shadow = shadowAt(seen) * uShadow * (1.0 - 0.25 * uLift);
-	vec3 base = mix(uShade, uLit, sun * (1.0 - shadow));
+	// So bright a patch throws a little light back on the wall around it.
+	vec3 base = mix(uShade, uLit, max(sun * (1.0 - shadow), 0.07 * window_(seen, 95.0)));
 	// Where the glass touches the cloth.
 	base *= 1.0 - 0.42 * (1.0 - uLift) * (1.0 - inGlass) * exp(-max(touch(seen), 0.0) / 5.0);
 	float thread = weave(seen) * uCloth * mix(1.0, 0.5, inGlass);
@@ -401,25 +420,32 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		return done;
 	}
 
-	function spread(from, middle, far, drift) {
+	function spread(from, radius, wall) {
 		const { width, height } = size;
 		disc ||= program(gl, QUAD, DISC);
 		const done = target("disc", Math.ceil(width / 2), Math.ceil(height / 2));
 		gl.useProgram(disc.made);
 		bind(0, from.texture);
-		put(gl, disc, { uFrom: 0, uStep: [1 / width, 1 / height], uRadius: [middle, far, drift] });
+		put(gl, disc, { uFrom: 0, uStep: [1 / width, 1 / height], uRadius: radius, uPanel: [width, height], ...wall });
 		into(done);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		return done;
 	}
 
-	// Where everything stands at this moment.
+	// Where everything stands at this moment, and where the window's light falls. now.lean is
+	// the side the light comes from: 1 is a window on the left, -1 one on the right, and
+	// between them it swings across.
 	function place() {
-		const { round, home } = size;
-		const angle = -now.lean;
-		const aim = [Math.sin(angle), -Math.cos(angle)];
+		const { round, home, width, text } = size;
+		const side = now.lean, much = Math.abs(side);
+		const fall = Math.min((0.62 * text) / width, 0.95) * side;
+		const top = 0.283 * text, foot = 0.42 * text;
+		// Its highest corner stays just under the words.
+		const mid = 0.945 * text - Math.abs(fall) * 0.43 * width - top * (1 - 0.76 * 0.43 * much);
+		const wall = { uMid: mid, uFall: fall, uGrow: (0.76 * side) / width };
+		const edges = { uTop: top, uFoot: foot, uLeft: width * (0.07 - 0.45 * Math.max(-side, 0)), uRight: width * (0.93 + 0.45 * Math.max(side, 0)) };
 		const at = [home[0] + glass.x, home[1] + glass.y];
-		return { size, look, glass, aim, angle, at, home, low: now.low, snow: now.snow, bare: now.bare, reach: 1 + piece.stretch * now.low, half: piece.half(size), round };
+		return { size, look, glass, wall, edges, foot, aim: [0, -1], angle: 0, at, home, low: now.low, snow: now.snow, bare: now.bare, reach: 1, half: piece.half(size), round };
 	}
 
 	function draw() {
@@ -442,7 +468,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		const per = w / size.width;
 		const shared = {
 			uPanel: [size.width, size.height], uGlass: at.at, uAim: at.aim, uPane: at.home, uRound: size.round,
-			uHalf: at.half, uTime: clock, uStir: glass.stir, uLift: glass.lift, uMap: 2,
+			uHalf: at.half, uTime: clock, uStir: glass.stir, uLift: glass.lift, uMap: 2, ...at.wall,
 		};
 		if (parts.map) bind(2, parts.map);
 
@@ -464,9 +490,8 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 
 		let light, halo;
 		if (piece.soft) {
-			const [near, middle, far, drift] = piece.soft(at).map((radius) => radius * look.softness);
-			light = soften(raw, "light", w, h, near * per);
-			halo = spread(light, middle, far, drift);
+			light = soften(raw, "light", w, h, 0.8 * per); // only enough to smooth its edges
+			halo = spread(light, piece.soft(at).map((radius) => radius * look.softness), at.wall);
 		} else {
 			light = soften(raw, "light", w, h, (0.85 * look.softness + piece.blur * glass.lift) * per);
 			halo = soften(light, "halo", Math.ceil(w / 5), Math.ceil(h / 5), (22 * per) / 5);
@@ -480,7 +505,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 			uSunlit: 1, uBloom: 0.36,
 			uLit: now.lit, uShade: now.shade, uTint: now.light, uPower: now.power * look.strength * (piece.power ?? 1) * mix(1, piece.night ?? 1, now.dark), uWindow: look.window,
 			uShadow: look.shadow, uCloth: look.cloth, uDark: now.dark, uFrame: motionOk && !piece.still ? frame++ : 0,
-			...piece.paint(at),
+			...at.edges, ...piece.paint(at),
 		});
 		into(null);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
