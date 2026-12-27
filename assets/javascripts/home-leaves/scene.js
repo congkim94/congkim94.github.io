@@ -18,6 +18,7 @@
 // and how it is sized, moved and lit.
 
 const FPS = 30;
+const FPS_SNOW = 60; // it falls too fast for thirty pictures a second to look like one motion
 const MAX_DPR = 2;
 const FINE = 1.5; // light pixels per css pixel, on every screen
 const TURN = 900; // ms, between themes
@@ -500,7 +501,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		}
 		timer = window.setTimeout(() => {
 			raf = requestAnimationFrame(tick);
-		}, 1000 / FPS - 8);
+		}, 1000 / (now.snow > 0.01 ? FPS_SNOW : FPS) - 8);
 	}
 
 	function setRunning(again = false) {

@@ -2,8 +2,8 @@
 // snow when it is snowing. It uses the same markup and styles as the rippled glass
 // (home-split-glass.js). Where there is no WebGL2 the panel shows plain window light from
 // the stylesheet instead.
-import { mountGlass } from "./home-leaves/scene.js?v=9";
-import { leaves } from "./home-leaves/leaves.js?v=17";
+import { mountGlass } from "./home-leaves/scene.js?v=10";
+import { leaves } from "./home-leaves/leaves.js?v=18";
 
 const panel = document.querySelector(".home-split__panel");
 const handle = document.querySelector(".home-split__glass");
