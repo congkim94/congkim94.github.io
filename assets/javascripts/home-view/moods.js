@@ -10,7 +10,7 @@ const CLEAR = {
 	dawn: { top: "#1a3250", mid: "#335473", low: "#a08c90", sky: "#86a3ca", power: 0.46, sun: "#ffb48a", heat: 0, haze: "#7788a0", reach: 1100, glow: "#e89a78", room: "#33434f" },
 	sunrise: { top: "#8dbbe2", mid: "#cddbe6", low: "#ffe3c2", sky: "#c3cbdc", power: 0.78, sun: "#ffc48c", heat: 3, haze: "#f3dfcc", reach: 1250, glow: "#ffd3a0", room: "#e9e1d6" },
 	noon: { top: "#5da4e2", mid: "#94c8ef", low: "#d8ecf6", sky: "#b4cbe6", power: 0.92, sun: "#fff0d6", heat: 2.35, haze: "#bcd7ea", reach: 2600, glow: "#ffffff", room: "#edebe6" },
-	sunset: { top: "#a5b0d6", mid: "#f0c6b0", low: "#ffdda6", sky: "#cdb4b4", power: 0.95, sun: "#ffad6b", heat: 3.5, haze: "#f6c79c", reach: 1500, glow: "#ffb765", room: "#ecd6c0" },
+	sunset: { top: "#a5b0d6", mid: "#f0c6b0", low: "#ffdda6", sky: "#cdb4b4", power: 0.95, sun: "#ffb97f", heat: 3.3, haze: "#f6c79c", reach: 1500, glow: "#ffb765", room: "#ecd6c0" },
 	dusk: { top: "#1f2145", mid: "#4b3d6b", low: "#d4806c", sky: "#8577b0", power: 0.52, sun: "#ff8f68", heat: 0.3, haze: "#7d5f7d", reach: 1150, glow: "#ff8a5c", room: "#372f42" },
 	evening: { top: "#0a1024", mid: "#141d3a", low: "#2b3658", sky: "#4a639c", power: 0.42, sun: "#a9c0ff", heat: 0.34, haze: "#202b4a", reach: 1400, glow: "#33406a", room: "#1d212d" },
 };
@@ -19,8 +19,8 @@ const CLEAR = {
 // is left early and late, and the air is thick with what is falling.
 const SNOW = {
 	dawn: { top: "#2b3a4c", mid: "#3d4f63", low: "#5b6c7e", sky: "#8aa2c0", power: 0.3, haze: "#53657a", reach: 300, room: "#313d4a" },
-	sunrise: { top: "#c9cad4", mid: "#dcdadf", low: "#ebe5e4", sky: "#d6d8e2", power: 0.8, haze: "#e0dcde", reach: 330, room: "#e4e1df" },
-	noon: { top: "#ccd5de", mid: "#dbe2e8", low: "#e9edf0", sky: "#d3dce8", power: 0.9, haze: "#e0e6ec", reach: 360, room: "#e9ebec" },
+	sunrise: { top: "#c9cad4", mid: "#dcdadf", low: "#ebe5e4", sky: "#dfdee4", power: 1.0, haze: "#e0dcde", reach: 330, room: "#e4e1df" },
+	noon: { top: "#ccd5de", mid: "#dbe2e8", low: "#eef1f3", sky: "#dfe4ea", power: 1.12, haze: "#e0e6ec", reach: 360, room: "#e9ebec" },
 	sunset: { top: "#b7bfcd", mid: "#c8ccd6", low: "#dcd6d8", sky: "#c3c9da", power: 0.7, haze: "#cfcfd8", reach: 320, room: "#d8d9dd" },
 	dusk: { top: "#2a3046", mid: "#3c435c", low: "#5c5f78", sky: "#7f89b2", power: 0.27, haze: "#50566f", reach: 290, room: "#2f3445" },
 	evening: { top: "#1a2030", mid: "#262e42", low: "#3a4359", sky: "#62739c", power: 0.2, haze: "#333c52", reach: 280, room: "#222734" },

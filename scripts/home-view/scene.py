@@ -15,7 +15,7 @@ S.render.resolution_x=round(W*scale); S.render.resolution_y=round(H*scale); S.re
 S.view_settings.view_transform='Standard' if what=='all' else 'Raw'; S.display_settings.display_device='sRGB'
 
 def noise2(x,y,seed=0):
-    def h(i,j): 
+    def h(i,j):
         n=np.sin(i*127.1+j*311.7+seed*74.7)*43758.5453; return n-np.floor(n)
     i,j=np.floor(x),np.floor(y); f,g=x-i,y-j; f=f*f*(3-2*f); g=g*g*(3-2*g)
     return (h(i,j)*(1-f)+h(i+1,j)*f)*(1-g)+(h(i,j+1)*(1-f)+h(i+1,j+1)*f)*g
@@ -60,12 +60,13 @@ def leaves(name,stops,through=.42,gloss=.06):
     a2=n.nodes.new('ShaderNodeMixShader'); a2.inputs[0].default_value=gloss; n.links.new(a1.outputs[0],a2.inputs[1]); n.links.new(g.outputs[0],a2.inputs[2]); n.links.new(snowed(n,a2.outputs[0]),o.inputs[0]); return m
 def plain(name,stops,size,snow=(.35,.3),coord='Object'):
     m,n,o=material(name); c=n.nodes.new('ShaderNodeNewGeometry'); t=n.nodes.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value=size; t.inputs['Detail'].default_value=8; n.links.new(c.outputs['Position'],t.inputs['Vector'])
-    d=n.nodes.new('ShaderNodeBsdfDiffuse'); n.links.new(ramp(n,t.outputs['Fac'],stops),d.inputs[0]); n.links.new(snowed(n,d.outputs[0],*snow),o.inputs[0]); return m
+    f=n.nodes.new('ShaderNodeTexNoise'); f.inputs['Scale'].default_value=size*38; f.inputs['Detail'].default_value=4; n.links.new(c.outputs['Position'],f.inputs['Vector']); a=n.nodes.new('ShaderNodeMath'); a.operation='MULTIPLY_ADD'; a.inputs[1].default_value=.35; n.links.new(f.outputs['Fac'],a.inputs[0]); a2=n.nodes.new('ShaderNodeMath'); a2.operation='MULTIPLY_ADD'; a2.inputs[1].default_value=.65; n.links.new(t.outputs['Fac'],a2.inputs[0]); n.links.new(a.outputs[0],a2.inputs[2]); a.inputs[2].default_value=0
+    d=n.nodes.new('ShaderNodeBsdfDiffuse'); n.links.new(ramp(n,a2.outputs[0],stops),d.inputs[0]); n.links.new(snowed(n,d.outputs[0],*snow),o.inputs[0]); return m
 bark=plain('bark',[(.3,'#3a322b'),(.7,'#6d6155')],9,(.25,.3))
 leaf=leaves('leaf',[(0,'#3b6120'),(.55,'#56832a'),(1,'#7da03a')])
 wood=leaves('wood',[(0,'#3a5c2a'),(.6,'#527a35'),(1,'#769446')],.3,.03)
-grassm=leaves('grass',[(0,'#5d7636'),(.4,'#7d8f48'),(.75,'#a6a462'),(1,'#cbbd86')] if not BARE else [(0,'#8b7f55'),(.6,'#a69763'),(1,'#c4b585')],.45,.05)
-soil=plain('soil',[(.35,'#5a7238'),(.65,'#7f8f4a')] if not BARE else [(.35,'#8a8058'),(.65,'#ab9d6d')],.35,(.2,.2))
+grassm=leaves('grass',[(0,'#5d7636'),(.4,'#7d8f48'),(.75,'#a6a462'),(1,'#cbbd86')] if not BARE else [(0,'#83795a'),(.5,'#9a8f6e'),(1,'#bdb190')],.45,.05)
+soil=plain('soil',[(.35,'#5a7238'),(.65,'#7f8f4a')] if not BARE else [(.35,'#7f775c'),(.65,'#9c9273')],.35,(.2,.2))
 far=plain('far',[(.3,'#5d7742'),(.5,'#7a8f50'),(.7,'#9aa264')] if not BARE else [(.35,'#6e6552'),(.65,'#877c63')],.022,(.2,.35))
 twig=plain('twig',[(.3,'#4c423a'),(.7,'#75685b')],3,(.3,.35))
 

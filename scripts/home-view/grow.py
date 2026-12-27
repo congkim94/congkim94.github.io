@@ -30,7 +30,7 @@ def colonize(rng, pts, bole, step, reach, kill, masses=(), limit=60000):
         at=N[i]; way=np.array([*(c-at)[:2],0]); way=way/(np.linalg.norm(way)+1e-6)*.9+np.array([0,0,.55]); last=i; sw=rng.normal(0,1,3)
         for k in range(200):
             to=c-at; L=np.linalg.norm(to)
-            if L<step*1.5: break
+            if L<step*1.5 or k*step>1.5*np.linalg.norm(c-N[i]): break # there, or going round in circles
             way=way/np.linalg.norm(way)+to/L*(.16+.5*np.exp(-L))+.13*np.sin(k*.5+sw*3)*np.array([1,1,.6])+rng.normal(0,.07,3); way/=np.linalg.norm(way); at=at+way*step; nodes.append(at); parent.append(last); last=len(nodes)-1
     nodes=np.array(nodes); parent=np.array(parent); alive=np.ones(len(pts),bool); wayd=np.zeros((len(nodes),3)); wayd[:,2]=1; q=parent>=0; wayd[q]=nodes[q]-nodes[parent[q]]; wayd/=np.linalg.norm(wayd,axis=1,keepdims=True)+1e-9
     kids=np.zeros(len(nodes),int)

@@ -8,10 +8,10 @@
 // falls and the window itself are drawn live.
 import { lightAt, today } from "../home-leaves/sun.js?v=1";
 import { pane } from "../home-leaves/rain.js?v=5";
-import { moodAt } from "./moods.js?v=1";
+import { moodAt } from "./moods.js?v=2";
 
 const IMAGES = "/assets/images/home-view/";
-const VERSION = "?v=1";
+const VERSION = "?v=2";
 const LAND = [900, 440, 190]; // css px: how wide and tall the picture is, and how far down the horizon is
 const TREE = 569; // where on it the tree stands
 const CLOUDS = [1400, 440];
@@ -20,6 +20,7 @@ const FRAME_NARROW = [7, 7]; // on a phone, where the words start closer to the 
 const SILL = 66; // css px
 const MAX_DPR = 2;
 const FPS = 30, FPS_FALLING = 60;
+const RETRY = 30000; // ms, before a picture that did not load is asked for again
 const TURN = 230, SETTLE = 1600, SWAP = 700; // ms: for the light to change, for the weather, and from one season to the next
 
 const QUAD = `#version 300 es
@@ -363,19 +364,21 @@ export function mountView({ canvas, copy, onReady }) {
 		return made;
 	}
 	const seasons = new Map();
+	function load(it) {
+		it.failed = 0;
+		it.loading = Promise.all([picture(it.name), picture(`${it.name}-light`, true)]).then(([base, light]) => {
+			Object.assign(it, { base, light, ready: true });
+			repaint();
+		});
+		it.loading.catch(() => {
+			it.failed = performance.now(); // what is on screen stays, and it is asked for again in a while
+		});
+		return it;
+	}
 	function season(name) {
-		if (!seasons.has(name)) {
-			const it = { name, ready: false };
-			it.loading = Promise.all([picture(name), picture(`${name}-light`, true)]).then(([base, light]) => {
-				Object.assign(it, { base, light, ready: true });
-				repaint();
-			}).catch((error) => {
-				seasons.delete(name); // it can be asked for again
-				throw error;
-			});
-			seasons.set(name, it);
-		}
-		return seasons.get(name);
+		if (!seasons.has(name)) seasons.set(name, load({ name, ready: false }));
+		const it = seasons.get(name);
+		return it.failed && performance.now() - it.failed > RETRY ? load(it) : it;
 	}
 
 	let sky = null;
