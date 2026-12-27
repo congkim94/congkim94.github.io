@@ -1,0 +1,60 @@
+// Drafts of the home page's glow as light through glass (home-oval-caustics.js). They show
+// only with ?idea= in the address.
+
+.hero-caustics {
+	position: absolute;
+	z-index: 0;
+	top: 0;
+	left: 0;
+	display: none;
+	width: 100%;
+	height: 100svh;
+	min-height: 100%;
+	pointer-events: none;
+
+	.has-caustics & {
+		display: block;
+	}
+}
+
+.has-caustics body.home-v2.home-oval .hero-oval__stage {
+	visibility: hidden;
+}
+
+.idea-switch {
+	position: fixed;
+	z-index: 20;
+	bottom: 20px;
+	left: 50%;
+	display: flex;
+	gap: 2px;
+	padding: 4px;
+	border-radius: 999px;
+	background-color: color-mix(in srgb, var(--day-page) 82%, transparent);
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--day-ink) 12%, transparent), 0 6px 24px rgba(0, 0, 0, 0.08);
+	backdrop-filter: blur(16px);
+	transform: translateX(-50%);
+}
+
+.idea-switch__option {
+	padding: 8px 14px;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--day-ink);
+	cursor: pointer;
+
+	&[aria-pressed="true"] {
+		background-color: var(--day-ink);
+		color: var(--day-page);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: 2px;
+	}
+
+	@include phone {
+		padding: 8px 11px;
+	}
+}
