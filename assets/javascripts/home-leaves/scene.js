@@ -328,8 +328,9 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 
 	const wanted = () => {
 		const theme = document.documentElement.dataset.timeOfDay;
-		const snow = document.documentElement.dataset.weather === "snow";
-		const mood = { ...(MOOD[theme] || MOOD.noon), ...(snow ? SNOW[theme] || SNOW.noon : null), snow: snow ? 1 : 0 };
+		const { weather, season } = document.documentElement.dataset;
+		const snow = weather === "snow";
+		const mood = { ...(MOOD[theme] || MOOD.noon), ...(snow ? SNOW[theme] || SNOW.noon : null), snow: snow ? 1 : 0, bare: snow || season === "winter" ? 1 : 0 };
 		const minutes = Number(slider ? slider.value : 720);
 		return { ...mood, lit: rgb(mood.lit), shade: rgb(mood.shade), ...piece.sky(minutes) };
 	};
@@ -343,7 +344,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		}
 		const blend = toward(TURN / 4.2, elapsed);
 		for (const key of ["lit", "shade", "light", "power", "dark"]) now[key] = mix(now[key], next[key], blend);
-		now.snow = mix(now.snow, next.snow, toward(SETTLE, elapsed));
+		for (const key of ["snow", "bare"]) now[key] = mix(now[key], next[key], toward(SETTLE, elapsed));
 		for (const key of ["lean", "low"]) now[key] = mix(now[key], next[key], toward(140, elapsed));
 
 		const was = [glass.x, glass.y];
@@ -418,7 +419,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		const angle = -now.lean;
 		const aim = [Math.sin(angle), -Math.cos(angle)];
 		const at = [home[0] + glass.x, home[1] + glass.y];
-		return { size, look, glass, aim, angle, at, home, low: now.low, snow: now.snow, reach: 1 + piece.stretch * now.low, half: piece.half(size), round };
+		return { size, look, glass, aim, angle, at, home, low: now.low, snow: now.snow, bare: now.bare, reach: 1 + piece.stretch * now.low, half: piece.half(size), round };
 	}
 
 	function draw() {

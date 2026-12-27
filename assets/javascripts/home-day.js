@@ -5,6 +5,7 @@
 // The weather where the visitor is can change them too. Snow has its own six themes.
 // Rain is noticed (data-weather="rain") but has no themes yet, so it looks like a clear
 // day. To see one whatever the weather, add ?weather=snow, rain or clear to the address.
+// The season is noted as well, for the tree on the home page: ?season=winter or green.
 (function () {
 	// The page and the cards take the hue of the left panel at each time: rose peach at
 	// sunrise, apricot at sunset, violet at dusk, indigo at night. The panel stays the
@@ -623,6 +624,7 @@
 		root.style.setProperty("--day-still", theme.still);
 		root.dataset.timeOfDay = theme.theme;
 		root.dataset.weather = theme.weather;
+		root.dataset.season = seasonNow();
 		root.style.colorScheme = hexToLab(colors.page)[0] < 0.45 ? "dark" : "light";
 
 		var detail = {
@@ -1200,6 +1202,18 @@
 		} catch (error) {
 			return "";
 		}
+	}
+
+	// "winter" while trees stand bare where the visitor is, from December to the spring
+	// equinox, or from June to theirs south of the equator. Near the tropics they never do.
+	function seasonNow() {
+		var match = /[?&]season=(winter|green)\b/.exec(location.search);
+		if (match) return match[1];
+		var at = known || place;
+		if (!at || Math.abs(at.lat) < 25) return "green";
+		var now = new Date();
+		var month = (now.getMonth() + (at.lat < 0 ? 6 : 0)) % 12;
+		return month === 11 || month < 2 || (month === 2 && now.getDate() <= 20) ? "winter" : "green";
 	}
 
 	// ---- the weather
