@@ -4,7 +4,8 @@
 // The tree is grown once, in three dimensions: an old elm that has stood alone in the open. The
 // trunk divides low into a tight bundle of limbs. They rise together, then sweep far out to
 // the sides, never quite straight, under a crown that is wider than it is tall. All round its
-// edge fine twigs hang down like a curtain, longest at the sides. What falls on the wall is
+// edge fine twigs hang down like a curtain, longest at the sides. The window shows only part of
+// it, close up: where the limbs on the left fan out into the crown. What falls on the wall is
 // its shadow, so a leaf seen flat is an oval, and one seen on edge is a sliver.
 //
 // The sun is a disc and not a point, so what stands farther from the wall falls softer.
@@ -32,6 +33,8 @@ import { lightAt, today } from "./sun.js?v=1";
 
 const TEXELS = 6; // numbers per leaf, in fours
 const ROW = 256; // leaves in one row of the texture
+const ZOOM = 1.75; // how much larger than the rest of the scene the tree is
+const FOCUS = [-6.2, 16.2]; // the spot on it in the middle of the space under the words, in leaves
 const TALL = 25; // height of the crown, in leaves
 const PASSING = 170; // flakes in the air that miss the tree
 const FULL = 10; // flakes a branch can hold before they fall off
@@ -43,6 +46,7 @@ const LOOSE = 100; // lengths of snow, at most, that flakes are seen to land on 
 const rays = (all, sites, falls) => `
 uniform sampler2D uMap; // the tree
 uniform vec2 uRoot, uUp; // css px: the foot of the tree, and where one leaf's length up its stem falls
+uniform float uFlake; // a snowflake's own scale, in css px. The tree is closer than they are.
 uniform float uWind, uLeaf; // uLeaf: one leaf's length across, in css px
 uniform float uSnow, uBare; // 1 when it snows, and when the tree has no leaves
 const float FLAKE = 0.74; // how dark a flake is, before it blurs
@@ -196,8 +200,8 @@ void main() {
 		read(i - ${all + sites});
 		weigh();
 		vec2 to = sway(snowAt(vec2(0.5, 1.0), lies));
-		to += vec2(blown(uTime) - blown(uTime + wait), wait * mix(1.9, 2.7, chance(id, 1.0))) + flitting(id) * min(wait * 0.7, 1.0);
-		at = onWall(to + flakeAt(g, id, mix(0.22, 0.33, chance(id, 2.0))));
+		to += vec2(blown(uTime) - blown(uTime + wait), wait * mix(1.9, 2.7, chance(id, 1.0))) / ${ZOOM} + flitting(id) / ${ZOOM} * min(wait * 0.7, 1.0);
+		at = onWall(to + flakeAt(g, id, mix(0.22, 0.33, chance(id, 2.0))) / ${ZOOM});
 		vHue = vec3(FLAKE * uSnow, 0.0, 0.0);
 	} else if (i < ${all + sites + (1 + BITS) * falls}) { // what breaks off as it falls
 		int n = i - ${all + sites + falls};
@@ -219,10 +223,10 @@ void main() {
 		float id = float(i - ${all + sites + (1 + BITS) * falls}) + 0.5;
 		float far = chance(id, 3.0);
 		vec2 room = uPanel + 80.0;
-		at.y = mod(chance(id, 1.0) * room.y - uTime * mix(1.9, 2.9, chance(id, 2.0)) * uUp.y, room.y) - 40.0;
-		at.x = chance(id, 4.0) * room.x + at.y * uUp.x / uUp.y + (blown(uTime) + flitting(id).x) * uLeaf;
+		at.y = mod(chance(id, 1.0) * room.y - uTime * mix(1.9, 2.9, chance(id, 2.0)) * uFlake, room.y) - 40.0;
+		at.x = chance(id, 4.0) * room.x + at.y * uUp.x / uUp.y + (blown(uTime) + flitting(id).x) * uFlake;
 		at.x = mod(at.x, room.x) - 40.0;
-		at += flakeAt(g, id, far < 0.8 ? mix(0.2, 0.35, chance(id, 8.0)) : 0.52) * uLeaf;
+		at += flakeAt(g, id, far < 0.8 ? mix(0.2, 0.35, chance(id, 8.0)) : 0.52) * uFlake;
 		vHue = layer(far < 0.45 ? 0.0 : far < 0.8 ? 1.0 : 2.0) * FLAKE * uSnow;
 	}
 	gl_Position = onPanel(at);
@@ -409,7 +413,7 @@ function grow() {
 	// soon after the page opens, from where there is the most open wall to fall across.
 	const clear = ({ all }) => {
 		const [x, y] = parts[all[all.length - 1]];
-		if (y < 7 || y > 18 || Math.abs(x) > 7 || parts[all[0]][14] > 1) return -1e3; // out of sight, or behind the words
+		if (y < FOCUS[1] - 2.6 || y > FOCUS[1] + 4 || Math.abs(x - FOCUS[0]) > 4.5 || parts[all[0]][14] > 1) return -1e3; // out of sight, or behind the words
 		const lands = x + (x < 0 ? -1.4 : 1.4); // it drifts out as it goes, see drop()
 		let inTheWay = 0; // only thick wood hides what falls behind it
 		for (const part of parts) if (isWood(part) && part[4] > 0.2 && part[1] < y && part[1] > y - 9 && Math.abs(part[0] - lands) < 1.6) inTheWay++;
@@ -451,7 +455,6 @@ const { all: TREE, sites: SITES, falls: FALLS } = grow();
 // ---- the light
 const RAD = Math.PI / 180;
 const LEAN = 35; // degrees, the most a shadow leans
-const BEHIND = 3; // how far beyond the window the tree stands, in leaves
 
 function map(gl) {
 	const rows = Math.ceil(TREE.length / ROW);
@@ -492,13 +495,12 @@ export const leaves = {
 	// and the tree behind.
 	// Through snow cloud the light comes from more of the sky, and all but the nearest blurs more.
 	soft: ({ round, reach, snow }) => [round * 0.095 * reach, round * (0.23 + 0.06 * snow) * reach, round * (0.5 + 0.15 * snow) * reach, round * 0.16 * reach],
-	trace({ size, round, aim, home, reach, look, snow, bare }) {
+	trace({ size, round, aim, reach, look, snow, bare }) {
 		const slope = aim[0] / aim[1]; // across for each step up, the same for all that stands upright
-		// It stands behind the window, so its shadow starts farther back and crosses the
-		// window's as the light moves.
-		const foot = -1.5 * round;
-		const root = home[0] + size.width * 0.03 + (foot - home[1] + BEHIND * round) * slope;
-		return { uRoot: [root, foot], uUp: [slope * round * reach, round * reach], uLeaf: round, uWind: look.wind, uSnow: snow, uBare: bare };
+		const unit_ = round * ZOOM, up = [slope * unit_ * reach, unit_ * reach];
+		// It leans about the middle of what is shown, so that stays in place all day.
+		const root = [size.width * 0.5 - up[0] * FOCUS[1] - unit_ * FOCUS[0], size.text * 0.5 - up[1] * FOCUS[1]];
+		return { uRoot: root, uUp: up, uLeaf: unit_, uFlake: round, uWind: look.wind, uSnow: snow, uBare: bare };
 	},
 	paint: ({ half, snow }) => ({ uSunlit: 0, uThick: [0.94, 0.94, 0.84], uBars: [half * -0.52, half * -0.52], uSill: half * 0.62, uEdge: 1.8 + 0.9 * snow }),
 };
