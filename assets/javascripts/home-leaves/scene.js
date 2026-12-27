@@ -187,16 +187,16 @@ float weave(vec2 at) {
 }
 
 // Sun through a window with bars. The light lies along the way it travels, and a low
-// sun draws it out.
+// sun draws it out. The frame is solid, so its bars are as dark as the wall beside the window.
 float window_(vec2 at) {
 	vec2 from = at - uPane;
 	// On a flat surface only the uprights lean, and all by the same amount.
 	float along = -from.y / uReach, across = from.x - from.y * uAim.x / uAim.y;
-	float soft = min(7.0 * uEdge, uHalf * 0.25);
+	float soft = min(4.0 * uEdge, uHalf * 0.25);
 	float open = smoothstep(uHalf + soft, uHalf - soft, abs(across));
 	float bar = max(smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(across - uBars.x)), smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(across - uBars.y)));
 	float sill = smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(along + uSill));
-	return open * (1.0 - 0.8 * max(bar, sill));
+	return open * (1.0 - max(bar, sill));
 }
 
 // Set by find(): how much of this pixel is glass, and which spot on the cloth is seen

@@ -42,7 +42,7 @@
 // than specks. They are drawn in the same layer as the nearest branches and run together with
 // them. The leaves hang lower, heavy with water, and jump when a drop hits them.
 
-import { clamp } from "./scene.js?v=14";
+import { clamp } from "./scene.js?v=15";
 import { lightAt, today } from "./sun.js?v=1";
 import { pane } from "./rain.js?v=4";
 
@@ -598,6 +598,6 @@ export const leaves = {
 	},
 	paint: ({ half, snow, rain }) => ({
 		uSunlit: 0, uThick: [0.94 - 0.12 * rain, 0.94 - 0.24 * rain, 0.84 - 0.3 * rain],
-		uBars: [half * -0.52, half * -0.52], uSill: half * 0.62, uEdge: 1.8 + 0.9 * snow + 1.1 * rain,
+		uBars: [half * -0.52, half * -0.52], uSill: half * 0.62, uEdge: 0.7 + 0.15 * snow + 0.3 * rain, // the window is nearer the wall than the tree, so it falls sharper
 	}),
 };
