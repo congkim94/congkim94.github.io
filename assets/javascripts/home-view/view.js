@@ -11,7 +11,7 @@ import { pane } from "../home-leaves/rain.js?v=5";
 import { moodAt } from "./moods.js?v=2";
 
 const IMAGES = "/assets/images/home-view/";
-const VERSION = "?v=2";
+const VERSION = "?v=3";
 const LAND = [900, 440, 190]; // css px: how wide and tall the picture is, and how far down the horizon is
 const TREE = 569; // where on it the tree stands
 const CLOUDS = [1400, 440];

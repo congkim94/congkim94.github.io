@@ -2,7 +2,7 @@
 // outside. It is a second direction next to the window's shadow (home-split-leaves.js), and
 // shows with ?look=view in the address. Where it can't be drawn the panel falls back to the
 // plain window light from the stylesheet.
-import { mountView } from "./home-view/view.js?v=2";
+import { mountView } from "./home-view/view.js?v=3";
 
 const panel = document.querySelector(".home-split__panel");
 
