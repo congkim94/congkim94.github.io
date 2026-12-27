@@ -1,21 +1,28 @@
-// Drafts: the glow on the home page as light that has come through glass.
+// The light on the home page's hero: light that has come through glass.
 //
 // Light bent by glass piles up where the surface folds it, in thin bright lines called
 // caustics. Glass bends violet more than red, so the lines come apart into color. Here that is
 // done the way it happens. A sheet of rays in eight colors or more is sent through a surface, and lands
 // as a mesh of triangles. How bright a triangle is follows from how much it was squeezed.
 //
-// Each idea is another surface. What they share is the glow, the way it comes into focus, the
-// colors of the hour, and that everything is quieter behind the sentence.
+// Each idea is another surface. What they share is the way the light comes into focus, that it
+// belongs to the hour, and that it is quiet behind the sentence.
 
+
+// How finely it is worked out, for its share of grid and colors. A device that can't keep up goes
+// down a step, and past the last one the light stands still.
+const FINE = [1, 0.75, 0.55];
+const TOO_SLOW = 24; // frames a second
+const DETAIL = 1.5; // drawn at this many dots to a pixel on any screen, or fine lines come out dotted
+const LARGER = 1.16; // than the oval it used to lie in
 
 const BASICS = `
 const float TAU = 6.2831853;
-const vec2 LONG = vec2(0.70710678, 0.70710678), WIDE = vec2(0.70710678, -0.70710678); // the axes of the glow
+const vec2 LONG = vec2(0.70710678, 0.70710678), WIDE = vec2(0.70710678, -0.70710678); // the axes of the oval it falls in
 const float SLIM = 0.708; // how wide it is for its length
 `;
 
-// p: a place on the glow, 1 is the end of its long axis. Returns where a ray from there lands,
+// p: a place in the oval, 1 is the end of its long axis. Returns where a ray from there lands,
 // and in z how much light it carries. grid: how many rays, more of them across its folds.
 // colors: how many the light is split into, more where they land far apart.
 // spread: how much more violet bends than red. Far more than in real glass, or it would not show.
@@ -67,16 +74,16 @@ const IDEAS = {
 	},
 	ribbon: {
 		name: "Ribbon",
-		grid: [90, 400],
-		colors: 12,
+		grid: [130, 330],
+		colors: 10,
 		spread: 0.19,
 		focus: `
-	// Light through a long folded sheet, so it falls in bands that run the way the glow leans.
+	// Light through a long folded sheet, so it falls in bands that run the way the oval leans.
 	vec2 q = p * vec2(1.75, 1.0) - vec2(0.35, 0.0);
 	float t = uTime * 0.06;
 	vec2 slope = slopeOf(vec2(q.x * 0.42 + 0.3 * sin(q.y * 1.3 + t * 2.0), q.y * 1.25), t, 0.80, 0.30) * vec2(0.42, 1.25);
 	vec2 to = q - slope * bend * vec2(0.35, 0.85);
-	return vec3(to, 0.85 * soft(p, 0.25, 1.0));`,
+	return vec3(to, 1.30 * soft(p, 0.25, 1.0));`,
 	},
 };
 
@@ -84,7 +91,7 @@ const RAYS = (idea) => `#version 300 es
 precision highp float;
 precision highp int;
 uniform vec2 uGrid, uSize, uCenter, uAim;
-uniform float uBox, uTime, uFocus, uSpread, uNarrow; // uNarrow: 1 on a phone, where only the left of the glow shows
+uniform float uBox, uTime, uFocus, uSpread, uNarrow; // uNarrow: 1 on a phone, where only the left of the oval shows
 flat out vec3 vColor;
 out vec2 vFrom;
 out float vLight;
@@ -169,48 +176,41 @@ void main() {
 const PAGE = `#version 300 es
 precision highp float;
 uniform sampler2D uSharp, uSoft;
-uniform vec2 uSize, uCenter;
+uniform vec2 uSize;
 uniform vec4 uWords; // left, bottom, right, top of the sentence
-uniform float uBox, uDark, uShown, uScale, uFocus;
-uniform vec3 uPage, uPaper, uPaperB, uWarmth, uHighlight; // as on screen, not linear
+uniform float uDark, uShown;
+uniform vec3 uPage, uTint; // as on screen, not linear. uTint: the color light has at this hour
 in vec2 vUv;
 out vec4 color;
-${BASICS}
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 void main() {
-	vec2 at = vUv * uSize, from = (at - uCenter) / uBox;
-	// The glow as it always was: its oval, blurred, with the same four colors in the same places.
-	vec2 q = vec2(dot(from, LONG) / 0.4139, dot(from, WIDE) / 0.2932);
-	float oval = smoothstep(1.16, 0.70, length(q));
-	vec2 s = from * vec2(1, -1) + 0.5;
-	vec3 glow = uPaper;
-	glow = mix(glow, uHighlight, max(1.0 - length((s - vec2(0.23, 0.48)) / vec2(0.479, 0.323)), 0.0));
-	glow = mix(glow, uWarmth, max(1.0 - length((s - vec2(0.68, 0.64)) / vec2(0.540, 0.507)), 0.0));
-	glow = mix(glow, uPaperB, max(1.0 - length((s - vec2(0.81, 0.19)) / vec2(0.596, 0.596)), 0.0));
-
-	vec3 light = texture(uSharp, vUv).rgb, haze = texture(uSoft, vUv).rgb;
-	// Quieter behind the words.
+	vec2 at = vUv * uSize;
+	// Quiet behind the words.
 	vec2 in_ = smoothstep(uWords.xy - 96.0, uWords.xy - 10.0, at) * smoothstep(uWords.zw + 96.0, uWords.zw + 10.0, at);
-	float words = in_.x * in_.y, calm = 1.0 - mix(0.86, 1.0, uDark) * words;
-	float even = dot(haze, vec3(1.0 / 3.0));
-	vec3 lines = light - haze, split = light - dot(light, vec3(1.0 / 3.0)); // what is folded, and what is colored
-	lines = calm * lines / (1.0 + 0.30 * abs(lines));
-	split = calm * split / (1.0 + 0.85 * length(split)); // never neon
-	float much = clamp(oval + (1.0 - oval) * (1.0 - exp(-even * 0.9)), 0.0, 1.0);
+	float calm = 1.0 - mix(0.82, 1.0, uDark) * in_.x * in_.y;
+	vec3 light = texture(uSharp, vUv).rgb * calm, near = texture(uSoft, vUv).rgb * calm;
+	float all = dot(light, vec3(1.0 / 3.0));
+	light = mix(vec3(all), light, 0.80); // glass gives softer colors than a screen can
+	vec3 split = light - all; // what is left of the colors where they do not all fall together
+	split /= 1.0 + 0.75 * length(split);
+	vec3 lines = max(light - 0.55 * near - 0.15, 0.0); // only what is folded, and nothing of the even light around it
+	lines /= 1.0 + 0.32 * lines;
+	lines = mix(vec3(dot(lines, vec3(1.0 / 3.0))), lines, 0.82);
 
-	// By day light on a pale page can only show as less color in the glow, down to white, and as
-	// the colors at its edges. By night it simply adds.
-	vec3 day = mix(uPage, glow, much);
-	day = mix(day, day * mix(vec3(1.0), glow, 0.35), clamp(-lines * 1.1, 0.0, 1.0) * much);
-	day = 1.0 - (1.0 - day) * exp(-max(lines, 0.0) * 1.35);
-	day += split * 0.34 * (0.45 + 0.55 * much);
-	vec3 bright = max(light - 0.6 * haze, 0.0) * calm;
-	bright /= 1.0 + 0.35 * bright;
-	vec3 night = mix(uPage, glow, much * (0.92 - 0.16 * words)) + bright * (0.34 * glow + mix(0.34, 0.15, much)) + split * 0.22 * much;
+	// By day the page is already as bright as it can be, so a line cannot shine. It shows as it
+	// does under a crystal on paper: by the colors that are not there, where they do not all fall
+	// together, and by a little shade beside it, where its light was gathered from.
+	float most = max(max(light.r, light.g), light.b);
+	vec3 gone = max((most - light) / (0.75 + 0.50 * most) - 0.055, 0.0);
+	gone *= 0.62 / (0.62 + 0.55 * dot(gone, vec3(0.30, 0.59, 0.11))); // blue is dark by nature, and is held back most
+	float missing = clamp(dot(near, vec3(1.0 / 3.0)) - 0.9 * all - 0.26, 0.0, 1.0);
+	vec3 day = uPage * (1.0 - 0.66 * gone) * (1.0 - 0.13 * missing);
+	day = 1.0 - (1.0 - day) * exp(-max(min(min(lines.r, lines.g), lines.b) - 0.35, 0.0) * 0.9);
+	// By night it adds.
+	vec3 night = uPage + lines * mix(vec3(0.62), uTint, 0.28) * 1.15 + split * 0.16;
 	vec3 c = clamp(mix(day, night, uDark), 0.0, 1.0);
-	float shown = clamp(max(much, max(max(abs(split.r), abs(split.g)), abs(split.b)) * 2.2 + max(max(bright.r, bright.g), bright.b) * mix(1.5, 3.0, uDark)), 0.0, 1.0) * uShown;
 	c += (hash(gl_FragCoord.xy) - 0.5) / 170.0;
-	color = vec4(c * shown, shown);
+	color = vec4(c * uShown, uShown);
 }`;
 
 const motionOk = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -249,7 +249,7 @@ function put(gl, { made, at }, values) {
 
 export const names = Object.entries(IDEAS).map(([key, { name }]) => [key, name]);
 
-export function mountCaustics({ banner, stage, words, onReady }) {
+export function mountCaustics({ banner, stage, words, idea }) {
 	const canvas = document.createElement("canvas");
 	canvas.className = "hero-caustics";
 	canvas.setAttribute("aria-hidden", "true");
@@ -306,12 +306,13 @@ export function mountCaustics({ banner, stage, words, onReady }) {
 		return done;
 	}
 
-	let size = null, idea = "lens", colors = null, clock = motionOk ? 0 : 9, since = !motionOk ? 99 : document.documentElement.classList.contains("oval-landing") ? -3.2 : -0.4, last = performance.now();
+	let size = null, colors = null, clock = motionOk ? 0 : 9, since = !motionOk ? 99 : document.documentElement.classList.contains("oval-landing") ? -3.2 : -0.4, last = performance.now();
 	let aim = [0, 0], to = [0, 0], visible = true, raf = 0;
+	let moving = motionOk, step = window.innerWidth < 550 ? 1 : 0, frames = 0, counted = 0, odd = false;
 
 	const wanted = () => {
 		const root = document.documentElement, c = { ...window.__ovalDayTheme, page: root.style.getPropertyValue("--day-page").trim() }, now = {};
-		for (const [key, name] of [["uPage", "page"], ["uPaper", "paper"], ["uPaperB", "paperB"], ["uWarmth", "warmth"], ["uHighlight", "highlight"]]) now[key] = rgb(c[name] || "#fcfcfc");
+		for (const [key, name] of [["uPage", "page"], ["uTint", "warmth"]]) now[key] = rgb(c[name] || "#fcfcfc");
 		now.uDark = ["dawn", "dusk", "evening"].includes(document.documentElement.dataset.timeOfDay) ? 1 : 0;
 		return now;
 	};
@@ -320,23 +321,27 @@ export function mountCaustics({ banner, stage, words, onReady }) {
 		if (!width || !height) return;
 		const scale = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(width * scale), h = Math.round(height * scale);
 		if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-		const box = stage.offsetWidth, line = words.getBoundingClientRect(), edge = canvas.getBoundingClientRect();
+		const wide = stage.offsetWidth, box = wide * (width < 550 ? 1 : LARGER), line = words.getBoundingClientRect(), edge = canvas.getBoundingClientRect();
 		size = {
-			width, height, scale, box, center: [stage.offsetLeft + box / 2, height - (stage.offsetTop + box / 2)],
+			width, height, scale, box, center: [stage.offsetLeft + wide / 2, height - (stage.offsetTop + wide / 2)],
 			words: [line.left - edge.left, edge.bottom - line.bottom, line.right - edge.left, edge.bottom - line.top],
-			w: Math.round(width * Math.min(scale, 1.5)), h: Math.round(height * Math.min(scale, 1.5)),
+			w: Math.round(width * DETAIL), h: Math.round(height * DETAIL),
 		};
 		draw(0);
 	}
 	function draw(elapsed) {
 		if (!size) return;
 		const next = wanted();
-		if (!colors || !motionOk) colors = next;
+		if (!colors || !moving) colors = next;
 		else for (const key of Object.keys(next)) colors[key] = mix(colors[key], next[key], 1 - Math.exp(-elapsed / 0.24));
 		aim = mix(aim, to, 1 - Math.exp(-elapsed / 0.35));
 		const per = size.w / size.width, focus = ease(since / 3.4);
-		const { grid, spread } = IDEAS[idea];
-		rays[idea] ||= { ...program(gl, RAYS(IDEAS[idea]), LAND), mesh: lattice(grid) };
+		const { spread } = IDEAS[idea], key = `${idea}-${step}`;
+		if (!rays[key]) {
+			const grid = IDEAS[idea].grid.map((n) => Math.round(n * FINE[step])), few = { ...IDEAS[idea], colors: Math.max(7, Math.round(IDEAS[idea].colors * FINE[step])) };
+			rays[key] = { ...program(gl, RAYS(few), LAND), mesh: lattice(grid), grid, colors: few.colors };
+		}
+		const { mesh, grid, colors: many } = rays[key];
 
 		const raw = target("raw", size.w, size.h);
 		into(raw);
@@ -344,44 +349,65 @@ export function mountCaustics({ banner, stage, words, onReady }) {
 		gl.clear(gl.COLOR_BUFFER_BIT);
 		gl.enable(gl.BLEND);
 		gl.blendFunc(gl.ONE, gl.ONE);
-		put(gl, rays[idea], {
+		put(gl, rays[key], {
 			uGrid: grid, uSize: [size.width, size.height], uCenter: size.center, uBox: size.box, uTime: clock, uFocus: focus, uSpread: spread, uAim: aim, uNarrow: size.width < 550 ? 1 : 0,
 			uArea: (size.box * 0.4139 * per) ** 2 * 0.708,
 		});
-		gl.bindVertexArray(rays[idea].mesh.array);
-		gl.drawElementsInstanced(gl.TRIANGLES, rays[idea].mesh.count, gl.UNSIGNED_INT, 0, IDEAS[idea].colors);
+		gl.bindVertexArray(mesh.array);
+		gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0, many);
 		gl.bindVertexArray(plain);
 		gl.disable(gl.BLEND);
 
 		const sharp = soften(raw, "sharp", size.w, size.h, 1.2 * per);
-		const small = [Math.ceil(size.w / 6), Math.ceil(size.h / 6)], hazy = soften(sharp, "hazy", ...small, (size.box * 0.055 * per) / 6);
+		const small = [Math.ceil(size.w / 4), Math.ceil(size.h / 4)], near = soften(sharp, "near", ...small, (size.box * 0.016 * per) / 4);
 		into(null);
 		gl.clear(gl.COLOR_BUFFER_BIT);
 		bind(0, sharp);
-		bind(1, hazy);
-		put(gl, page, { ...colors, uSharp: 0, uSoft: 1, uSize: [size.width, size.height], uCenter: size.center, uWords: size.words, uBox: size.box, uShown: ease((since + 0.4) / 1.2), uScale: size.scale, uFocus: focus });
+		bind(1, near);
+		put(gl, page, { ...colors, uSharp: 0, uSoft: 1, uSize: [size.width, size.height], uWords: size.words, uShown: ease((since + 0.4) / 1.6) });
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
-		onReady?.();
-		onReady = null;
+	}
+	// Every second and a half: does it keep up?
+	function keepUp(now) {
+		frames++;
+		if (now - counted < 1500) return;
+		const rate = (frames * 1000) / (now - counted);
+		frames = 0;
+		counted = now;
+		if (rate >= TOO_SLOW) return;
+		if (rate > 8 && step < FINE.length - 1) return void step++;
+		moving = false;
+		since = 99;
 	}
 	function tick() {
-		const now = performance.now(), elapsed = Math.min((now - last) / 1000, 0.1);
+		const now = performance.now();
+		if (since < -0.45 && document.documentElement.classList.contains("oval-landing")) { // the letters come first
+			since += Math.min((now - last) / 1000, 0.1);
+			last = counted = now;
+			return void (raf = requestAnimationFrame(tick));
+		}
+		keepUp(now);
+		if (!moving) return draw(1);
+		odd = !odd;
+		if (odd && size && size.width < 550) return void (raf = requestAnimationFrame(tick)); // it is slow enough for half the frames on a phone
+		const elapsed = Math.min((now - last) / 1000, 0.1);
 		last = now;
 		clock += elapsed;
-		since += elapsed;
+		since = Math.max(since, -0.45) + elapsed; // sooner if the opening was skipped
 		draw(elapsed);
 		raf = requestAnimationFrame(tick);
 	}
 	function run() {
 		cancelAnimationFrame(raf);
-		last = performance.now();
-		if (motionOk && visible && !document.hidden) raf = requestAnimationFrame(tick);
+		last = counted = performance.now();
+		frames = 0;
+		if (moving && visible && !document.hidden) raf = requestAnimationFrame(tick);
 		else draw(1);
 	}
 	new ResizeObserver(measure).observe(canvas);
 	new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); }).observe(canvas);
 	document.addEventListener("visibilitychange", run);
-	window.addEventListener("oval-day-theme", () => { if (!motionOk) draw(1); });
+	window.addEventListener("oval-day-theme", () => { if (!moving) draw(1); });
 	window.addEventListener("pointermove", (event) => {
 		if (event.pointerType === "mouse") to = [(event.clientX / innerWidth - 0.5) * 1.6, (0.5 - event.clientY / innerHeight) * 1.6];
 	});
@@ -390,8 +416,8 @@ export function mountCaustics({ banner, stage, words, onReady }) {
 	return {
 		show(next) {
 			idea = next;
-			since = motionOk ? 0 : 99; // comes into focus again
-			if (!motionOk) draw(1);
+			since = moving ? 0 : 99; // comes into focus again
+			if (!moving) draw(1);
 		},
 		// for the tests: a given moment, in focus
 		at(time) { clock = time; since = 99; aim = to = [0, 0]; draw(0); },

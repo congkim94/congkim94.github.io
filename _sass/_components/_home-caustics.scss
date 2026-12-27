@@ -1,26 +1,18 @@
-// Drafts of the home page's glow as light through glass (home-oval-caustics.js). They show
-// only with ?idea= in the address.
+// The light on the home page's hero: caustics, drawn by home-caustics/caustics.js.
 
 .hero-caustics {
 	position: absolute;
 	z-index: 0;
 	top: 0;
 	left: 0;
-	display: none;
+	display: block;
 	width: 100%;
 	height: 100svh;
 	min-height: 100%;
 	pointer-events: none;
-
-	.has-caustics & {
-		display: block;
-	}
 }
 
-.has-caustics body.home-v2.home-oval .hero-oval__stage {
-	visibility: hidden;
-}
-
+// To go from one draft of the light to the next. Shows only with ?idea= in the address.
 .idea-switch {
 	position: fixed;
 	z-index: 20;
