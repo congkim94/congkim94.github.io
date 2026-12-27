@@ -16,7 +16,7 @@ const TRAILS = WIDE * ROWS - DROPS;
 const STEP = 1 / 60, LEAP = 1 / 25; // seconds from one look at the water to the next, and while catching up
 const USUAL = 14; // css px, the length of a leaf where a drop has the size given here
 const LANDS = 34; // drops a second, on a window of 400 by 900
-const COMES = 0.62; // seconds between drops heavy enough to run, over 400
+const COMES = 0.72; // seconds between drops heavy enough to run, over 400
 const BEFORE = 14; // seconds it has been raining when the page opens
 
 export function pane() {
@@ -70,7 +70,7 @@ export function pane() {
 	}
 
 	function run(drop, long) {
-		drop.lasts ||= chance(3.5, 6.5);
+		drop.lasts ||= chance(6, 11);
 		drop.change -= long;
 		if (drop.change <= 0) {
 			drop.change = chance(0.12, 0.55);
@@ -82,7 +82,7 @@ export function pane() {
 		drop.bend -= far;
 		if (drop.bend <= 0) {
 			drop.bend = chance(8, 30) * unit;
-			drop.turns = chance(-0.24, 0.24);
+			drop.turns = chance(-0.32, 0.32);
 		}
 		drop.turn += (drop.turns - drop.turn) * Math.min(far / (7 * unit), 1);
 		drop.x += far * drop.turn;
@@ -140,7 +140,7 @@ export function pane() {
 		high: ROWS,
 		get count() { return count; },
 		// Brings the water up to this moment, and writes it down for the graphics card: where it
-		// is, how large and how drawn out, and for a trail where it ends and how wet it still is.
+		// is, how large and how drawn out and whether it runs, and for a trail where it ends and how wet it still is.
 		at(now, size, middle, reach, open) {
 			const was = half * (high - low);
 			half = open + 10;
@@ -161,9 +161,9 @@ export function pane() {
 			}
 
 			let n = 0;
-			for (const { x, y, r, speed, age, id } of drops) {
+			for (const { x, y, r, runs, speed, age, id } of drops) {
 				const lands = Math.min(age / 0.1, 1);
-				numbers.set([x, y, r * lands * (2 - lands), 0.12 + 0.05 * Math.min(r / unit, 6) + Math.min((speed / unit) * 0.01, 0.8), 0, 0, 0, id], 8 * n++);
+				numbers.set([x, y, r * lands * (2 - lands), 0.12 + 0.05 * Math.min(r / unit, 6) + Math.min((speed / unit) * 0.01, 0.8), 0, runs ? 1 : 0, 0, id], 8 * n++);
 			}
 			for (const { from, to, wide, age, lasts } of trails) numbers.set([...from, wide, 1 - age / lasts, 1, ...to, 0], 8 * n++);
 			count = n;
