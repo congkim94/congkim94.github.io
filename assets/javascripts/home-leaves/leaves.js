@@ -26,13 +26,14 @@
 // many, small, quick and faint: the sun gets round them, and only the largest near the wall
 // fall at all dark. They do not drift one by one but in the swirls of the air they are in.
 //
-// Some land on the limbs. What lies there holds the sun back as wood does, so its shadow is as
-// dark, and it shows by its shape: an uneven ridge, deep here and worn through there. When a
-// length of it is full, the next flake to land sends it off. It cracks, crumbles as it goes,
-// drops fast, and leaves a veil of powder that hangs in the air and blows away. The bough,
-// relieved, springs back.
+// Some land on the tree. Fresh snow clings to every twig that is not upright and piles up to
+// several times its thickness, soft and lumpy on top, with caps at the tips. The wood shows
+// under it as a thin dark line, since a little light seeps through the snow and none through
+// the wood. When a length of it is full, the next flake to land sends it off. It cracks,
+// crumbles as it goes, drops fast, and leaves a veil of powder that hangs in the air and
+// blows away. The bough, relieved, springs back.
 
-import { clamp } from "./scene.js?v=10";
+import { clamp } from "./scene.js?v=11";
 import { lightAt, today } from "./sun.js?v=1";
 
 const TEXELS = 6; // numbers per leaf, in fours
@@ -81,7 +82,7 @@ float blown(float t) {
 }
 
 // How much of what a branch can hold is there after so many flakes, from 0 to 1.
-float heap(float flakes) { return 1.0 - exp(-0.32 * flakes); }
+float heap(float flakes) { return 1.0 - exp(-0.6 * flakes); }
 
 // How far a bough hangs under the snow near its end, from 0 to 1. f: seconds from one flake to
 // the next, how far along at the start, and how heavy. It swings when that falls.
@@ -146,12 +147,14 @@ vec2 treeAt(vec2 g) {
 // Snow lies along the top of the wood. Its height follows the place on the bough, so one
 // length runs into the next. g.y runs from inside the wood to the top of the snow.
 vec2 snowAt(vec2 g, float much) {
-	float u = g.x * 2.0 - 1.0, s = g.x * 1.16 - 0.08;
+	float u = g.x * 2.0 - 1.0, s = g.x * 1.24 - 0.12;
 	vec2 on = a.xy + a.zw * s;
-	float wood = 0.5 * stout() * mix(b.x, b.y, s);
-	float uneven = max(0.78 + 0.42 * sin(on.x * 1.9 + d.y * 3.0) + 0.3 * sin(on.x * 4.7 + d.y) + 0.2 * sin(on.x * 11.3 + d.y * 5.0), 0.0);
-	float deep = much * e.x * uneven * sqrt(max(1.0 - u * u * u * u, 0.0));
-	return on + vec2(0.0, mix(-0.4 * wood, wood + deep, g.y));
+	float wood = 0.5 * stout() * mix(b.x, b.y, clamp(s, 0.0, 1.0));
+	// Mounds, a hand's width or so apart, with thin places between them.
+	float mound = 0.5 + 0.5 * sin(on.x * 3.3 + on.y * 1.7 + d.y * 3.0 + 1.6 * sin(on.x * 1.3 + d.y));
+	float uneven = 0.4 + 1.05 * mound * mound + 0.16 * sin(on.x * 11.0 - on.y * 7.0);
+	float deep = much * e.x * uneven * sqrt(max(1.0 - pow(abs(u), 6.0), 0.0));
+	return on + vec2(0.0, mix(0.1 * wood, wood + deep, g.y));
 }
 
 // A flake is a few crystals caught together, no two alike. It is drawn as the eye sees it, a
@@ -202,7 +205,7 @@ void main() {
 			at = onWall(from + p + vec2(0.12 * side, -0.1) * smoothstep(0.0, 0.3, since) + drop(t, 20.0));
 		} else at = onWall(sway(snowAt(g, much)));
 		if (much * e.x > 0.01 && (slid <= 0.0 || since < 1.2)) {
-			if (d.z > 0.5) vHue = layer(d.z); // far from the wall it blurs with its branch
+			if (d.z > 0.5) vHue = layer(d.z) * 0.5; // far from the wall it blurs with its branch
 			else vPass = 1.0;
 		}
 	} else if (i < ${all + sites + falls}) { // a flake on its way to a branch, there on time
@@ -261,14 +264,14 @@ void main() { color = vec4(vHue, vPass); }`;
 
 const glass = `
 uniform vec3 uThick; // how much sun each distance holds back
-const float SNOW = 0.92; // and the snow on the tree
+const float SNOW = 0.44; // and the snow on the tree, a little less than the wood
 void find(vec2 at) {}
 float shadowAt(vec2 at) {
 	vec2 uv = at / uPanel;
 	vec3 tree = vec3(texture(uLight, uv).r, texture(uHalo, uv).rg) * uThick;
 	float through = (1.0 - tree.x) * (1.0 - tree.y) * (1.0 - tree.z);
 	// Lengths of snow that touch run together, and round off where they meet.
-	through *= 1.0 - SNOW * smoothstep(0.18, 0.66, texture(uHalo, uv).b);
+	through *= 1.0 - SNOW * smoothstep(0.1, 0.5, texture(uHalo, uv).b);
 	// Leaf on leaf is no darker than leaf, nor is snow on wood.
 	float shade = min(1.0 - through, 0.94);
 	// Behind the words it is only a hint.
@@ -291,6 +294,7 @@ function grow() {
 	const anyway = () => unit([chance(-1, 1), chance(-1, 1), chance(-1, 1)]);
 	const parts = [];
 	const shoots = []; // the shoot each length of wood belongs to
+	const tips = new Set(); // the last length of each twig
 	const STILL = -99; // no pivot of its own
 	let count = 0;
 
@@ -359,10 +363,11 @@ function grow() {
 			const next = add(at, way, long / steps);
 			const width = thick * (1 - 0.62 * t);
 			wood(at, next, thick * (1 - (0.62 * i) / steps), width, layer, pivot, bough, thick > 0.1 ? 1 : 2, id);
+			if (i === steps - 1) tips.add(parts.length - 1);
 			at = next;
 			// One shoot from each bud, now on this side and now on that, shorter toward the tip.
 			const out = turned(way, -side * chance(0.6, 0.95));
-			if (rank < 3 && t < 1 && chance() < 0.86) twig(at, out, long * (0.74 - 0.4 * t) * chance(0.7, 1.15), Math.max(width * 0.68, 0.026), rank + 1, bough, far, pivot, lush);
+			if (rank < 3 && t < 1 && chance() < (rank === 1 ? 0.8 : 0.62)) twig(at, out, long * (0.74 - 0.4 * t) * chance(0.7, 1.15), Math.max(width * 0.68, 0.026), rank + 1, bough, far, pivot, lush);
 			if (chance() < lush * (rank === 1 ? 0.5 : 0.8)) leaf(at, unit(add(turned(way, side * chance(0.6, 1)), [0, 0, chance(-0.3, 0.3)])), chance(0.7, 1.05), layer, pivot, bough);
 			side = -side;
 		}
@@ -403,8 +408,8 @@ function grow() {
 		twig(end.at, end.way, chance(2.2, 3.4), 0.13, 1, bough, far);
 	}
 
-	// Snow lies on the limbs and branches where they are not too steep, and falls off three
-	// lengths at a time.
+	// Snow lies on all the wood that is not too steep. It falls off a limb or a branch three
+	// lengths at a time, and off a twig all at once.
 	const lengths = new Map(); // what falls together
 	const isWood = (part) => part[15] > 0;
 	const deep = new Map();
@@ -416,8 +421,15 @@ function grow() {
 		const flat = Math.abs(part[2]) / (Math.hypot(part[2], part[3]) || 1);
 		const n = met.get(shoots[i]) || 0;
 		met.set(shoots[i], n + 1);
-		if (flat < 0.3 || part[4] < 0.085) return; // the finest wood is too thin for it to stay
-		deep.set(i, clamp(0.95 * (part[4] - 0.05), 0.045, 0.42) * (0.35 + 0.75 * flat));
+		if (flat < 0.26) return; // too steep for it to stay
+		// What grows above it catches some of the snow first.
+		const x = part[0] + part[2] / 2, y = part[1] + part[3] / 2;
+		let above = 0;
+		for (const other of parts) if (isWood(other) && other[14] === part[14] && Math.abs(other[0] + other[2] / 2 - x) < 0.3 && other[1] > y + 0.35) above++;
+		const caught = Math.max(0.95 ** Math.max(above - 2, 0), 0.5);
+		const much = (0.17 + clamp(1.05 * (part[4] - 0.03), 0, 0.42)) * clamp(flat * 1.6, 0.55, 1) * (tips.has(i) ? 0.85 : 1) * caught;
+		if (much > 0.03) deep.set(i, much);
+		else return;
 		const key = `${shoots[i]} ${thick ? Math.floor(n / 3) : 0}`;
 		if (!lengths.has(key)) lengths.set(key, { thick, all: [], bough: boughOf(part) });
 		lengths.get(key).all.push(i);
@@ -507,7 +519,7 @@ export const leaves = {
 	// How soft each distance falls, in css px: the near side of the crown, its far side,
 	// and the tree behind.
 	// Through snow cloud the light comes from more of the sky, and all but the nearest blurs more.
-	soft: ({ round, reach, snow }) => [round * 0.095 * reach, round * (0.23 + 0.06 * snow) * reach, round * (0.5 + 0.15 * snow) * reach, round * 0.16 * reach],
+	soft: ({ round, reach, snow }) => [round * 0.095 * reach, round * (0.23 + 0.06 * snow) * reach, round * (0.5 + 0.15 * snow) * reach, round * 0.1 * reach],
 	trace({ size, round, aim, reach, look, snow, bare }) {
 		const slope = aim[0] / aim[1]; // across for each step up, the same for all that stands upright
 		const unit_ = round * ZOOM, up = [slope * unit_ * reach, unit_ * reach];

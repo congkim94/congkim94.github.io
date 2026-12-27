@@ -44,9 +44,9 @@ const MOOD = {
 // through thin, so it is paler and bluer, and the shade is not as deep.
 const SNOW = {
 	dawn: { lit: "#3b4d60", shade: "#263544" },
-	sunrise: { lit: "#f4f1f3", shade: "#cccad2" },
-	noon: { lit: "#f8fafc", shade: "#cad3dc" },
-	sunset: { lit: "#e6eaef", shade: "#b7bfcb" },
+	sunrise: { lit: "#f6f3f5", shade: "#bfbdc9" },
+	noon: { lit: "#f9fbfd", shade: "#b9c5d1" },
+	sunset: { lit: "#e9edf2", shade: "#aeb8c6" },
 	dusk: { lit: "#414b62", shade: "#282f3f" },
 	evening: { lit: "#3b4354", shade: "#222731" },
 };
