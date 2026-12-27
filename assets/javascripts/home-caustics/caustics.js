@@ -1,122 +1,34 @@
-// The light on the home page's hero: light that has come through glass.
+// The light on the home page's hero: sunlight that has come through a glass standing just out of
+// sight on the right, and falls on cloth.
 //
-// Light bent by glass piles up where the surface folds it, in thin bright lines called
-// caustics. Glass bends violet more than red, so the lines come apart into color. Here that is
-// done the way it happens. A sheet of rays in eight colors or more is sent through a surface, and lands
-// as a mesh of triangles. How bright a triangle is follows from how much it was squeezed.
+// A glass throws a shadow, and gathers the light it took from there into bright lines called
+// caustics. Its curve lays the light down along one edge, and the unevenness of the wall pinches
+// that edge into points. Past the points the light runs out in thin rays. Behind them it opens
+// into a fan. Glass bends violet more than red, so the edge is orange outside and blue inside,
+// and everywhere else the colors fall together again and are white.
 //
-// Each idea is another surface. What they share is the way the light comes into focus, that it
-// belongs to the hour, and that it is quiet behind the sentence.
-
+// It is done the way it happens: a sheet of rays in several colors is bent, and lands as a mesh
+// of triangles. How bright a triangle is follows from how much it was squeezed. The sheet is
+// drawn sharp once, and twice more far out of focus, for the faint shapes beside it.
 
 // How finely it is worked out, for its share of grid and colors. A device that can't keep up goes
 // down a step, and past the last one the light stands still.
 const FINE = [1, 0.75, 0.55];
 const TOO_SLOW = 24; // frames a second
 const DETAIL = 1.5; // drawn at this many dots to a pixel on any screen, or fine lines come out dotted
-const LARGER = 1.16; // than the oval it used to lie in
+const GRID = [300, 100]; // rays along the edge, and away from it
+const COLORS = 11;
 
-const BASICS = `
-const float TAU = 6.2831853;
-const vec2 LONG = vec2(0.70710678, 0.70710678), WIDE = vec2(0.70710678, -0.70710678); // the axes of the oval it falls in
-const float SLIM = 0.708; // how wide it is for its length
-`;
-
-// p: a place in the oval, 1 is the end of its long axis. Returns where a ray from there lands,
-// and in z how much light it carries. grid: how many rays, more of them across its folds.
-// colors: how many the light is split into, more where they land far apart.
-// spread: how much more violet bends than red. Far more than in real glass, or it would not show.
-const IDEAS = {
-	lens: {
-		name: "Lens",
-		grid: [170, 170],
-		colors: 8,
-		spread: 0.20,
-		focus: `
-	// An uneven piece of glass, slowly turning. It gathers the light a little as well.
-	float a = uTime * 0.05;
-	mat2 turn = mat2(cos(a), sin(a), -sin(a), cos(a));
-	vec2 slope = turn * slopeOf(p * turn * 0.78, uTime * 0.06, 0.74, 0.07);
-	vec2 to = p * mix(1.0, 0.84, min(bend, 1.0)) - slope * bend * 0.62;
-	return vec3(to, 0.9 * soft(p, 0.35, 1.0));`,
-	},
-	water: {
-		name: "Water",
-		grid: [190, 190],
-		colors: 8,
-		spread: 0.42,
-		focus: `
-	// The surface of clear water, a hand deep.
-	vec2 slope = vec2(0.0);
-	for (int i = 0; i < 10; i++) {
-		float k = 9.0 + 1.5 * float(i), a = float(i) * 2.39996 + 0.5;
-		vec2 way = vec2(cos(a), sin(a));
-		slope += way * cos(dot(p, way) * k + uTime * 0.36 * sqrt(k) + float(i) * 1.7) * 0.36 / k;
-	}
-	return vec3(p - slope * bend, 0.95 * soft(p, 0.30, 1.0));`,
-	},
-	cup: {
-		name: "Cup",
-		grid: [260, 100],
-		colors: 18,
-		spread: 0.16,
-		focus: `
-	// Light that falls into a round glass, and gathers along the curve of its wall.
-	float a = mix(0.62, -1.15, uNarrow) + 0.22 * sin(uTime * 0.13), s = clamp(p.x * 0.985, -0.985, 0.985), path = (p.y * 0.5 + 0.5) * 2.0;
-	vec2 in_ = vec2(cos(a), sin(a)), side = vec2(-in_.y, in_.x);
-	vec2 wall = in_ * sqrt(1.0 - s * s) + side * s;
-	float wave = 0.07 * sin(s * 5.0 + uTime * 0.4) + 0.025 * sin(s * 11.0 - uTime * 0.3);
-	vec2 back = reflect(in_, normalize(wall));
-	float off = (bend - 1.0) * 1.1 + wave;
-	back = mat2(cos(off), sin(off), -sin(off), cos(off)) * back;
-	vec2 to = wall + back * path;
-	return vec3(mix(p, to, min(bend, 1.0)), 0.85 * exp(-path * 0.9) * smoothstep(0.0, 0.30, path) * smoothstep(2.0, 1.0, path) * smoothstep(1.0, 0.70, abs(p.x)));`,
-	},
-	ribbon: {
-		name: "Ribbon",
-		grid: [130, 330],
-		colors: 10,
-		spread: 0.19,
-		focus: `
-	// Light through a long folded sheet, so it falls in bands that run the way the oval leans.
-	vec2 q = p * vec2(1.75, 1.0) - vec2(0.35, 0.0);
-	float t = uTime * 0.06;
-	vec2 slope = slopeOf(vec2(q.x * 0.42 + 0.3 * sin(q.y * 1.3 + t * 2.0), q.y * 1.25), t, 0.80, 0.30) * vec2(0.42, 1.25);
-	vec2 to = q - slope * bend * vec2(0.35, 0.85);
-	return vec3(to, 1.30 * soft(p, 0.25, 1.0));`,
-	},
-};
-
-const RAYS = (idea) => `#version 300 es
+const RAYS = (colors) => `#version 300 es
 precision highp float;
 precision highp int;
-uniform vec2 uGrid, uSize, uCenter, uAim;
-uniform float uBox, uTime, uFocus, uSpread, uNarrow; // uNarrow: 1 on a phone, where only the left of the oval shows
+uniform vec2 uGrid, uSize, uAt, uTurn, uAim; // uTurn: cos and sin
+uniform float uScale, uTime, uFocus, uSplit, uSeed, uPoints; // uPoints: how much it is pinched
 flat out vec3 vColor;
 out vec2 vFrom;
 out float vLight;
-${BASICS}
-vec3 hash3(vec3 p) {
-	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
-	return fract(sin(p) * 43758.5453) * 2.0 - 1.0;
-}
-float noise(vec3 p) {
-	vec3 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-	#define AT(o) dot(hash3(i + o), f - o)
-	return mix(mix(mix(AT(vec3(0, 0, 0)), AT(vec3(1, 0, 0)), u.x), mix(AT(vec3(0, 1, 0)), AT(vec3(1, 1, 0)), u.x), u.y),
-		mix(mix(AT(vec3(0, 0, 1)), AT(vec3(1, 0, 1)), u.x), mix(AT(vec3(0, 1, 1)), AT(vec3(1, 1, 1)), u.x), u.y), u.z);
-}
-// How a smooth uneven surface tilts here: large folds, and smaller ones on them.
-float height(vec2 p, float t, float big, float small) { return big * noise(vec3(p, t + 3.7)) + small * 0.5 * noise(vec3(p * 2.1 + 8.0, t * 1.4 + 1.2)); }
-vec2 slopeOf(vec2 p, float t, float big, float small) {
-	const float e = 0.01;
-	float h = height(p, t, big, small);
-	return vec2(height(p + vec2(e, 0), t, big, small) - h, height(p + vec2(0, e), t, big, small) - h) / e;
-}
-float soft(vec2 p, float from, float to) { return smoothstep(to, from, length(p)); }
-
-vec3 land(vec2 p, float bend) {${idea.focus}
-}
+const float PI = 3.14159265;
+const float EVERY = 7.6; // px along the edge for one of u, so a point every 48
 // One of the colors, chosen so that all of them together are white.
 vec3 colorOf(float x) {
 	vec3 c = exp(-pow((x - vec3(0.16, 0.50, 0.84)) / vec3(0.20, 0.17, 0.18), vec3(2.0)));
@@ -125,17 +37,43 @@ vec3 colorOf(float x) {
 }
 void main() {
 	int row = int(uGrid.x) + 1;
-	vec2 p = vec2(gl_VertexID % row, gl_VertexID / row) / uGrid * 2.0 - 1.0;
-	p *= 1.06;
-	float x = float(gl_InstanceID) / ${idea.colors - 1}.0; // red to violet
+	vec2 q = vec2(gl_VertexID % row, gl_VertexID / row) / uGrid;
+	float x = float(gl_InstanceID) / ${colors - 1}.0; // red to violet
 	vec3 sum = vec3(0.0);
-	for (int i = 0; i < ${idea.colors}; i++) sum += colorOf(float(i) / ${idea.colors - 1}.0);
+	for (int i = 0; i < ${colors}; i++) sum += colorOf(float(i) / ${colors - 1}.0);
 	vColor = colorOf(x) / sum;
-	vec3 at = land(p, uFocus * (1.0 + (x - 0.45) * uSpread));
-	vec2 to = at.xy + uAim * (x - 0.45) * uSpread * uFocus; // the pointer looks at it from the side
-	vFrom = p;
-	vLight = at.z;
-	vec2 px = uCenter + uBox * 0.4139 * (LONG * to.x + WIDE * to.y * SLIM);
+
+	// u runs along the edge. The wall of the glass is uneven every 2 PI of it, four times, and
+	// not quite evenly so. That drifts, as if the drink in it were barely moving.
+	float u = (q.x * 2.0 - 1.0) * 23.0, t = uTime, far = abs(u);
+	float v = u + PI + 0.80 * sin(u * 0.31 + 1.3 + uSeed + t * 0.21) + 0.42 * sin(u * 0.73 + uSeed * 2.0 - t * 0.16);
+	float rough = smoothstep(13.0, 9.9, abs(v - PI)) * uFocus * uPoints; // four points, and none half made after them
+	float strong = rough * (0.90 + 0.10 * sin(u * 0.46 + 2.0 + uSeed + t * 0.13) + 0.08 * sin(u * 0.21 + uSeed - t * 0.11));
+	// Past the last point on each side the edge bends back toward the glass.
+	float past = max(far - 8.8, 0.0);
+	float edge = -9.4 * strong * cos(v) + past * past * (u > 0.0 ? 0.85 : 1.35);
+	float dim = exp(-past * past / 40.0);
+
+	vec2 to;
+	if (q.y < 0.74) {
+		// The fan. The edge is where the sheet folds back over itself, at h = 0.
+		float h = q.y / 0.74 * 2.0 - 1.0, away = h * h;
+		float pinch = EVERY * strong * (1.0 - 0.42 * abs(h) + 0.26 * h);
+		to.x = edge + 350.0 * away;
+		to.y = EVERY * u * (1.0 + 1.10 * away) - pinch * sin(v) + 46.0 * away;
+		vLight = dim * (1.0 - smoothstep(0.38, 1.0, abs(h))) * (0.85 + 0.15 * sin(u * 0.9 + uSeed + h * 2.0));
+	} else {
+		// The rays that run on past the points.
+		float g = (q.y - 0.75) / 0.25;
+		float reach = 330.0 * (1.12 - 0.30 * x);
+		to.x = edge - reach * g;
+		to.y = EVERY * u * (1.0 + 0.42 * g) - EVERY * min(strong, 0.93) * (1.0 - 0.42 * g) * sin(v) - 30.0 * g;
+		vLight = g < 0.0 ? 0.0 : 0.80 * dim * exp(-g * 2.3) * (1.0 - g) * smoothstep(12.5, 9.0, far) * (0.70 + 0.50 * sin(u * 0.61 + uSeed + t * 0.19));
+	}
+	to.x += uSplit * (x - 0.42);
+	to += uAim * (x - 0.42) * 14.0; // the pointer looks at it from the side
+	vFrom = q;
+	vec2 px = uAt + uScale * vec2(to.x * uTurn.x - to.y * uTurn.y, to.x * uTurn.y + to.y * uTurn.x);
 	gl_Position = vec4(px / uSize * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
@@ -148,7 +86,7 @@ uniform float uArea; // px of the picture for one of the sheet
 out vec4 color;
 void main() {
 	vec2 a = dFdx(vFrom), b = dFdy(vFrom);
-	float squeezed = min(abs(a.x * b.y - a.y * b.x) * uArea, 24.0);
+	float squeezed = min(abs(a.x * b.y - a.y * b.x) * uArea, 40.0);
 	color = vec4(vColor * squeezed * max(vLight, 0.0), 1.0);
 }`;
 
@@ -175,43 +113,80 @@ void main() {
 
 const PAGE = `#version 300 es
 precision highp float;
-uniform sampler2D uSharp, uSoft;
-uniform vec2 uSize;
+uniform sampler2D uSharp, uNear, uWide, uFaint;
+uniform vec2 uSize, uAt, uTurn;
 uniform vec4 uWords; // left, bottom, right, top of the sentence
-uniform float uDark, uShown;
+uniform float uDark, uCloud, uShown, uScale, uFocus; // uCloud: 1 when it snows or rains, and there is no sun to come through
 uniform vec3 uPage, uTint; // as on screen, not linear. uTint: the color light has at this hour
 in vec2 vUv;
 out vec4 color;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+}
+// Plain weave: threads over and under each other, none quite as thick as the next. -1 to 1
+float weave(vec2 p) {
+	p += 0.5 * vec2(noise(p * 0.02), noise(p * 0.02 + 9.0));
+	vec2 at = p / 2.5, i = floor(at), f = fract(at) - 0.5;
+	float over = mod(i.x + i.y, 2.0);
+	float thread = mix(1.0 - 4.0 * f.y * f.y, 1.0 - 4.0 * f.x * f.x, over);
+	float slub = noise(vec2(at.x * 0.13, i.y * 7.1)) + noise(vec2(i.x * 5.3, at.y * 0.13)) - 1.0;
+	return clamp((thread - 0.66) * 0.9 + slub * 0.42 + (hash(i) - 0.5) * 0.7, -1.0, 1.0);
+}
+// How much of a rounded shape is over this place, seen by a light as large as the shape is soft.
+float lies(vec2 p, vec2 at, vec2 half_, float soft) {
+	float round_ = min(half_.x, half_.y);
+	vec2 q = abs(p - at) - half_ + round_;
+	return smoothstep(soft, -soft, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - round_);
+}
 void main() {
-	vec2 at = vUv * uSize;
-	// Quiet behind the words.
-	vec2 in_ = smoothstep(uWords.xy - 96.0, uWords.xy - 10.0, at) * smoothstep(uWords.zw + 96.0, uWords.zw + 10.0, at);
-	float calm = 1.0 - mix(0.82, 1.0, uDark) * in_.x * in_.y;
-	vec3 light = texture(uSharp, vUv).rgb * calm, near = texture(uSoft, vUv).rgb * calm;
-	float all = dot(light, vec3(1.0 / 3.0));
-	light = mix(vec3(all), light, 0.80); // glass gives softer colors than a screen can
-	vec3 split = light - all; // what is left of the colors where they do not all fall together
-	split /= 1.0 + 0.75 * length(split);
-	vec3 lines = max(light - 0.55 * near - 0.15, 0.0); // only what is folded, and nothing of the even light around it
-	lines /= 1.0 + 0.32 * lines;
-	lines = mix(vec3(dot(lines, vec3(1.0 / 3.0))), lines, 0.82);
+	vec2 at = vUv * uSize, p = (at - uAt) / uScale;
+	p = vec2(p.x * uTurn.x + p.y * uTurn.y, p.y * uTurn.x - p.x * uTurn.y); // as the rays have it
 
-	// By day the page is already as bright as it can be, so a line cannot shine. It shows as it
-	// does under a crystal on paper: by the colors that are not there, where they do not all fall
-	// together, and by a little shade beside it, where its light was gathered from.
-	float most = max(max(light.r, light.g), light.b);
-	vec3 gone = max((most - light) / (0.75 + 0.50 * most) - 0.055, 0.0);
-	gone *= 0.62 / (0.62 + 0.55 * dot(gone, vec3(0.30, 0.59, 0.11))); // blue is dark by nature, and is held back most
-	float missing = clamp(dot(near, vec3(1.0 / 3.0)) - 0.9 * all - 0.26, 0.0, 1.0);
-	vec3 day = uPage * (1.0 - 0.66 * gone) * (1.0 - 0.13 * missing);
-	day = 1.0 - (1.0 - day) * exp(-max(min(min(lines.r, lines.g), lines.b) - 0.35, 0.0) * 0.9);
-	// By night it adds.
-	vec3 night = uPage + lines * mix(vec3(0.62), uTint, 0.28) * 1.15 + split * 0.16;
-	vec3 c = clamp(mix(day, night, uDark), 0.0, 1.0);
-	c += (hash(gl_FragCoord.xy) - 0.5) / 170.0;
-	color = vec4(c * uShown, uShown);
+	// The shadow of the glass: round at the end, and softer the farther from the glass. Another,
+	// fainter, lies across it. Nothing at the bottom, where the projects begin.
+	float shade = 0.62 * lies(p, vec2(340.0, -8.0), vec2(425.0, 190.0), mix(150.0, 46.0, smoothstep(-120.0, 420.0, p.x)))
+		+ 0.20 * lies(p, vec2(420.0, -70.0), vec2(330.0, 120.0), 70.0) + 0.32 * lies(p, vec2(250.0, -40.0), vec2(640.0, 225.0), 200.0);
+	float menu = smoothstep(24.0, 150.0, uSize.y - at.y); // and nothing under the menu
+	shade *= menu * smoothstep(0.0, 0.30 * uSize.y, at.y) * uShown * (1.0 - 0.22 * uCloud);
+
+	// Sharp at the points, softer the farther from them.
+	float off = max(smoothstep(6.0, 150.0, p.x), smoothstep(4.0, -150.0, p.x));
+	off = max(off, max(1.0 - uFocus, 0.42 * uCloud));
+	vec3 near = texture(uNear, vUv).rgb, wide = texture(uWide, vUv).rgb;
+	vec3 light = mix(texture(uSharp, vUv).rgb, near, min(off * 1.5, 1.0));
+	light = mix(light, wide, clamp(off * 1.5 - 0.65, 0.0, 0.8)) + 0.22 * wide; // and a little is scattered by the cloth
+	light += texture(uFaint, vUv).rgb;
+	light = mix(vec3(dot(light, vec3(0.3, 0.5, 0.2))), light, mix(1.08, 0.62, uDark)); // the dark makes colors louder than they are
+
+	// Quiet behind the words.
+	vec2 in_ = smoothstep(uWords.xy - 90.0, uWords.xy - 6.0, at) * smoothstep(uWords.zw + 90.0, uWords.zw + 6.0, at);
+	light *= menu * (1.0 - mix(0.55, 0.92, uDark) * in_.x * in_.y) * uShown * (1.0 - 0.34 * uCloud);
+
+	// The cloth shows where something falls on it, and is lost in the plain page.
+	float much = dot(light, vec3(1.0 / 3.0));
+	float cloth = 1.0 + weave(at) * mix(0.05 * smoothstep(0.02, 0.4, shade), 0.12, uDark);
+
+	vec3 page = pow(uPage, vec3(2.2)), sun = mix(mix(vec3(1.0, 0.90, 0.72), vec3(1.0, 0.68, 0.36), uDark), pow(uTint, vec3(2.2)) / max(max(uTint.r, uTint.g), uTint.b), mix(0.18, 0.06, uDark));
+	sun = mix(sun, vec3(0.93, 0.96, 1.0), 0.75 * uCloud);
+	vec3 base = page * (1.0 - vec3(0.42, 0.47, 0.53) * shade * mix(1.0, 0.45, uDark));
+	base = mix(page, base * cloth, smoothstep(0.0, 0.05, shade));
+	vec3 add = light * sun * cloth * mix(0.70, 0.36, uDark);
+	vec3 room = max(1.0 - base, 0.004);
+	vec3 c = 1.0 - room * exp(-add / room); // as much as it adds, until there is no room left
+	c *= 1.0 - vec3(0.0, 0.05, 0.17) * (1.0 - uDark) * (1.0 - 0.85 * uCloud) * much / (0.22 + much) * smoothstep(0.02, 0.25, shade); // by day it is warmer than the page, not brighter
+	c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+	c += (hash(gl_FragCoord.xy) - 0.5) / 200.0;
+	color = vec4(c, 1.0);
 }`;
+
+const TURN = 0.16; // the way the light comes from: the right, and a little above
+// The same light by other ways through the glass, far out of focus.
+const FAINT = [
+	{ x: 150, y: -215, turn: 1.95, larger: 0.95, seed: 2.4, split: 34, bright: 0.34, points: 0.55 },
+	{ x: 200, y: 215, turn: -1.10, larger: 1.5, seed: 5.1, split: 38, bright: 0.09, points: 0 },
+];
 
 const motionOk = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -247,19 +222,19 @@ function put(gl, { made, at }, values) {
 	}
 }
 
-export const names = Object.entries(IDEAS).map(([key, { name }]) => [key, name]);
 
-export function mountCaustics({ banner, stage, words, idea }) {
+export function mountCaustics({ banner, words }) {
 	const canvas = document.createElement("canvas");
 	canvas.className = "hero-caustics";
 	canvas.setAttribute("aria-hidden", "true");
-	const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
+	const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
 	if (!gl || !(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"))) return null;
 	gl.getExtension("EXT_float_blend");
 	banner.prepend(canvas);
 
 	const plain = gl.createVertexArray();
-	function lattice([across, up]) {
+	function lattice(grid) {
+		const [across, up] = grid;
 		const index = new Uint32Array(across * up * 6);
 		for (let y = 0, n = 0; y < up; y++) for (let x = 0; x < across; x++, n += 6) {
 			const a = y * (across + 1) + x;
@@ -269,11 +244,11 @@ export function mountCaustics({ banner, stage, words, idea }) {
 		gl.bindVertexArray(array);
 		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
 		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
-		return { array, count: index.length };
+		return { array, count: index.length, grid };
 	}
 	gl.bindVertexArray(plain);
 
-	const blur = program(gl, QUAD, BLUR), page = program(gl, QUAD, PAGE), rays = {};
+	const blur = program(gl, QUAD, BLUR), page = program(gl, QUAD, PAGE), sheets = {};
 	const targets = {};
 	function target(name, w, h) {
 		const old = targets[name];
@@ -313,18 +288,22 @@ export function mountCaustics({ banner, stage, words, idea }) {
 	const wanted = () => {
 		const root = document.documentElement, c = { ...window.__ovalDayTheme, page: root.style.getPropertyValue("--day-page").trim() }, now = {};
 		for (const [key, name] of [["uPage", "page"], ["uTint", "warmth"]]) now[key] = rgb(c[name] || "#fcfcfc");
-		now.uDark = ["dawn", "dusk", "evening"].includes(document.documentElement.dataset.timeOfDay) ? 1 : 0;
+		now.uCloud = ["snow", "rain"].includes(root.dataset.weather) ? 1 : 0;
+		now.uDark = ["dawn", "dusk", "evening"].includes(root.dataset.timeOfDay) ? 1 : 0;
 		return now;
 	};
 	function measure() {
 		const width = canvas.clientWidth, height = canvas.clientHeight;
 		if (!width || !height) return;
-		const scale = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(width * scale), h = Math.round(height * scale);
+		const dots = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(width * dots), h = Math.round(height * dots);
 		if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-		const wide = stage.offsetWidth, box = wide * (width < 550 ? 1 : LARGER), line = words.getBoundingClientRect(), edge = canvas.getBoundingClientRect();
+		const line = words.getBoundingClientRect(), edge = canvas.getBoundingClientRect(), phone = width < 550;
+		const [left, bottom, right, top] = [line.left - edge.left, edge.bottom - line.bottom, line.right - edge.left, edge.bottom - line.top];
+		// Beside the sentence, or above it on a phone.
+		const scale = phone ? width / 470 : Math.min(Math.max(Math.min(width / 1440, height / 860), 0.5), 1.5);
 		size = {
-			width, height, scale, box, center: [stage.offsetLeft + wide / 2, height - (stage.offsetTop + wide / 2)],
-			words: [line.left - edge.left, edge.bottom - line.bottom, line.right - edge.left, edge.bottom - line.top],
+			width, height, scale, words: [left, bottom, right, top],
+			at: phone ? [width * 0.42, Math.min(top + 200 * scale, height - 150)] : [Math.min(right + 165 * scale, width - 250 * scale), (top + bottom) / 2 + 26 * scale],
 			w: Math.round(width * DETAIL), h: Math.round(height * DETAIL),
 		};
 		draw(0);
@@ -333,38 +312,49 @@ export function mountCaustics({ banner, stage, words, idea }) {
 		if (!size) return;
 		const next = wanted();
 		if (!colors || !moving) colors = next;
-		else for (const key of Object.keys(next)) colors[key] = mix(colors[key], next[key], 1 - Math.exp(-elapsed / 0.24));
+		else for (const key of Object.keys(next)) colors[key] = key === "uPage" ? next[key] : mix(colors[key], next[key], 1 - Math.exp(-elapsed / 0.24)); // the page around it changes at once
 		aim = mix(aim, to, 1 - Math.exp(-elapsed / 0.35));
 		const per = size.w / size.width, focus = ease(since / 3.4);
-		const { spread } = IDEAS[idea], key = `${idea}-${step}`;
-		if (!rays[key]) {
-			const grid = IDEAS[idea].grid.map((n) => Math.round(n * FINE[step])), few = { ...IDEAS[idea], colors: Math.max(7, Math.round(IDEAS[idea].colors * FINE[step])) };
-			rays[key] = { ...program(gl, RAYS(few), LAND), mesh: lattice(grid), grid, colors: few.colors };
+		sheets[step] ||= {
+			...program(gl, RAYS(Math.round(COLORS * FINE[step])), LAND), colors: Math.round(COLORS * FINE[step]),
+			fine: lattice(GRID.map((n) => Math.round(n * FINE[step]))), rough: lattice(GRID.map((n) => Math.round(n * 0.4))),
+		};
+		const sheet = sheets[step];
+		// One sheet of light. x, y: from the points of the sharp one. turn: which way it runs.
+		function fall(mesh, dots, { x = 0, y = 0, turn = TURN, larger = 1, seed = 0, split = 24, bright = 1, points = 1 }) {
+			const scale = size.scale * larger;
+			put(gl, sheet, {
+				uGrid: mesh.grid, uSize: [size.width, size.height], uAt: [size.at[0] + x * size.scale, size.at[1] + y * size.scale], uTurn: [Math.cos(turn), Math.sin(turn)],
+				uScale: scale, uTime: clock, uFocus: 0.55 + 0.45 * focus, uSplit: split, uSeed: seed, uPoints: points, uAim: aim, uArea: 46 * 7.6 * 700 * (scale * dots) ** 2 * 0.2 * bright,
+			});
+			gl.bindVertexArray(mesh.array);
+			gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0, sheet.colors);
 		}
-		const { mesh, grid, colors: many } = rays[key];
-
-		const raw = target("raw", size.w, size.h);
-		into(raw);
-		gl.clearColor(0, 0, 0, 0);
-		gl.clear(gl.COLOR_BUFFER_BIT);
-		gl.enable(gl.BLEND);
-		gl.blendFunc(gl.ONE, gl.ONE);
-		put(gl, rays[key], {
-			uGrid: grid, uSize: [size.width, size.height], uCenter: size.center, uBox: size.box, uTime: clock, uFocus: focus, uSpread: spread, uAim: aim, uNarrow: size.width < 550 ? 1 : 0,
-			uArea: (size.box * 0.4139 * per) ** 2 * 0.708,
-		});
-		gl.bindVertexArray(mesh.array);
-		gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0, many);
+		function open(name, w, h) {
+			const to = target(name, w, h);
+			into(to);
+			gl.clearColor(0, 0, 0, 0);
+			gl.clear(gl.COLOR_BUFFER_BIT);
+			gl.enable(gl.BLEND);
+			gl.blendFunc(gl.ONE, gl.ONE);
+			return to;
+		}
+		const small = [Math.ceil(size.w / 4), Math.ceil(size.h / 4)], css = (size.scale * per) / 4;
+		const raw = open("raw", size.w, size.h);
+		fall(sheet.fine, per, {});
+		const far = open("far", ...small);
+		for (const one of FAINT) fall(sheet.rough, per / 4, one);
 		gl.bindVertexArray(plain);
 		gl.disable(gl.BLEND);
 
-		const sharp = soften(raw, "sharp", size.w, size.h, 1.2 * per);
-		const small = [Math.ceil(size.w / 4), Math.ceil(size.h / 4)], near = soften(sharp, "near", ...small, (size.box * 0.016 * per) / 4);
+		const sharp = soften(raw, "sharp", size.w, size.h, 1.15 * per);
+		const near = soften(sharp, "near", ...small, 5 * css), wide = soften(near, "wide", ...small, 17 * css), faint = soften(far, "faint", ...small, 17 * css);
 		into(null);
-		gl.clear(gl.COLOR_BUFFER_BIT);
-		bind(0, sharp);
-		bind(1, near);
-		put(gl, page, { ...colors, uSharp: 0, uSoft: 1, uSize: [size.width, size.height], uWords: size.words, uShown: ease((since + 0.4) / 1.6) });
+		[sharp, near, wide, faint].forEach((from, unit) => bind(unit, from));
+		put(gl, page, {
+			...colors, uSharp: 0, uNear: 1, uWide: 2, uFaint: 3, uSize: [size.width, size.height], uAt: size.at, uTurn: [Math.cos(TURN), Math.sin(TURN)],
+			uWords: size.words, uScale: size.scale, uFocus: focus, uShown: ease((since + 0.4) / 2.2),
+		});
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 	}
 	// Every second and a half: does it keep up?
@@ -414,11 +404,6 @@ export function mountCaustics({ banner, stage, words, idea }) {
 	measure();
 	run();
 	return {
-		show(next) {
-			idea = next;
-			since = moving ? 0 : 99; // comes into focus again
-			if (!moving) draw(1);
-		},
 		// for the tests: a given moment, in focus
 		at(time) { clock = time; since = 99; aim = to = [0, 0]; draw(0); },
 	};

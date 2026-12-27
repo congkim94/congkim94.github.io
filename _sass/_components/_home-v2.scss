@@ -700,18 +700,15 @@ body.home-v2.home-oval .hero-v2 {
 	}
 }
 
-// The glow stays centered on the copy's right edge. From 550px up that
-// relationship scales with the viewport and matches the 1470px desktop
-// frame exactly. Type size stops at 34px. Phone (≤549) keeps its own
-// landing frame. Mixins still own the layout snaps (stacked cards, padding).
+// From 550px up the copy scales with the viewport and matches the 1470px
+// desktop frame exactly. The light finds its place beside it. Type size
+// stops at 34px. Phone (≤549) keeps its own landing frame. Mixins still own the layout snaps (stacked cards, padding).
 body.home-v2.home-oval .hero-v2__banner {
 	// These hit the 1470px desktop frame exactly, and keep the same
 	// relationship on wider screens. Type size stops at 34px.
 	--copy-top: calc(180px + (100vw - 550px) * 120 / 920);
 	--copy-left: calc(32px + (100vw - 550px) * 399 / 920);
 	--copy-w: calc(280px + (100vw - 550px) * 263 / 920);
-	--oval-box: calc(440px + (100vw - 550px) * 340 / 920);
-	--oval-y: calc(var(--copy-top) + 66px);
 	position: relative;
 	overflow: visible;
 	width: 100%;
@@ -723,34 +720,9 @@ body.home-v2.home-oval .hero-v2__banner {
 	@include day-canvas;
 
 	// Landscape tablets are short enough that the scaled copy would meet the
-	// cards. Pull the block up; the oval stays centered on the lines.
+	// cards. Pull the block up.
 	@media (max-height: 520px) and (min-width: 550px) {
 		--copy-top: 72px;
-		--oval-y: calc(var(--copy-top) + 48px);
-	}
-
-	@include phone {
-		// Larger than the 586px landing frame, still centered at (370, 396).
-		--oval-box: calc(761.177 / 440 * 100vw);
-		--oval-y: calc(395.76 / 956 * 100svh);
-	}
-}
-
-// Empty. It marks where the light falls; home-caustics/caustics.js reads its box.
-body.home-v2.home-oval .hero-oval__stage {
-	position: absolute;
-	visibility: hidden;
-	top: calc(var(--oval-y) + var(--hero-shift) - var(--oval-box) / 2);
-	// Its center sits on the copy's right edge, same as the 1470 frame.
-	left: calc(var(--copy-left) + var(--copy-w) - var(--oval-box) / 2);
-	width: var(--oval-box);
-	height: var(--oval-box);
-	pointer-events: none;
-
-	// On a phone it stays centered at 370px across. The box is larger
-	// than the landing frame so the light reads bigger on a small screen.
-	@include phone {
-		left: calc(370.146 / 440 * 100% - var(--oval-box) / 2);
 	}
 }
 

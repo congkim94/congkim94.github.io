@@ -100,7 +100,7 @@ body.site-v2:has(.gate-page) .footer-v2 {
 	pointer-events: none;
 }
 
-// Same box as the light on the homepage (.hero-oval__stage): centered on the
+// The box the homepage's glow used to have: centered on the
 // tagline's right edge, and the same size at every width.
 .gate-page__oval {
 	--copy-top: calc(180px + (100vw - 550px) * 120 / 920);
