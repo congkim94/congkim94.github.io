@@ -1,0 +1,39 @@
+// The hero behind obscured glass. A small switch changes what is behind it, and so does
+// ?behind= in the address. Where it can't be drawn the pane is an even tone.
+import { mountPane, names } from "./home-obscured/pane.js?v=1";
+
+const hero = document.querySelector(".hero-oval");
+const asked = new URLSearchParams(location.search).get("behind");
+const first = names.some(([key]) => key === asked) ? asked : names[0][0];
+const root = document.documentElement;
+root.dataset.behind = first;
+
+const view = hero && mountPane({ pane: hero.querySelector(".hero-pane"), words: hero.querySelector(".hero-oval__tagline"), scene: first });
+
+if (view) {
+	const bar = document.createElement("nav");
+	bar.className = "scene-switch";
+	bar.setAttribute("aria-label", "What is behind the glass");
+	const pick = (key) => {
+		view.show(key);
+		root.dataset.behind = key;
+		for (const button of bar.children) button.setAttribute("aria-pressed", String(button.dataset.key === key));
+	};
+	for (const [key, name] of names) {
+		const button = document.createElement("button");
+		button.type = "button";
+		button.className = "type-label scene-switch__option";
+		button.dataset.key = key;
+		button.textContent = name;
+		button.addEventListener("click", () => {
+			pick(key);
+			const url = new URL(location.href);
+			url.searchParams.set("behind", key);
+			history.replaceState(history.state, "", url);
+		});
+		bar.append(button);
+	}
+	document.body.append(bar);
+	pick(first);
+	window.__pane = view; // to look at a given moment: __pane.at(seconds)
+}

@@ -64,6 +64,7 @@ function reveal() {
 	const nodes = [
 		...document.querySelectorAll(".hero-v2__char"),
 		document.querySelector(".hero-oval__stage"),
+		document.querySelector(".hero-pane"),
 		document.querySelector("header.site-nav"),
 		document.querySelector("#my-work"),
 		document.querySelector(".footer-v2"),
