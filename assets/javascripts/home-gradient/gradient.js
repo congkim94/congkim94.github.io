@@ -24,7 +24,8 @@ const PICTURE = (set, move) => `#version 300 es
 precision highp float;
 uniform sampler2D uStir;
 uniform vec2 uSize, uAt;
-uniform float uTop, uTall, uTime, uPress, uShown; // uTop: where the words end, px
+uniform float uTop, uTall, uTime, uPress, uShown, uDots; // uTop: where the words end, px. uDots: to a px
+const float GRAIN = 0.42; // how coarse, px
 uniform vec3 ${set.parts.join(", ")};
 in vec2 vUv;
 out vec4 color;
@@ -41,7 +42,7 @@ float chance(ivec2 p) {
 	v ^= v >> 16u;
 	v.x += v.y * 1664525u; v.y += v.x * 1664525u;
 	v ^= v >> 16u;
-	return float(v.x >> 8u) / 16777216.0;
+	return float(v.y >> 8u) / 16777216.0; // y is mixed once more than x, which still has a pattern in it
 }
 // The stirring between its cells, along a curve. Straight lines from cell to cell would leave creases.
 vec2 stirred(vec2 uv) {
@@ -58,10 +59,12 @@ void main() {
 	vec2 p = vec2(px.x / uSize.x * 2.0 - 1.0, (px.y - uTop) / tall), at = uAt;
 ${set.paint(move)}
 	c = mix(${set.parts[0]}, c, uShown);
-	// Grain, dot by dot with a little of its neighbors in each, and strongest in the middle tones.
-	ivec2 g = ivec2(gl_FragCoord.xy);
-	float own = chance(g), around = own + chance(g + ivec2(1, 0)) + chance(g + ivec2(0, 1)) + chance(g + ivec2(1, 1));
-	float grain = 0.57 * own + 0.0725 * around - 0.43, tone = dot(c, vec3(0.3, 0.59, 0.11));
+	// Grain, strongest in the middle tones. Each dot takes in its neighbors, more of them where dots are
+	// small, so that the grain is as coarse and as strong on every screen.
+	float near = exp(-1.0 / (2.0 * GRAIN * GRAIN * uDots * uDots)), grain = 0.0;
+	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) grain += (chance(ivec2(gl_FragCoord.xy) + ivec2(x, y) + 1) - 0.5) * (x == 0 ? 1.0 : near) * (y == 0 ? 1.0 : near);
+	grain *= 0.60 / (1.0 + 2.0 * near * near);
+	float tone = dot(c, vec3(0.3, 0.59, 0.11));
 	c += grain * mix(${set.grain[0].toFixed(3)}, ${set.grain[1].toFixed(3)}, smoothstep(0.02, 0.35, tone) * smoothstep(1.15, 0.45, tone));
 	color = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
@@ -118,7 +121,7 @@ export function mountGradient({ canvas, words, set }) {
 		const screen = window.devicePixelRatio || 1, dots = screen / Math.ceil(screen / DOTS[step]), w = Math.ceil(width * dots), h = Math.ceil(height * dots);
 		if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
 		Object.assign(canvas.style, { width: `${w / dots}px`, height: `${h / dots}px` }); // up to a dot past the panel's edge, to stay in step
-		size = { width, height, top: words.offsetTop + words.offsetHeight }; // by its offset, which holds while it is still sliding into place
+		size = { width, height, dots, top: words.offsetTop + words.offsetHeight }; // by its offset, which holds while it is still sliding into place
 		size.tall = Math.max(height - size.top, set.least || 0);
 		draw(0);
 	}
@@ -164,7 +167,7 @@ export function mountGradient({ canvas, words, set }) {
 		gl.bindTexture(gl.TEXTURE_2D, texture);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, WIDE, HIGH, 0, gl.RG, gl.FLOAT, stirred);
 		gl.viewport(0, 0, canvas.width, canvas.height);
-		const values = { uStir: 0, uSize: [size.width, size.height], uAt: light, uTop: size.top, uTall: size.tall, uTime: clock, uPress: press, uShown: ease(since / 2.2) };
+		const values = { uStir: 0, uSize: [size.width, size.height], uAt: light, uTop: size.top, uTall: size.tall, uDots: size.dots, uTime: clock, uPress: press, uShown: ease(since / 2.2) };
 		set.parts.forEach((part, i) => { values[part] = tones[i]; });
 		put(gl, programs[move], values);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
