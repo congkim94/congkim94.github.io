@@ -30,6 +30,8 @@ Cong works on this project in Claude Code cloud sessions.
 - `index.html` — home page (front matter flags such as `split: true`, `day: true`, `gate: true` switch behavior in `_layouts/default.html`).
 - Root `*.html` pages (`wallo.html`, `travel.html`, `ae-protected.html`, …) are thin wrappers: front matter + `{% include … %}`. The real markup lives in `_includes/`.
 - `_includes/home-v2/` — current home page sections. `_data/bento.yml` — the home grid of case-study cards.
+- The home page wears one theme at a time, chosen with the switch in its panel: `_data/themes.yml` lists them and `_sass/_components/_themes.scss` has their colors. The case studies that open on it wear the same one. The flame in the panel is `assets/javascripts/home-split-flame.js` and `home-flame/`. The password pages go by the time of day instead (`home-day.js`).
+- `_includes/case-window.html` — the window a case study opens in. A study rests in a `<template>` until then, so nothing in it loads with the page.
 - `_layouts/default.html` (current) and `_layouts/protected.html` (legacy).
 - Styles: `assets/stylesheets/main.scss` imports `_sass/_base/*` and `_sass/_components/*` (one partial per page/component).
 - Scripts: plain JS in `assets/javascripts/` (no bundler, no framework). jQuery/TweenMax/anime are legacy vendored libraries.
@@ -58,7 +60,7 @@ This is the portfolio of a Senior Product Designer. Code and design decisions sh
 
 ## Accessibility (required)
 
-- Semantic HTML, alt text on every image, accessible color contrast (in both day themes, light and dark), keyboard navigation, visible focus states.
+- Semantic HTML, alt text on every image, accessible color contrast (in every theme), keyboard navigation, visible focus states.
 - Use ARIA only when necessary.
 - Respect `prefers-reduced-motion` for animation.
 

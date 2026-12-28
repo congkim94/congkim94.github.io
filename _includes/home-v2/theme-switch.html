@@ -1,5 +1,5 @@
 {%- comment -%}
-	A button that unfolds a dot for each of the page's themes (themes in its front matter).
+	A button that unfolds a dot for each of the themes (_data/themes.yml).
 	theme-switch.js opens it and puts the themes on.
 {%- endcomment -%}
 <div class="theme-switch">
@@ -11,9 +11,9 @@
 	</button>
 	<fieldset class="theme-switch__dots" id="theme-switch-dots">
 		<legend class="screen-reader-text">Theme</legend>
-		{%- for theme in page.themes %}
+		{%- for theme in site.data.themes %}
 		<label class="theme-switch__option" style="--i: {{ forloop.rindex0 }}" title="{{ theme | capitalize }}">
-			<input class="theme-switch__input" type="radio" name="theme" value="{{ theme }}" autocomplete="off"{% if theme == page.theme %} checked{% endif %}>
+			<input class="theme-switch__input" type="radio" name="theme" value="{{ theme }}" autocomplete="off"{% if forloop.first %} checked{% endif %}>
 			<span class="theme-switch__dot" data-theme="{{ theme }}"></span>
 			<span class="screen-reader-text">{{ theme | capitalize }}</span>
 		</label>

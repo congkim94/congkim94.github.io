@@ -1,6 +1,6 @@
-// Themes for a page that keeps one all day (theme: pearl in the page's front matter), in place of the
-// ones home-day.js goes through. One theme colors the whole page, the case studies that open on it,
-// and the flame in the panel, which home-split-gradient.js reads from here.
+// The themes of the home page (_data/themes.yml). One colors the whole page, the case studies that open on
+// it, and the flame in the panel, which home-split-flame.js reads from here. The password pages have the
+// themes of home-day.js instead, which go by the time of day.
 
 // What things stand on: its color, the text on it, and the quieter text on it.
 $grounds: (

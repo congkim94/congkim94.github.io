@@ -4,7 +4,7 @@
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
-			{% include wallo.html %}
+			{% if page.wallo_open %}{% include wallo.html %}{% else %}<template data-case-rest>{% include wallo.html %}</template>{% endif %}
 		</div>
 	</div>
 </div>
@@ -15,7 +15,7 @@
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
-			{% include beam.html %}
+			{% if page.beam_open %}{% include beam.html %}{% else %}<template data-case-rest>{% include beam.html %}</template>{% endif %}
 		</div>
 	</div>
 </div>
@@ -26,7 +26,7 @@
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
-			{% include travel.html %}
+			{% if page.travel_open %}{% include travel.html %}{% else %}<template data-case-rest>{% include travel.html %}</template>{% endif %}
 		</div>
 	</div>
 </div>
@@ -118,9 +118,20 @@
 		return !win.hasAttribute("data-case-gated") || lockedCase.isUnlocked(keyOf(win));
 	}
 
-	// A locked case has its text only once it is unlocked
+	// A case rests in a template, so that nothing in it loads with the page. It comes out when it is
+	// about to open.
+	function wake(win) {
+		var rest = win.querySelector("[data-case-rest]");
+		if (!rest) return;
+		rest.replaceWith(document.importNode(rest.content, true)); // a copy: a video that is moved out of a template has lost its source
+		playOnHover(win.querySelector(".wallo__story"));
+	}
+
+	// A locked case is not in the page at all until it is unlocked
 	function fill(win) {
-		return win.hasAttribute("data-case-gated") ? lockedCase.restore(keyOf(win)) : Promise.resolve(true);
+		if (win.hasAttribute("data-case-gated")) return lockedCase.restore(keyOf(win));
+		wake(win);
+		return Promise.resolve(true);
 	}
 
 	function goHome(win) {
@@ -226,6 +237,7 @@
 			if (other !== win && !other.hidden) hide(other);
 		});
 		var reopening = !win.hidden;
+		wake(win);
 		win._token = {};
 		win.classList.remove("is-closing");
 		if (!reopening) {
@@ -299,6 +311,12 @@
 			event.preventDefault();
 			open(win, false);
 		});
+
+		// A head start for its pictures, while the pointer is on the card
+		link.addEventListener("pointerenter", function (event) {
+			var win = document.querySelector('[data-case-window][data-case="' + link.getAttribute("data-case-open") + '"]');
+			if (win && event.pointerType === "mouse") wake(win);
+		});
 	});
 
 	document.addEventListener("case-gate:open", function (event) {
@@ -358,8 +376,9 @@
 		}, leave);
 	});
 
-	var story = document.querySelector(".wallo .wallo__story");
-	if (story && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+	// With a mouse, the clip under the pointer plays and the others go quiet
+	function playOnHover(story) {
+		if (!story || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
 		var hovered = null;
 
 		function motionOk() {
@@ -411,5 +430,6 @@
 			focusSection(null);
 		});
 	}
+	playOnHover(document.querySelector(".wallo__story"));
 })();
 </script>

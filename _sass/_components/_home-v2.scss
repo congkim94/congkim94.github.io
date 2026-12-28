@@ -700,15 +700,18 @@ body.home-v2.home-oval .hero-v2 {
 	}
 }
 
-// From 550px up the copy scales with the viewport and matches the 1470px
-// desktop frame exactly. The form finds its place beside it. Type size
-// stops at 34px. Phone (≤549) keeps its own landing frame. Mixins still own the layout snaps (stacked cards, padding).
+// The glow stays centered on the copy's right edge. From 550px up that
+// relationship scales with the viewport and matches the 1470px desktop
+// frame exactly. Type size stops at 34px. Phone (≤549) keeps its own
+// landing frame. Mixins still own the layout snaps (stacked cards, padding).
 body.home-v2.home-oval .hero-v2__banner {
 	// These hit the 1470px desktop frame exactly, and keep the same
 	// relationship on wider screens. Type size stops at 34px.
 	--copy-top: calc(180px + (100vw - 550px) * 120 / 920);
 	--copy-left: calc(32px + (100vw - 550px) * 399 / 920);
 	--copy-w: calc(280px + (100vw - 550px) * 263 / 920);
+	--oval-box: calc(440px + (100vw - 550px) * 340 / 920);
+	--oval-y: calc(var(--copy-top) + 66px);
 	position: relative;
 	overflow: visible;
 	width: 100%;
@@ -720,10 +723,88 @@ body.home-v2.home-oval .hero-v2__banner {
 	@include day-canvas;
 
 	// Landscape tablets are short enough that the scaled copy would meet the
-	// cards. Pull the block up.
+	// cards. Pull the block up; the oval stays centered on the lines.
 	@media (max-height: 520px) and (min-width: 550px) {
 		--copy-top: 72px;
+		--oval-y: calc(var(--copy-top) + 48px);
 	}
+
+	@include phone {
+		// Larger than the 586px landing frame, still centered at (370, 396).
+		--oval-box: calc(761.177 / 440 * 100vw);
+		--oval-y: calc(395.76 / 956 * 100svh);
+	}
+}
+
+$oval-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cellipse cx='50' cy='50' rx='29.32' ry='41.39' transform='rotate(45 50 50)' fill='white'/%3E%3C/svg%3E");
+
+body.home-v2.home-oval .hero-oval__stage {
+	position: absolute;
+	filter: blur(30px);
+	z-index: 0;
+	top: calc(var(--oval-y) + var(--hero-shift) - var(--oval-box) / 2);
+	// The glow's center sits on the copy's right edge, same as the 1470 frame.
+	left: calc(var(--copy-left) + var(--copy-w) - var(--oval-box) / 2);
+	width: var(--oval-box);
+	height: var(--oval-box);
+	// Hover tilt from home-oval-tilt.js, in degrees; 0 at rest.
+	transform: perspective(calc(var(--oval-box) * 1.6)) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+	pointer-events: none;
+
+	// On a phone the glow stays centered at 370px across. The box is larger
+	// than the landing frame so the light reads bigger on a small screen.
+	@include phone {
+		left: calc(370.146 / 440 * 100% - var(--oval-box) / 2);
+	}
+}
+
+// The static mask shapes the disc until home-oval-flip.js takes over with
+// --oval-clip, the same ellipse at the current turn and squash.
+body.home-v2.home-oval .hero-oval.is-flip-ready .hero-oval__disc {
+	-webkit-mask-image: none;
+	mask-image: none;
+	clip-path: var(--oval-clip);
+}
+
+body.home-v2.home-oval .hero-oval__disc {
+	position: absolute;
+	inset: 0;
+	// Still of the watercolor field, shown until the shader paints and when
+	// it cannot. The stage's blur turns this into the cream, yellow, and
+	// peach light. A flat fill read as grey.
+	background-color: var(--day-paper);
+	background-image: url("/assets/images/home-v2/oval-glow-fallback.png?v=1");
+	background-repeat: no-repeat;
+	background-position: center;
+	background-size: 100% 100%;
+	-webkit-mask-image: $oval-mask;
+	mask-image: $oval-mask;
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 100% 100%;
+	mask-size: 100% 100%;
+
+	// The photographed still is the noon orb. Other hours crossfade to a
+	// gradient built from the same colors the shader is using.
+	&::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		background-color: var(--day-paper);
+		background-image:
+			radial-gradient(ellipse at 81% 19%, var(--day-paper-b) 0%, transparent 52%),
+			radial-gradient(ellipse at 68% 64%, var(--day-warmth) 0%, transparent 56%),
+			radial-gradient(ellipse at 23% 48%, var(--day-highlight) 0%, transparent 44%);
+		opacity: calc(1 - var(--day-still));
+		pointer-events: none;
+	}
+}
+
+body.home-v2.home-oval .hero-oval__shader {
+	z-index: 1;
 }
 
 body.home-v2.home-oval > header.site-nav,
@@ -917,7 +998,11 @@ html.oval-return.is-return-reduce.is-return-in body.site-v2 > :is(header.site-na
 }
 
 // Landing. Letters fade in from a blur; the last starts at 2.55s.
-// The form, nav, cards, and footer start at 3.2s. home-oval-landing.js drops .oval-landing after.
+// The glow, nav, cards, and footer start at 3.2s. flip.js drops .oval-landing after.
+html.oval-landing body.home-v2.home-oval .hero-oval:not(.is-flip-ready) .hero-oval__stage {
+	visibility: hidden;
+}
+
 // Fade Blur, character by character. Opacity and an 8px blur share one
 // ease-in-out. Each letter takes 533ms, and the next letter starts 29ms later.
 body.home-v2.home-oval .hero-oval__tagline .hero-v2__word {
@@ -940,6 +1025,10 @@ html.oval-landing body.home-v2.home-oval .hero-oval__tagline .hero-v2__char {
 	animation-delay: calc(var(--i) * 29ms);
 }
 
+html.oval-landing body.home-v2.home-oval .hero-oval.is-flip-ready .hero-oval__stage {
+	animation: oval-glow-in 1.45s cubic-bezier(0.22, 1, 0.36, 1) 3.2s both;
+}
+
 // Held until the nav, cards, and footer start to appear. Skip drops it
 // on the click, while that fade is still running.
 html.is-scroll-locked,
@@ -950,7 +1039,7 @@ html.is-scroll-locked body.home-v2.home-oval {
 	touch-action: none;
 }
 
-// Nav, cards, and footer fade in with the form. They stay out of reach
+// Nav, cards, and footer fade in with the glow. They stay out of reach
 // until that fade finishes, including a skip, so a tap cannot open a link
 // that is still invisible.
 html.oval-landing body.home-v2.home-oval,
@@ -2083,7 +2172,6 @@ body.home-split.is-entered .home-split__contact {
 	transition-delay: 400ms;
 }
 
-// It only fades. The glass reads where it stands, so it can't be on the move.
 body.home-split .home-split__year {
 	opacity: 0;
 	transition: opacity 820ms var(--land-ease);
@@ -2152,12 +2240,6 @@ body.home-split #my-work.work-v2 {
 	border-radius: 12px;
 	background-color: var(--day-page);
 	color: var(--day-ink);
-
-	// Plain window light, only where the glass can't be drawn.
-	&.is-plain {
-		--window: color-mix(in srgb, var(--day-page) 91%, var(--day-warmth));
-		background-image: linear-gradient(104deg, transparent 22%, var(--window) 23.5% 62%, transparent 63.5% 66%, var(--window) 67.5% 84%, transparent 85.5%);
-	}
 }
 
 body.home-split .home-split {
@@ -2165,7 +2247,7 @@ body.home-split .home-split {
 	z-index: 1;
 }
 
-// The light on the panel, edge to edge (home-split-glass.js).
+// The flame on the panel, edge to edge (home-split-flame.js).
 .home-split__shader {
 	position: absolute;
 	z-index: 0;
@@ -2186,41 +2268,13 @@ body.home-split .home-split {
 	}
 }
 
-// The glass itself is drawn on the canvas. This is the part you can hold, and the script
-// keeps it over the drawing.
-.home-split__glass {
-	position: absolute;
-	z-index: 2;
-	top: 0;
-	left: 0;
-	padding: 0;
-	border: 0;
-	background: transparent;
-	cursor: grab;
-	touch-action: none;
-	-webkit-tap-highlight-color: transparent;
-
-	&[hidden] {
-		display: none;
-	}
-
-	&:active {
-		cursor: grabbing;
-	}
-
-	&:focus-visible {
-		outline: 2px solid var(--day-ink);
-		outline-offset: 4px;
-	}
-}
-
 .home-split__bar,
 .home-split__copy {
 	position: relative;
 	z-index: 1;
 }
 
-// Bottom of the intro panel: room for the glass and its light, with the year in the lower
+// Bottom of the intro panel: room for the flame, with the year in the lower
 // right corner. The margins undo the panel's padding.
 .home-split__foot {
 	position: relative;
@@ -2252,21 +2306,6 @@ body.home-split .home-split {
 	position: relative;
 	z-index: 1;
 	margin: 0;
-}
-
-.home-split__bar .day-scrub {
-	position: relative;
-	z-index: 1;
-}
-
-// The lit cloth is a shade deeper than the page, so the clock needs more ink. At sunset the
-// shade of the wall is deeper still, and on tablets and wide screens it reaches the clock.
-.home-split__bar .day-scrub__clock {
-	color: color-mix(in srgb, var(--day-clock) 60%, var(--day-ink));
-
-	html[data-time-of-day="sunset"] & {
-		color: color-mix(in srgb, var(--day-clock) 20%, var(--day-ink));
-	}
 }
 
 .home-split__name,
@@ -2447,7 +2486,7 @@ body.home-split .home-split {
 	}
 
 	// The panel is as tall as the window and clips. In a short window this gives up
-	// height, and the glass is drawn smaller to fit.
+	// height, and there is less of the flame.
 	.home-split__foot {
 		flex: 0 1 289px;
 		min-height: 120px;
@@ -2460,7 +2499,7 @@ body.home-split .home-split {
 		margin-top: 32px;
 	}
 
-	// The panel is wide here, so the glass is larger and needs more room.
+	// The panel is wide here, so the flame is larger and needs more room.
 	.home-split__foot {
 		height: 360px;
 	}
@@ -2472,10 +2511,7 @@ body.home-split .home-split {
 		padding: 12px;
 	}
 
-	// Short enough that the first case study shows under the panel. The glass is drawn
-	// smaller to fit (home-glass/ripple.js).
 	.home-split__foot {
-		height: 200px;
 		margin: auto -12px -12px;
 	}
 

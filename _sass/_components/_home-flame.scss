@@ -1,0 +1,39 @@
+// The flame in the panel of the home page (home-split-flame.js). The panel has a still one of its own for
+// where it can't be drawn. The colors are in _themes.scss.
+body.home-split {
+	.home-split__panel {
+		--day-ink: var(--flame-ink);
+		border: 0;
+		background: radial-gradient(95% 48% at -6% 92%, var(--flame-white) 4%, var(--flame-gold) 26%, var(--flame-hot) 56%, var(--flame-smoke) 82%, transparent), var(--flame-room);
+	}
+
+	// On a phone the panel fills the screen but for the first project, which shows 88px of its card
+	// under it. What the words leave is for the flame, about 400px at the most and 165px at the least.
+	@include phone {
+		.home-split__panel {
+			min-height: #{"min(100vh - 132px, 720px)"};
+			min-height: #{"min(100svh - 132px, 720px)"};
+		}
+
+		.home-split__copy {
+			margin-top: 0;
+		}
+
+		.home-split__foot {
+			height: 118px;
+		}
+	}
+
+	// A contrast mode puts the visitor's own colors on the page in place of the theme's. A picture under
+	// the words would stay as it is, and there is nothing to switch.
+	@media (forced-colors: active) {
+		.home-split__panel {
+			background: none;
+		}
+
+		.home-split__shader,
+		.theme-switch {
+			display: none;
+		}
+	}
+}

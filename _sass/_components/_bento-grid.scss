@@ -3,37 +3,34 @@
 // keep their proportions at any window size. Phones stack in one column.
 
 $bento-gap: 12px;
-$home: ":is(body.home-split, body.home-oval)";
 
-#{$home} #my-work {
+body.home-split #my-work {
 	container: work / inline-size;
 }
 
-#{$home} .bento--masonry {
+body.home-split .bento--masonry {
 	display: flex;
 	flex-direction: column;
 	gap: $bento-gap;
 }
 
-#{$home} .bento--masonry .bento__tile {
+body.home-split .bento--masonry .bento__tile {
 	height: auto;
 	aspect-ratio: auto;
 }
 
 @include min-width-from($screen-md) {
-	#{$home} .bento--masonry {
+	body.home-split .bento--masonry {
 		--inset: 0px;
-		--row: 0.44; // the height of a row, as a share of the list's width
-		--corner: 12px;
 		display: grid;
 		grid-template-columns: repeat(5, minmax(0, 1fr));
-		grid-auto-rows: calc((100cqw - 2 * var(--inset)) * var(--row));
+		grid-auto-rows: calc((100cqw - 2 * var(--inset)) * 0.44);
 		box-sizing: border-box;
 		padding: var(--inset);
 
 		.bento__tile {
 			height: 100%;
-			border-radius: var(--corner);
+			border-radius: 12px;
 		}
 
 		.bento__tile--wallo { grid-area: 1 / 1 / auto / span 3; }
@@ -59,14 +56,6 @@ $home: ":is(body.home-split, body.home-oval)";
 	}
 }
 
-// Under the glow the list is as wide as the page, so its rows are lower: 1422 by 527.
-@include min-width-from($screen-md) {
-	body.home-oval .bento--masonry {
-		--row: 0.3706;
-		--corner: 4px;
-	}
-}
-
 // Beside the fixed rail, the list is inset to match the rail's own margin.
 @include min-width-from($screen-md1) {
 	body.home-split .bento--masonry {
@@ -78,7 +67,7 @@ $home: ":is(body.home-split, body.home-oval)";
 // than its tag. This moves the screens off the text.
 @container work (max-width: 620px) {
 	@include min-width-from($screen-md) {
-		#{$home} .bento--masonry .bento__tile--travel img {
+		body.home-split .bento--masonry .bento__tile--travel img {
 			left: 14px;
 		}
 	}
@@ -86,25 +75,25 @@ $home: ":is(body.home-split, body.home-oval)";
 
 @include phone {
 	// Extra air after each caption before the next cover.
-	#{$home} .bento--masonry {
+	body.home-split .bento--masonry {
 		gap: 24px;
 	}
 
 	// Wallo and Beam ~20% taller, Travel ~20% shorter than the asset’s native frame.
-	#{$home} .bento--masonry .bento__tile--wallo img,
-	#{$home} .bento--masonry .bento__tile--beam img {
+	body.home-split .bento--masonry .bento__tile--wallo img,
+	body.home-split .bento--masonry .bento__tile--beam img {
 		aspect-ratio: 1880 / 1265;
 	}
 
-	#{$home} .bento--masonry .bento__tile--ae img {
+	body.home-split .bento--masonry .bento__tile--ae img {
 		aspect-ratio: 1544 / 1054;
 	}
 
-	#{$home} .bento--masonry .bento__tile--checkout img {
+	body.home-split .bento--masonry .bento__tile--checkout img {
 		aspect-ratio: 1276 / 1054;
 	}
 
-	#{$home} .bento--masonry .bento__tile--travel img {
+	body.home-split .bento--masonry .bento__tile--travel img {
 		aspect-ratio: 932 / 843;
 	}
 }

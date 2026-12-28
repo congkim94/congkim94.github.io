@@ -1,26 +1,24 @@
 <!DOCTYPE html>
-<html lang="en"{% if page.theme %} data-theme="{{ page.theme }}"{% endif %}>
+<html lang="en"{% if page.split %} data-theme="{{ site.data.themes.first }}"{% endif %}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>Cong Kim</title>
-    <link href="/assets/stylesheets/main.css?v=536" rel="stylesheet">
+    <link href="/assets/stylesheets/main.css?v=537" rel="stylesheet">
     {% if page.oval or page.gate or page.day or page.split %}
-    {% comment %} A page with a theme of its own keeps it all day. The colors are in _themes.scss. {% endcomment %}
-    {% if page.themes %}
+    {% if page.split %}
     <script>
       // The one in the address (?theme=ember), or the one the visitor chose, before the first paint.
       (function (themes) {
         var chosen = new URLSearchParams(location.search).get("theme"), known = function () { return themes.indexOf(chosen) >= 0; };
         try { if (!known()) chosen = localStorage.getItem("theme"); } catch (e) {}
         if (known()) document.documentElement.dataset.theme = chosen;
-      })({{ page.themes | jsonify }});
+      })({{ site.data.themes | jsonify }});
     </script>
+    {% else %}
+    <script src="/assets/javascripts/home-day.js?v=75"></script>
     {% endif %}
-    {% unless page.theme %}
-    <script src="/assets/javascripts/home-day.js?v=74"></script>
-    {% endunless %}
     <style>
       /* Theme color from the first paint, before the script reaches body. */
       html, body.site-v2 { background-color: var(--day-page, #fcfcfc); }
