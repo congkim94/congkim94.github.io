@@ -25,7 +25,13 @@ $grounds: (
 	stone-dark: (#bab7b4, #1b1918, #302d2b),
 	stone: (#cdcac7, #1b1918, #45423f),
 	stone-light: (#d7d5d2, #1b1918, #4a4744),
-	chalk: (#f5f4f2, #1b1918, #64615e)
+	chalk: (#f5f4f2, #1b1918, #64615e),
+	night: (#070605, #f6efe2, #aba194),
+	night-panel: (#100e0c, #f6efe2, #aba194),
+	night-card: (#1a1714, #f6efe2, #b8ada0),
+	ink: (#060708, #eeeef0, #a0a3a8),
+	ink-panel: (#0d0f10, #eeeef0, #a0a3a8),
+	ink-card: (#171a1c, #eeeef0, #adb0b5)
 );
 
 // page: under everything. panel: behind the words and the flame. cards: the projects, no more than a
@@ -40,7 +46,10 @@ $themes: (
 	hearth: (page: peach, panel: apricot, cards: apricot-light, flame: #e6a683 #da8a66 #bf4f2b #ea8b4e #ffe3b2),
 	cocoa: (page: melon-pale, panel: melon, cards: melon-light, trend: 52%, flame: #c28a58 #8a5535 #4a291c #8a4024 #dc7030),
 	harbor: (page: slate-dark, panel: slate, cards: slate-light, trend: 42%, flame: #6f90bd #a68398 #e9624e #f0b660 #fdfcb2),
-	pumice: (page: stone-dark, panel: stone, cards: stone-light, read: stone-light, read-cards: stone, gate: chalk, trend: 50%, flame: #667896 #b39b95 #eed2bf #fbecda #fffdf5)
+	pumice: (page: stone-dark, panel: stone, cards: stone-light, read: stone-light, read-cards: stone, gate: chalk, trend: 50%, flame: #667896 #b39b95 #eed2bf #fbecda #fffdf5),
+	// To explore, each on a page of its own: dusk.html and silk.html.
+	dusk: (page: night, panel: night-panel, cards: night-card, flame: #16485c #6fa0ae #b8d0cc #f3e4b4 #edb24e),
+	silk: (page: ink, panel: ink-panel, cards: ink-card, flame: #16262a #2f3f45 #5c464c #8d8a92 #aeabb3)
 );
 
 @mixin stand-on($name) {

@@ -1,13 +1,14 @@
 <!DOCTYPE html>
-<html lang="en"{% if page.split %} data-theme="{{ site.data.themes.first }}"{% endif %}>
+<html lang="en"{% if page.split %} data-theme="{{ page.theme | default: site.data.themes.first }}"{% endif %}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>Cong Kim</title>
-    <link href="/assets/stylesheets/main.css?v=541" rel="stylesheet">
+    <link href="/assets/stylesheets/main.css?v=542" rel="stylesheet">
     {% if page.oval or page.gate or page.day or page.split %}
     {% if page.split %}
+    {% unless page.theme %}
     <script>
       // The one in the address (?theme=ember), or the one the visitor chose, before the first paint.
       (function (themes) {
@@ -16,6 +17,7 @@
         if (known()) document.documentElement.dataset.theme = chosen;
       })({{ site.data.themes | jsonify }});
     </script>
+    {% endunless %}
     {% else %}
     <script src="/assets/javascripts/home-day.js?v=75"></script>
     {% endif %}
