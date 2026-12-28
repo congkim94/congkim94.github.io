@@ -1,6 +1,8 @@
-// Draws a picture (flame.js, or one of the others beside it) in the panel of the home page, out of focus and with the grain of film.
+// Draws the flame (flame.js) in the panel of the home page, out of focus and with the grain of film.
 // The pointer leads the light, and stirs the picture like wet paint: what it drags along flows back by
 // itself. On a touch screen a tap leaves a flare, and the flame leans in the draft of a page that scrolls.
+import { parts, pace, least, leastOnPhone, rest, reach, helpers, paint } from "./flame.js?v=3";
+
 const WIDE = 20, HIGH = 40; // cells of the stirring
 // The picture is out of focus, so it is drawn with few dots to a px, and with fewer if that is too much.
 // The grain lies over it in the dots of the screen: each covers a whole number of them, or there would be
@@ -12,9 +14,9 @@ const GRAIN = [0.062, 0.092], ON_PHONE = 0.8, COARSE = 0.26;
 const TOO_SLOW = 24; // frames a second
 const FLARES = 3; // taps that can still be seen, as many as in flame.js
 // On a phone there is little room under the words. So that the flame is as slender there as on a wide screen
-// it begins beside the icons, higher by its rise, a share of that room, and is no wider than WIDEST of its
-// height for the whole panel. CLEAR px under the words it can't be pushed up as easily.
-const WIDEST = 0.9, CLEAR = 130;
+// it begins beside the icons, higher by RISE of that room, and is no wider than WIDEST of its height for the
+// whole panel. CLEAR px under the words it can't be pushed up as easily.
+const RISE = 0.22, WIDEST = 0.9, CLEAR = 130;
 const ABOVE = 26; // px. The light keeps out from under a finger, which would hide it
 const phone = window.matchMedia("(max-width: 549px)"); // as in the stylesheet
 const touch = window.matchMedia("(pointer: coarse)");
@@ -37,7 +39,7 @@ float chance(ivec2 p) {
 }
 `;
 
-const PICTURE = ({ parts, helpers, paint }) => `#version 300 es
+const PICTURE = `#version 300 es
 precision highp float;
 precision highp int; // or a phone keeps 16 bits of them, which is not enough for chance()
 uniform highp sampler2D uStir;
@@ -138,8 +140,7 @@ function put(gl, { made, at }, values) {
 }
 
 // colors: one for each of the parts, "#rrggbb".
-// slender is for one that keeps its shape on a phone (see WIDEST).
-export function mountPicture({ canvas, words, colors, picture: { parts, pace, least, leastOnPhone, rest, reach, rise, slender, helpers, paint } }) {
+export function mountFlame({ canvas, words, colors }) {
 	const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
 	if (!gl) return null;
 	const root = document.documentElement, panel = canvas.parentElement, stirred = new Float32Array(WIDE * HIGH * 2), before = new Float32Array(WIDE * HIGH * 2), bent = new Float32Array(WIDE * HIGH * 2);
@@ -156,7 +157,7 @@ export function mountPicture({ canvas, words, colors, picture: { parts, pace, le
 		gl.bindVertexArray(gl.createVertexArray());
 		[, picture, grains] = [0, 1, 2].map(texture);
 		frame = gl.createFramebuffer();
-		burn = program(gl, QUAD, PICTURE({ parts, helpers, paint }));
+		burn = program(gl, QUAD, PICTURE);
 		finish = program(gl, QUAD, FINISH);
 		specks = program(gl, QUAD, SPECKS);
 	}
@@ -186,12 +187,12 @@ export function mountPicture({ canvas, words, colors, picture: { parts, pace, le
 		}
 		Object.assign(canvas.style, { width: `${w / dots}px`, height: `${h / dots}px` }); // up to a dot past the panel's edge, to stay in step
 		const end = words.offsetTop + words.offsetHeight; // by its offset, which holds while it is still sliding into place
-		size = { width, height, end, top: end - (phone.matches ? (height - end) * rise : 0) };
+		size = { width, height, end, top: end - (phone.matches ? (height - end) * RISE : 0) };
 		size.picture = [width, height].map((one) => Math.ceil(one * Math.min(dots, DOTS[step])));
 		gl.activeTexture(gl.TEXTURE1);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB10_A2, ...size.picture, 0, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV, null); // ten bits, or slow fades show steps
 		size.tall = Math.max(height - size.top, phone.matches ? leastOnPhone : least);
-		size.slim = phone.matches && slender ? Math.max(width / size.tall / WIDEST, 1) : 1;
+		size.slim = phone.matches ? Math.max(width / size.tall / WIDEST, 1) : 1;
 		draw(0);
 	}
 	// From px in the panel to the terms of the gradients, and no higher than the light may go.

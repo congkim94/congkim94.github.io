@@ -15,7 +15,6 @@ export const least = 312, leastOnPhone = 220;
 // Where the light wanders when nobody leads it, and how high it may go.
 export const rest = (t) => [-0.34 + 0.16 * Math.sin(t * 0.17), 0.42 + 0.10 * Math.sin(t * 0.23 + 2)];
 export const reach = [0.14, 0.92];
-export const rise = 0.22, slender = true;
 
 export const helpers = `
 // The lower of two, without a crease where they meet.

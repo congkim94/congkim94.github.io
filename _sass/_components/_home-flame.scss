@@ -26,6 +26,17 @@ body.home-split {
 		}
 	}
 
+	// Of streaks.html, where there is nothing to see until the light is pulled out.
+	.home-split__panel.home-split__panel--plain {
+		background: var(--flame-room);
+		touch-action: auto;
+
+		@media (pointer: coarse) {
+			-webkit-touch-callout: none;
+			user-select: none; // a finger that is held would select the words
+		}
+	}
+
 	// A contrast mode puts the visitor's own colors on the page in place of the theme's. A picture under
 	// the words would stay as it is, and there is nothing to switch.
 	@media (forced-colors: active) {
