@@ -5,17 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>Cong Kim</title>
-    <link href="/assets/stylesheets/main.css?v=523" rel="stylesheet">
+    <link href="/assets/stylesheets/main.css?v=524" rel="stylesheet">
     {% if page.oval or page.gate or page.day or page.split %}
     {% comment %} A page with a theme of its own keeps it all day. The colors are in _themes.scss. {% endcomment %}
     {% if page.themes %}
     <script>
-      // One of the others, to compare them: ?theme=hearth&flame=honey. Before the first paint.
+      // One of the others, to compare them: ?theme=hearth. Before the first paint.
       (function (themes, asked) {
-        var theme = asked.get("theme"), flame = asked.get("flame"), root = document.documentElement;
-        if (themes.indexOf(theme) >= 0) root.dataset.theme = theme;
-        if (flame) root.dataset.flame = flame;
-      })({{ page.themes | jsonify }}, new URLSearchParams(location.search));
+        if (themes.indexOf(asked) >= 0) document.documentElement.dataset.theme = asked;
+      })({{ page.themes | jsonify }}, new URLSearchParams(location.search).get("theme"));
     </script>
     {% endif %}
     {% unless page.theme %}

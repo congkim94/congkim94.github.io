@@ -4,7 +4,7 @@
 // A set with a shape that has been chosen shows that one, in the colors of the page's theme. If the page
 // has themes to choose from there is a picker for them. ?explore in the address is for the other shapes.
 import { mountGradient } from "./home-gradient/gradient.js?v=7";
-import { showPicker, asked } from "./home-picker.js?v=4";
+import { showPicker, asked } from "./home-picker.js?v=5";
 
 const panel = document.querySelector(".home-split__panel"), root = document.documentElement;
 const { default: set } = await (panel.dataset.gradient === "ember" ? import("./home-gradient/ember.js?v=6") : import("./home-gradient/dawn.js?v=1"));
@@ -17,7 +17,7 @@ if (gradient) {
 	else explore();
 	window.__gradient = gradient; // to look at a given moment: __gradient.at(seconds, [x, y])
 }
-if (settled && panel.dataset.themes) chooseTheme(panel.dataset.themes.split(" "), JSON.parse(panel.dataset.flames) || {});
+if (settled && panel.dataset.themes) chooseTheme(panel.dataset.themes.split(" "));
 
 // The colors of the flame, from _themes.scss: uRoom is --flame-room.
 function wearTheme() {
@@ -25,34 +25,18 @@ function wearTheme() {
 	gradient?.wear(set.chosen, set.parts.map((part) => style.getPropertyValue(`--flame-${part.slice(1).toLowerCase()}`).trim()));
 }
 
-// Some themes have a choice of flames too, in a row of their own.
-function chooseTheme(names, flames) {
-	const named = (key) => key[0].toUpperCase() + key.slice(1);
-	const themes = names.map((theme) => [theme, named(theme), "linear-gradient(90deg, var(--flame-room) 36%, var(--flame-hot) 36% 64%, var(--day-tile) 64%)", { theme }]);
-	const rows = Object.entries(flames).map(([theme, kinds]) => [theme, kinds.map((flame) => [flame, named(flame), "linear-gradient(45deg, var(--flame-gold) 20%, var(--flame-hot) 46%, var(--flame-room) 72%)", { theme, flame }])]);
-	const flamesOf = (theme) => rows.find(([one]) => one === theme)?.[1];
+function chooseTheme(names) {
+	const themes = names.map((theme) => [theme, theme[0].toUpperCase() + theme.slice(1), "linear-gradient(90deg, var(--flame-room) 36%, var(--flame-hot) 36% 64%, var(--day-tile) 64%)", { theme }]);
 	// The page changes along with the flame, not at once.
 	if (window.CSS?.registerProperty && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
 		const parts = ["page", "sky", "ink", "muted", "tile", "on-tile", "on-tile-muted"].map((part) => `--day-${part}`), style = getComputedStyle(root);
 		for (const name of parts) CSS.registerProperty({ name, syntax: "<color>", inherits: true, initialValue: style.getPropertyValue(name).trim() });
 		root.style.transition = parts.map((part) => `${part} 600ms ease`).join(", ");
 	}
-	const chosen = { theme: asked("theme", themes) };
-	chosen.flame = flamesOf(chosen.theme) ? asked("flame", flamesOf(chosen.theme)) : null;
-	let last = chosen.theme;
-	const groups = showPicker([["theme", "Theme", themes], ...rows.map(([theme, kinds]) => ["flame", `Flame in ${named(theme)}`, kinds])], chosen, () => {
-		if (chosen.theme !== last) chosen.flame = flamesOf(chosen.theme)?.[0][0] ?? null;
-		last = chosen.theme;
-		wear();
-	});
-	const wear = () => {
-		root.dataset.theme = chosen.theme;
-		if (chosen.flame) root.dataset.flame = chosen.flame;
-		else delete root.dataset.flame;
-		rows.forEach(([theme], i) => { groups[i + 1].hidden = theme !== chosen.theme; });
+	showPicker([["theme", "Theme", themes]], { theme: asked("theme", themes) }, ({ theme }) => {
+		root.dataset.theme = theme;
 		wearTheme();
-	};
-	wear();
+	});
 }
 
 function explore() {

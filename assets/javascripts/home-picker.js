@@ -1,7 +1,6 @@
 // A small picker for trying versions of the home page. groups: [kind, title, [[key, name, swatch, data], ...]].
 // swatch: a CSS background to show in front of the name, if any. data: what the swatch carries as data-*.
 // chosen: the key picked in each kind. The choice is kept in the address, so that it can be shared.
-// onPick may change the rest of chosen: null is none. Returns the groups, to hide and show.
 export function showPicker(groups, chosen, onPick) {
 	const url = new URL(location.href), bar = document.createElement("div");
 	bar.className = "home-picker";
@@ -29,11 +28,11 @@ export function showPicker(groups, chosen, onPick) {
 			}
 			button.addEventListener("click", () => {
 				chosen[kind] = key;
-				onPick(chosen);
-				for (const [each, one] of Object.entries(chosen)) one ? url.searchParams.set(each, one) : url.searchParams.delete(each);
+				url.searchParams.set(kind, key);
 				history.replaceState(history.state, "", url.href.replace("explore=&", "explore&"));
 				mark();
 				show();
+				onPick(chosen);
 			});
 			buttons.push([kind, key, button]);
 			group.append(button);
@@ -43,7 +42,6 @@ export function showPicker(groups, chosen, onPick) {
 	mark();
 	document.body.append(bar);
 	show();
-	return [...bar.children];
 }
 
 // What the address asks for, or the first option.

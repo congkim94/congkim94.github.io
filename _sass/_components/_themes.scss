@@ -16,19 +16,6 @@ $grounds: (
 	peach: (#f9dcc3, #2b1a10, #6b4529),
 	apricot: (#f2c49f, #2b1a10, #64401f),
 	apricot-light: (#f5ceac, #2b1a10, #64401f),
-	peach-pale-page: (#fcf0e2, #2b1a10, #6b4529),
-	peach-pale: (#f8dcc2, #2b1a10, #6b4529),
-	peach-pale-light: (#fae3cd, #2b1a10, #6b4529),
-	melon-page: (#fbd9a8, #2b1a0a, #5f3f18),
-	melon: (#f6bd7d, #2b1a0a, #5f3f18),
-	melon-light: (#f8c78c, #2b1a0a, #5f3f18),
-	clay-page: (#c9764e, #1c0b04, #361708),
-	clay: (#dc8f66, #1f0e06, #46210f),
-	clay-light: (#e19a73, #1f0e06, #46210f),
-	marigold-dark: (#dc9b37, #241804, #402b06),
-	marigold: (#f0b452, #241804, #4d3509),
-	marigold-light: (#f3ba5e, #241804, #4d3509),
-	coral: (#e55d46, #1c0a06, #330f07),
 	ink-blue: (#1e2a3c, #f1f4f8, #a9b7ca),
 	slate-dark: (#304259, #f4f7fb, #c3cfdf),
 	slate: (#415672, #f7f9fc, #e0e8f2),
@@ -38,36 +25,15 @@ $grounds: (
 	stone-light: (#beb6aa, #1a1714, #423c35)
 );
 
-// page: under everything. panel: behind the words and the flame. cards: the projects, one ground for
-// all or one for each, and no more than a step from the panel, so that they belong together. read: under a case study, where the page's own would be too much to read on.
-// flame: its smoke, the haze between that and the fire, and then hotter and hotter. flames: others to
-// choose from, the first of them the same as flame. grounds: the page, panel and cards that go with some
-// of those, where they are not the theme's.
+// page: under everything. panel: behind the words and the flame. cards: the projects, no more than a
+// step from the panel, so that they belong together. read: under a case study, where the page's own
+// would be too much to read on.
+// flame: its smoke, the haze between that and the fire, and then hotter and hotter.
 $themes: (
 	pearl: (page: black, panel: charcoal, cards: graphite, flame: #4b5664 #78787e #aaa39b #ded5c7 #fffdf5),
 	ember: (page: umber, panel: espresso, cards: cocoa, flame: #3f5a7c #84667c #e9624e #f0b660 #fdfcb2),
 	"linen": (page: cream, panel: oat, cards: linen, flame: #b3c0cd #d0b3a6 #e58a62 #f6bd7c #fff4d8),
-	hearth: (page: peach, panel: apricot, cards: apricot-light, read: cream, read-cards: linen, flame: #e6a683 #da8a66 #bf4f2b #ea8b4e #ffe3b2, flames: (
-		terracotta: #e6a683 #da8a66 #bf4f2b #ea8b4e #ffe3b2,
-		brick: #dc8a5e #c9603f #a3301f #ee6f3a #ffd792,
-		scarlet: #ee9a72 #e8704f #dd3425 #f97f3f #ffeaa6,
-		cocoa: #cf9a6c #a06a48 #43261b #a9502c #fbbd78,
-		honey: #f5ab5e #f3a546 #ef8f1f #fcc852 #fff8d0,
-		milk: #d98f62 #f1b98f #fbe3c8 #fff3e2 #fffdf8
-	), grounds: (
-		brick: peach-pale-page peach-pale peach-pale-light,
-		scarlet: melon-page melon melon-light,
-		cocoa: melon-page melon melon-light,
-		honey: clay-page clay clay-light,
-		milk: clay-page clay clay-light
-	)),
-	marigold: (page: marigold-dark, panel: marigold, cards: marigold-light, read: cream, read-cards: linen, flame: #d59a78 #e58a4c #df4f30 #f47d42 #fff0bb, flames: (
-		poppy: #d59a78 #e58a4c #df4f30 #f47d42 #fff0bb,
-		"plum": #d3946f #c26a62 #8c2f5a #e2624e #ffe3a8,
-		cobalt: #b9a8bd #8183b6 #2f55b6 #80b1ee #f5fbff,
-		moss: #b8b069 #91a158 #3d6a3b #abc36a #fbfbd2,
-		cream: #dc9a48 #f5c97a #fbe0a2 #fff0ca #fffdf1
-	)),
+	hearth: (page: peach, panel: apricot, cards: apricot-light, read: cream, read-cards: linen, flame: #e6a683 #da8a66 #bf4f2b #ea8b4e #ffe3b2),
 	harbor: (page: slate-dark, panel: slate, cards: slate-light, read: ink-blue, read-cards: slate, flame: #6f90bd #a68398 #e9624e #f0b660 #fdfcb2),
 	pumice: (page: stone-dark, panel: stone, cards: stone-light, read: cream, read-cards: linen, flame: #76869c #a9a19c #dcd4c9 #f1ebe0 #fffefa)
 );
@@ -108,8 +74,6 @@ $themes: (
 }
 
 @each $name, $theme in $themes {
-	$cards: map-get($theme, cards);
-	$flame: map-get($theme, flame);
 	$read: pick($theme, read, map-get($theme, page));
 	$here: 'html[data-theme="#{$name}"]';
 
@@ -117,37 +81,15 @@ $themes: (
 	#{$here}:has(body.site-v2),
 	.home-picker__swatch[data-theme="#{$name}"] {
 		@include stand-on(map-get($theme, page));
-		@include card(nth($cards, 1));
-		--day-still: 0;
+		@include card(map-get($theme, cards));
 		@include panel(map-get($theme, panel));
-		@include burn($flame);
-	}
-
-	@each $kind, $other in pick($theme, flames, ()) {
-		#{$here}[data-flame="#{$kind}"]:has(body.site-v2),
-		.home-picker__swatch[data-theme="#{$name}"][data-flame="#{$kind}"] {
-			@include burn($other);
-
-			@if map-has-key(pick($theme, grounds, ()), $kind) {
-				$own: map-get(map-get($theme, grounds), $kind);
-				@include stand-on(nth($own, 1));
-				@include panel(nth($own, 2));
-				@include card(nth($own, 3));
-			}
-		}
-	}
-
-	@if length($cards) > 1 {
-		@for $i from 1 through length($cards) {
-			#{$here} .bento--masonry > .bento__tile:nth-child(#{$i}) {
-				@include card(nth($cards, $i));
-			}
-		}
+		@include burn(map-get($theme, flame));
+		--day-still: 0;
 	}
 
 	#{$here} .case-window {
 		@include stand-on($read);
-		@include card(pick($theme, read-cards, nth($cards, 1)));
+		@include card(pick($theme, read-cards, map-get($theme, cards)));
 		--day-paper: color-mix(in srgb, var(--flame-smoke) 18%, var(--day-page));
 		--day-paper-b: color-mix(in srgb, var(--flame-smoke) 62%, var(--day-page));
 		--day-paper-d: color-mix(in srgb, var(--flame-smoke) 8%, var(--day-page));
