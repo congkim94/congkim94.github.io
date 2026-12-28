@@ -1,7 +1,7 @@
 // Draws the flame (flame.js) in the panel of the home page, out of focus and with the grain of film.
 // The pointer leads the light, and stirs the picture like wet paint: what it drags along flows back by
-// itself.
-import { parts, pace, least, rest, reach, helpers, paint } from "./flame.js?v=1";
+// itself. On a touch screen a tap leaves a flare, and the flame leans in the draft of a page that scrolls.
+import { parts, pace, least, rest, reach, helpers, paint } from "./flame.js?v=2";
 
 const WIDE = 20, HIGH = 40; // cells of the stirring
 // The picture is out of focus, so it is drawn with few dots to a px, and with fewer if that is too much.
@@ -12,7 +12,10 @@ const DOTS = [1, 0.7, 0.45], FINEST = 3;
 // phone gets, and how coarse it is, px.
 const GRAIN = [0.062, 0.092], ON_PHONE = 0.8, COARSE = 0.26;
 const TOO_SLOW = 24; // frames a second
+const FLARES = 3; // taps that can still be seen, as many as in flame.js
+const ABOVE = 26; // px. The light keeps out from under a finger, which would hide it
 const phone = window.matchMedia("(max-width: 549px)"); // as in the stylesheet
+const touch = window.matchMedia("(pointer: coarse)");
 
 const inShader = (part) => `u${part[0].toUpperCase()}${part.slice(1)}`; // room is uRoom
 
@@ -39,6 +42,7 @@ uniform highp sampler2D uStir;
 uniform vec2 uSize, uAt;
 uniform float uTop, uTall, uTime, uPress, uShown; // uTop: where the words end, px
 uniform vec3 ${parts.map(inShader).join(", ")};
+uniform vec4 uFlares[${FLARES}];
 in vec2 vUv;
 out vec4 color;
 ${CHANCE}const ivec2 START = ivec2(248808256, 0); // of the many, one that gives the flame a good shape
@@ -122,6 +126,7 @@ function put(gl, { made, at }, values) {
 		if (!at[name]) continue;
 		const [place, sampler] = at[name];
 		if (sampler) gl.uniform1i(place, value);
+		else if (name.endsWith("[0]")) gl.uniform4fv(place, value.flat());
 		else if (Array.isArray(value)) gl[`uniform${value.length}fv`](place, value);
 		else gl.uniform1f(place, value);
 	}
@@ -131,7 +136,7 @@ function put(gl, { made, at }, values) {
 export function mountFlame({ canvas, words, colors }) {
 	const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
 	if (!gl) return null;
-	const root = document.documentElement, panel = canvas.parentElement, stirred = new Float32Array(WIDE * HIGH * 2), before = new Float32Array(WIDE * HIGH * 2);
+	const root = document.documentElement, panel = canvas.parentElement, stirred = new Float32Array(WIDE * HIGH * 2), before = new Float32Array(WIDE * HIGH * 2), bent = new Float32Array(WIDE * HIGH * 2);
 	// Each texture stays in a place of its own: the stirring in 0, the picture in 1, the grain in 2.
 	const texture = (place) => {
 		const made = gl.createTexture();
@@ -159,6 +164,7 @@ export function mountFlame({ canvas, words, colors }) {
 	let tones = null, wanted = colors.map(rgb);
 	let size = null, step = 0, moving = motionOk, clock = 8, since = motionOk ? 0 : 99, last = 0, counted = 0, frames = 0, raf = 0, visible = true, slow = false;
 	let light = null, speed = [0, 0], held = null, grip = 0, press = 0, pressed = false, was = null;
+	let flares = [], finger = null, lingering = 0, scrolled = window.scrollY, dragged = 0, draft = 0;
 
 	function measure() {
 		const { clientWidth: width, clientHeight: height } = panel;
@@ -203,13 +209,36 @@ export function mountFlame({ canvas, words, colors }) {
 			stirred[i] = Math.max(-170, Math.min(170, next));
 		}
 	}
+	// A flare swells in a moment, then spreads and dies down.
+	const flaring = () => Array.from({ length: FLARES }, (_, i) => {
+		const flare = flares[i];
+		return flare ? [...flare.at, 1.5 * (1 - Math.exp(-flare.age / 0.3)) * Math.exp(-flare.age / 0.85), 0.5 + 0.6 * (1 - Math.exp(-flare.age / 0.9))] : [0, 0, 0, 1];
+	});
+	// The page takes the flame along as it scrolls, and its tip lags behind: 1 is all the way. Adds that to
+	// the stirring. It goes down further than up, where the words are.
+	function lean(elapsed) {
+		const now = window.scrollY;
+		dragged = (dragged + now - scrolled) * Math.exp(-elapsed / 0.3);
+		scrolled = now;
+		draft = mix(draft, Math.tanh(dragged / 100), 1 - Math.exp(-elapsed / 0.14));
+		if (Math.abs(draft) < 0.002) return stirred;
+		for (let y = 0; y < HIGH; y++) {
+			const tip = Math.min(Math.max(1 - (((y + 0.5) * size.height) / HIGH - size.top) / size.tall, 0), 1);
+			for (let x = 0; x < WIDE; x++) {
+				const i = (y * WIDE + x) * 2;
+				bent[i] = stirred[i] + draft * tip * 66;
+				bent[i + 1] = stirred[i + 1] + draft * tip * (draft > 0 ? 80 : 16);
+			}
+		}
+		return bent;
+	}
 	function draw(elapsed) {
 		if (!size) return;
 		tones = tones && moving && elapsed ? tones.map((tone, i) => mix(tone, wanted[i], 1 - Math.exp(-elapsed / 0.35))) : tones && moving ? tones : wanted;
 		// Left alone the light wanders.
 		const own = rest(clock);
 		grip = mix(grip, held ? 1 : 0, 1 - Math.exp(-elapsed / (held ? 0.3 : 1.4)));
-		const to = held ? mix(own, place(held), Math.max(grip, 0.04)) : own;
+		const to = held ? mix(own, place([held[0], held[1] - (finger ? ABOVE : 0)]), Math.max(grip, 0.04)) : own;
 		if (!light || !elapsed || !moving) { light = to; speed = [0, 0]; }
 		else for (let i = 0, n = Math.max(1, Math.ceil(elapsed / 0.012)), s = elapsed / n; i < n; i++) for (const k of [0, 1]) { // a slow spring
 			speed[k] += ((to[k] - light[k]) * 15 - speed[k] * 6.2) * s;
@@ -217,11 +246,12 @@ export function mountFlame({ canvas, words, colors }) {
 		}
 		press = mix(press, pressed ? 1 : 0, 1 - Math.exp(-elapsed / 0.35));
 		if (moving) stir(elapsed);
+		flares = flares.filter((flare) => (flare.age += elapsed) < 5);
 
 		gl.activeTexture(gl.TEXTURE0);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, WIDE, HIGH, 0, gl.RG, gl.FLOAT, stirred);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, WIDE, HIGH, 0, gl.RG, gl.FLOAT, moving && touch.matches ? lean(elapsed) : stirred);
 		drawOn(picture, ...size.picture);
-		const values = { uStir: 0, uSize: [size.width, size.height], uAt: light, uTop: size.top, uTall: size.tall, uTime: clock, uPress: press, uShown: ease(since / 2.2) };
+		const values = { uStir: 0, uSize: [size.width, size.height], uAt: light, uTop: size.top, uTall: size.tall, uTime: clock, uPress: press, uShown: ease(since / 2.2), "uFlares[0]": flaring() };
 		parts.forEach((part, i) => { values[inShader(part)] = tones[i]; });
 		put(gl, burn, values);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -261,6 +291,7 @@ export function mountFlame({ canvas, words, colors }) {
 		cancelAnimationFrame(raf);
 		last = counted = performance.now();
 		frames = 0;
+		scrolled = window.scrollY;
 		if (moving && visible && !document.hidden && !covered()) raf = requestAnimationFrame(tick);
 		else draw(1);
 	}
@@ -274,16 +305,42 @@ export function mountFlame({ canvas, words, colors }) {
 	// A phone can take the graphics away while the page is in the background. It gives them back if asked.
 	canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); cancelAnimationFrame(raf); });
 	canvas.addEventListener("webglcontextrestored", () => { build(); size = null; measure(); run(); });
-	const hold = (event) => {
-		const edge = canvas.getBoundingClientRect(), at = [event.clientX - edge.left, event.clientY - edge.top];
+	const hold = ({ clientX, clientY }) => {
+		const edge = canvas.getBoundingClientRect(), at = [clientX - edge.left, clientY - edge.top];
 		held = at[0] > 0 && at[1] > 0 && at[0] < edge.width && at[1] < edge.height ? at : null;
 	};
-	const letGo = () => { held = null; pressed = false; };
-	window.addEventListener("pointermove", hold, { passive: true });
-	window.addEventListener("pointerdown", (event) => { hold(event); pressed = !!held; }, { passive: true });
-	window.addEventListener("pointerup", (event) => { pressed = false; if (event.pointerType !== "mouse") letGo(); });
-	window.addEventListener("pointercancel", letGo);
-	root.addEventListener("pointerleave", letGo);
+	const letGo = () => { held = finger = null; pressed = false; };
+	const unlessTouch = (then) => (event) => { if (event.pointerType !== "touch") then(event); };
+	window.addEventListener("pointermove", unlessTouch(hold), { passive: true });
+	window.addEventListener("pointerdown", unlessTouch((event) => { hold(event); pressed = !!held; }), { passive: true });
+	window.addEventListener("pointerup", unlessTouch((event) => { pressed = false; if (event.pointerType !== "mouse") letGo(); }));
+	window.addEventListener("pointercancel", unlessTouch(letGo));
+	root.addEventListener("pointerleave", unlessTouch(letGo));
+	// A finger goes by its touches: they keep coming when the page scrolls, where the pointer is cancelled.
+	panel.addEventListener("touchstart", ({ touches }) => {
+		clearTimeout(lingering);
+		if (touches.length > 1) return letGo();
+		hold(touches[0]);
+		pressed = !!held;
+		finger = { x: touches[0].clientX, y: touches[0].clientY, since: performance.now(), tap: true };
+	}, { passive: true });
+	panel.addEventListener("touchmove", ({ touches }) => {
+		if (!finger) return;
+		hold(touches[0]);
+		const across = Math.abs(touches[0].clientX - finger.x), down = Math.abs(touches[0].clientY - finger.y);
+		if (!finger.tap || Math.hypot(across, down) < 10) return;
+		finger.tap = false;
+		if (down > across) pressed = false; // it is there to scroll
+	}, { passive: true });
+	panel.addEventListener("touchend", () => {
+		if (!finger?.tap || !held || performance.now() - finger.since > 500) return letGo();
+		// Not for the words and links above it
+		const at = [(held[0] / size.width) * 2 - 1, (held[1] - size.top) / size.tall];
+		if (at[1] > 0.06) flares = [{ at, age: 0 }, ...flares].slice(0, FLARES);
+		pressed = false;
+		lingering = setTimeout(letGo, 450); // or the light would hardly have set out
+	});
+	panel.addEventListener("touchcancel", letGo);
 	measure();
 	run();
 	return {
@@ -292,10 +349,11 @@ export function mountFlame({ canvas, words, colors }) {
 			if (!moving) draw(1);
 		},
 		// for the tests: a given moment, with the pointer somewhere, pressed, and having come from there
-		at(time, where = null, down = false, path = null) {
+		at(time, where = null, down = false, path = null, { flare = null, wind = 0 } = {}) {
 			clock = time; since = 99; held = where; grip = where ? 1 : 0; pressed = down; press = down ? 1 : 0; light = null; stirred.fill(0); was = null;
 			if (path) { for (const next of path) { held = next; stir(0.016); } held = where; }
 			tones = wanted;
+			flares = flare ? [flare] : []; draft = wind; dragged = Math.atanh(wind) * 100; scrolled = window.scrollY;
 			const kept = moving; moving = true; draw(0); moving = kept;
 		},
 	};

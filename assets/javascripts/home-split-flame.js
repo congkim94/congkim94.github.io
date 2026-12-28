@@ -1,7 +1,7 @@
 // The flame in the panel of the home page, in the colors of the page's theme. Where it can't be drawn
 // the panel shows a still one from the stylesheet.
-import { mountFlame } from "./home-flame/scene.js?v=1";
-import { parts } from "./home-flame/flame.js?v=1";
+import { mountFlame } from "./home-flame/scene.js?v=2";
+import { parts } from "./home-flame/flame.js?v=2";
 
 const panel = document.querySelector(".home-split__panel");
 const colors = () => {

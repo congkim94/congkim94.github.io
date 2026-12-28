@@ -5,6 +5,7 @@ body.home-split {
 		--day-ink: var(--flame-ink);
 		border: 0;
 		background: radial-gradient(95% 48% at -6% 92%, var(--flame-white) 4%, var(--flame-gold) 26%, var(--flame-hot) 56%, var(--flame-smoke) 82%, transparent), var(--flame-room);
+		touch-action: pan-y pinch-zoom; // a finger that goes across leads the flame
 	}
 
 	// On a phone the panel fills the screen but for the first project, which shows 88px of its card
