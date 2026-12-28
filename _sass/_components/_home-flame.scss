@@ -14,6 +14,7 @@ body.home-split {
 		.home-split__panel {
 			min-height: #{"min(100vh - 132px, 720px)"};
 			min-height: #{"min(100svh - 132px, 720px)"};
+			background: radial-gradient(64% 45% at -8% 98%, var(--flame-white) 4%, var(--flame-gold) 26%, var(--flame-hot) 56%, var(--flame-smoke) 82%, transparent), var(--flame-room);
 		}
 
 		.home-split__copy {

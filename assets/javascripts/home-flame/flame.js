@@ -1,14 +1,17 @@
 // The flame: heat that comes from the lower left, with a halo of smoke around it, in an empty room.
 // scene.js draws it. Its colors are those of the page's theme (--flame-… in _themes.scss).
 //
-// In the shader p is a place, x from -1 to 1 across the panel and y from 0 under the words to 1 at the
-// bottom. at is where the light is led to, in the same terms, and T is the time. heat is 0 where it
-// begins, 1 where it is hottest, and below 0 in the dark. The colors follow it. puff is smoke by itself,
-// and veil lets the dark through: 1 is none of it. uFlares are what taps leave: where, how strong, how wide.
+// In the shader p is a place, x from -1 to 1 across the panel (or further, where the flame is drawn more
+// slender) and y from 0 where it begins to 1 at the bottom. at is where the light is led to, in the same
+// terms, and T is the time. heat is 0 where it begins, 1 where it is hottest, and below 0 in the dark. The
+// colors follow it. puff is smoke by itself, and veil lets the dark through: 1 is none of it. uFlares are
+// what taps leave: where, how strong, how wide.
 
 export const parts = ["room", "smoke", "haze", "hot", "gold", "white"];
 export const pace = 1.87; // how fast its time goes by. A sway takes 16 seconds
-export const least = 312; // px. With less room it is drawn as tall as this and its foot is cut off, not squashed
+// px. With less room it is drawn as tall as this and its foot is cut off, not squashed. On a phone it stays
+// slender, so it can be smaller.
+export const least = 312, leastOnPhone = 220;
 // Where the light wanders when nobody leads it, and how high it may go.
 export const rest = (t) => [-0.34 + 0.16 * Math.sin(t * 0.17), 0.42 + 0.10 * Math.sin(t * 0.23 + 2)];
 export const reach = [0.14, 0.92];
@@ -35,8 +38,8 @@ export const paint = `
 	vec2 raw = vec2(vUv.x, 1.0 - vUv.y) * uSize, year = (uSize - raw) / vec2(210.0, 130.0);
 	// Where it is tapped it flares up, in the dark as well as in the fire.
 	for (int i = 0; i < 3; i++) {
-		vec2 away = (p - uFlares[i].xy) * vec2(1.0, 2.0 * tall / uSize.x) / uFlares[i].w;
-		heat += uFlares[i].z * exp(-dot(away, away)) * (0.34 + 0.55 * max(0.30 - heat, 0.0)) * smoothstep(0.4, 1.2, length(year));
+		vec2 away = (p - uFlares[i].xy) * vec2(1.0, 2.0 * uSlim * tall / uSize.x) / uFlares[i].w;
+		heat += uFlares[i].z * exp(-dot(away, away)) * (0.34 + 0.55 * max(0.30 - heat, 0.0)) * smoothstep(0.4, 1.2, length(year)) * smoothstep(-4.0, 60.0, raw.y - uEnd);
 	}
 	// None of it reaches up into the words, or down to the year.
 	heat -= 1.5 * smoothstep(0.27, -0.05, p.y) + 1.4 * exp(-dot(year, year));

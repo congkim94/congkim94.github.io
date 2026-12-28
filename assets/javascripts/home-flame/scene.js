@@ -1,7 +1,7 @@
 // Draws the flame (flame.js) in the panel of the home page, out of focus and with the grain of film.
 // The pointer leads the light, and stirs the picture like wet paint: what it drags along flows back by
 // itself. On a touch screen a tap leaves a flare, and the flame leans in the draft of a page that scrolls.
-import { parts, pace, least, rest, reach, helpers, paint } from "./flame.js?v=2";
+import { parts, pace, least, leastOnPhone, rest, reach, helpers, paint } from "./flame.js?v=3";
 
 const WIDE = 20, HIGH = 40; // cells of the stirring
 // The picture is out of focus, so it is drawn with few dots to a px, and with fewer if that is too much.
@@ -13,6 +13,10 @@ const DOTS = [1, 0.7, 0.45], FINEST = 3;
 const GRAIN = [0.062, 0.092], ON_PHONE = 0.8, COARSE = 0.26;
 const TOO_SLOW = 24; // frames a second
 const FLARES = 3; // taps that can still be seen, as many as in flame.js
+// On a phone there is little room under the words. So that the flame is as slender there as on a wide screen
+// it begins beside the icons, higher by RISE of that room, and is no wider than WIDEST of its height for the
+// whole panel. CLEAR px under the words it can't be pushed up as easily.
+const RISE = 0.22, WIDEST = 0.9, CLEAR = 130;
 const ABOVE = 26; // px. The light keeps out from under a finger, which would hide it
 const phone = window.matchMedia("(max-width: 549px)"); // as in the stylesheet
 const touch = window.matchMedia("(pointer: coarse)");
@@ -40,7 +44,7 @@ precision highp float;
 precision highp int; // or a phone keeps 16 bits of them, which is not enough for chance()
 uniform highp sampler2D uStir;
 uniform vec2 uSize, uAt;
-uniform float uTop, uTall, uTime, uPress, uShown; // uTop: where the words end, px
+uniform float uEnd, uTop, uTall, uSlim, uClear, uTime, uPress, uShown; // uEnd: where the words end, px, and uTop: where the flame begins
 uniform vec3 ${parts.map(inShader).join(", ")};
 uniform vec4 uFlares[${FLARES}];
 in vec2 vUv;
@@ -62,9 +66,12 @@ vec2 stirred(vec2 uv) {
 ${helpers}
 void main() {
 	vec2 px = vec2(vUv.x, 1.0 - vUv.y) * uSize;
-	px -= stirred(vec2(vUv.x, 1.0 - vUv.y));
+	vec2 push = stirred(vec2(vUv.x, 1.0 - vUv.y));
+	// Close under the icons it gives way less and less, or a finger could push the flame over them.
+	if (uClear > 0.0 && push.y < 0.0) push.y *= smoothstep(-0.1, 1.0, (px.y - uEnd) / uClear) / (1.0 - push.y / uClear);
+	px -= push;
 	float tall = uTall, T = uTime;
-	vec2 p = vec2(px.x / uSize.x * 2.0 - 1.0, (px.y - uTop) / tall), at = uAt;
+	vec2 p = vec2(px.x / uSize.x * 2.0 * uSlim - 1.0, (px.y - uTop) / tall), at = uAt;
 ${paint}
 	c = mix(uRoom, c, uShown);
 	color = vec4(clamp(c, 0.0, 1.0), 1.0);
@@ -179,15 +186,21 @@ export function mountFlame({ canvas, words, colors }) {
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 		}
 		Object.assign(canvas.style, { width: `${w / dots}px`, height: `${h / dots}px` }); // up to a dot past the panel's edge, to stay in step
-		size = { width, height, top: words.offsetTop + words.offsetHeight }; // by its offset, which holds while it is still sliding into place
+		const end = words.offsetTop + words.offsetHeight; // by its offset, which holds while it is still sliding into place
+		size = { width, height, end, top: end - (phone.matches ? (height - end) * RISE : 0) };
 		size.picture = [width, height].map((one) => Math.ceil(one * Math.min(dots, DOTS[step])));
 		gl.activeTexture(gl.TEXTURE1);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB10_A2, ...size.picture, 0, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV, null); // ten bits, or slow fades show steps
-		size.tall = Math.max(height - size.top, least);
+		size.tall = Math.max(height - size.top, phone.matches ? leastOnPhone : least);
+		size.slim = phone.matches ? Math.max(width / size.tall / WIDEST, 1) : 1;
 		draw(0);
 	}
 	// From px in the panel to the terms of the gradients, and no higher than the light may go.
-	const place = ([x, y]) => [Math.min(Math.max((x / size.width) * 2 - 1, -0.95), 0.95), Math.min(Math.max((y - size.top) / size.tall, reach[0]), reach[1])];
+	const spot = ([x, y]) => [(x / size.width) * 2 * size.slim - 1, (y - size.top) / size.tall];
+	const place = (px) => {
+		const [x, y] = spot(px);
+		return [Math.min(Math.max(x, -0.95), 2 * size.slim - 1.05), Math.min(Math.max(y, reach[0]), reach[1])];
+	};
 
 	// What the pointer drags along, and how it runs back.
 	function stir(elapsed) {
@@ -251,7 +264,7 @@ export function mountFlame({ canvas, words, colors }) {
 		gl.activeTexture(gl.TEXTURE0);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, WIDE, HIGH, 0, gl.RG, gl.FLOAT, moving && touch.matches ? lean(elapsed) : stirred);
 		drawOn(picture, ...size.picture);
-		const values = { uStir: 0, uSize: [size.width, size.height], uAt: light, uTop: size.top, uTall: size.tall, uTime: clock, uPress: press, uShown: ease(since / 2.2), "uFlares[0]": flaring() };
+		const values = { uStir: 0, uSize: [size.width, size.height], uAt: light, uEnd: size.end, uTop: size.top, uTall: size.tall, uSlim: size.slim, uClear: phone.matches ? CLEAR : 0, uTime: clock, uPress: press, uShown: ease(since / 2.2), "uFlares[0]": flaring() };
 		parts.forEach((part, i) => { values[inShader(part)] = tones[i]; });
 		put(gl, burn, values);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -335,8 +348,7 @@ export function mountFlame({ canvas, words, colors }) {
 	panel.addEventListener("touchend", () => {
 		if (!finger?.tap || !held || performance.now() - finger.since > 500) return letGo();
 		// Not for the words and links above it
-		const at = [(held[0] / size.width) * 2 - 1, (held[1] - size.top) / size.tall];
-		if (at[1] > 0.06) flares = [{ at, age: 0 }, ...flares].slice(0, FLARES);
+		if (held[1] > size.end + 16) flares = [{ at: spot(held), age: 0 }, ...flares].slice(0, FLARES);
 		pressed = false;
 		lingering = setTimeout(letGo, 450); // or the light would hardly have set out
 	});
@@ -353,7 +365,7 @@ export function mountFlame({ canvas, words, colors }) {
 			clock = time; since = 99; held = where; grip = where ? 1 : 0; pressed = down; press = down ? 1 : 0; light = null; stirred.fill(0); was = null;
 			if (path) { for (const next of path) { held = next; stir(0.016); } held = where; }
 			tones = wanted;
-			flares = flare ? [flare] : []; draft = wind; dragged = Math.atanh(wind) * 100; scrolled = window.scrollY;
+			flares = flare ? [{ at: spot(flare.px), age: flare.age }] : []; draft = wind; dragged = Math.atanh(wind) * 100; scrolled = window.scrollY;
 			const kept = moving; moving = true; draw(0); moving = kept;
 		},
 	};
