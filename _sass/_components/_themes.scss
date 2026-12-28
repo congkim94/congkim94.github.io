@@ -118,6 +118,25 @@ $themes: (
 		--day-warmth: color-mix(in srgb, var(--flame-hot) 72%, var(--day-page));
 		--day-highlight: color-mix(in srgb, var(--flame-gold) 88%, var(--day-page));
 	}
+
+	// On a phone a case study is a sheet over the page, with a veil between them. In a dark theme the veil
+	// is darker, and a sheet as dark as the veil becomes as light as the panel, with what lies on it lighter still.
+	$dark: lightness(nth(map-get($grounds, $read), 1));
+
+	@if $dark < 50% {
+		@include phone {
+			#{$here} .case-window {
+				@if $dark < 15% {
+					@include stand-on(map-get($theme, panel));
+					--day-tile: color-mix(in srgb, var(--day-ink) 9%, var(--day-page));
+				}
+
+				&::before {
+					background: rgba(0, 0, 0, 0.74);
+				}
+			}
+		}
+	}
 }
 
 // Under everything else, so that no white shows where the page is pulled past its end. It takes this
