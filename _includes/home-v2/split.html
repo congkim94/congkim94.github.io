@@ -46,7 +46,7 @@
 		<div class="home-split__foot">
 			{% include home-v2/year.html class="home-split__year" %}
 		</div>
-		{%- unless include.bloom %}
+		{%- unless include.bloom or include.gradient %}
 		<button
 			type="button"
 			class="home-split__glass"
@@ -75,7 +75,7 @@
 			});
 		})();
 	</script>
-	{% if include.bloom %}<script type="module" src="/assets/javascripts/home-split-bloom.js?v=3"></script>{% else %}<script type="module" src="/assets/javascripts/home-split-leaves.js?v=28"></script>{% endif %}
+	{% if include.bloom %}<script type="module" src="/assets/javascripts/home-split-bloom.js?v=4"></script>{% elsif include.gradient %}<script type="module" src="/assets/javascripts/home-split-gradient.js?v=1"></script>{% else %}<script type="module" src="/assets/javascripts/home-split-leaves.js?v=28"></script>{% endif %}
 	<div class="home-split__work">
 		<section id="my-work" class="work-v2" aria-label="Selected work">
 			{% include home-v2/grid.html %}

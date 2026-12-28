@@ -28,4 +28,4 @@ if (hero) {
 	if (!window.__bloom) canvas.remove();
 }
 
-if (window.__bloom && new URLSearchParams(location.search).has("explore")) import("./home-bloom/explore.js?v=2").then(({ explore }) => explore(window.__bloom));
+if (window.__bloom && new URLSearchParams(location.search).has("explore")) import("./home-bloom/explore.js?v=3").then(({ explore }) => explore(window.__bloom));
