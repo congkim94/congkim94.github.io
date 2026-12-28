@@ -134,6 +134,7 @@ export default {
 	grain: [0.062, 0.092],
 	grainOnPhone: 0.8,
 	least: 312,
+	pace: 3, // a sway takes about ten seconds
 	rest: (t) => [-0.34 + 0.16 * Math.sin(t * 0.17), 0.42 + 0.10 * Math.sin(t * 0.23 + 2)],
 	reach: [0.14, 0.92],
 	helpers: `

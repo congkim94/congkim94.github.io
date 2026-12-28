@@ -10,6 +10,7 @@
 // at: where the light is led to, in the same terms. T: the time.
 // grain is how strong it is in the darkest and lightest tones, and in the middle ones. grainOnPhone is
 // how much of that a phone gets, if not all.
+// pace is how fast its time goes by, 1 if it is not given.
 // least is how tall it is drawn at the least, px. With less room its foot is cut off, not squashed.
 
 const WIDE = 20, HIGH = 40; // cells of the stirring
@@ -199,7 +200,7 @@ export function mountGradient({ canvas, words, set }) {
 		since += elapsed;
 		keepUp(now);
 		if (!moving) return draw(1);
-		clock += elapsed;
+		clock += elapsed * (set.pace ?? 1);
 		draw(elapsed);
 		raf = requestAnimationFrame(tick);
 	}
