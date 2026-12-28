@@ -3,11 +3,11 @@
 //
 // A set with a shape that has been chosen shows that one, in the colors of the page's theme. If the page
 // has themes to choose from there is a picker for them. ?explore in the address is for the other shapes.
-import { mountGradient } from "./home-gradient/gradient.js?v=8";
+import { mountGradient } from "./home-gradient/gradient.js?v=9";
 import { showPicker, asked } from "./home-picker.js?v=5";
 
 const panel = document.querySelector(".home-split__panel"), root = document.documentElement;
-const { default: set } = await (panel.dataset.gradient === "ember" ? import("./home-gradient/ember.js?v=6") : import("./home-gradient/dawn.js?v=1"));
+const { default: set } = await (panel.dataset.gradient === "ember" ? import("./home-gradient/ember.js?v=7") : import("./home-gradient/dawn.js?v=1"));
 const gradient = mountGradient({ canvas: panel.querySelector(".home-split__shader"), words: panel.querySelector(".home-split__copy"), set });
 const settled = set.chosen && !new URLSearchParams(location.search).has("explore");
 

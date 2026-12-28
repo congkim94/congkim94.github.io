@@ -131,7 +131,8 @@ export default {
 	moves, colors, parts,
 	chosen: "flame", // in the colors of the page's theme
 	swatch: ([, smoke, , hot, gold]) => `linear-gradient(45deg, ${gold} 20%, ${hot} 52%, ${smoke} 88%)`,
-	grain: [0.075, 0.165],
+	grain: [0.062, 0.092],
+	grainOnPhone: 0.8,
 	least: 312,
 	rest: (t) => [-0.34 + 0.16 * Math.sin(t * 0.17), 0.42 + 0.10 * Math.sin(t * 0.23 + 2)],
 	reach: [0.14, 0.92],

@@ -8,6 +8,8 @@
 // paint(move) sets c, the color of a place, from
 // p: the place, x from -1 to 1 across the panel, y from 0 under the words to 1 at the bottom.
 // at: where the light is led to, in the same terms. T: the time.
+// grain is how strong it is in the darkest and lightest tones, and in the middle ones. grainOnPhone is
+// how much of that a phone gets, if not all.
 // least is how tall it is drawn at the least, px. With less room its foot is cut off, not squashed.
 
 const WIDE = 20, HIGH = 40; // cells of the stirring
@@ -15,6 +17,7 @@ const WIDE = 20, HIGH = 40; // cells of the stirring
 // or the grain would show lines where the two fall in and out of step.
 const DOTS = [2, 1, 0.5];
 const TOO_SLOW = 24; // frames a second
+const phone = window.matchMedia("(max-width: 549px)"); // as in the stylesheet
 
 const QUAD = `#version 300 es
 out vec2 vUv;
@@ -25,7 +28,7 @@ precision highp float;
 precision highp int; // or a phone keeps 16 bits of them, and there is no grain
 uniform highp sampler2D uStir;
 uniform vec2 uSize, uAt;
-uniform float uTop, uTall, uTime, uPress, uShown, uDots; // uTop: where the words end, px. uDots: to a px
+uniform float uTop, uTall, uTime, uPress, uShown, uDots, uGrain; // uTop: where the words end, px. uDots: to a px
 const float GRAIN = 0.42; // how coarse, px
 uniform vec3 ${set.parts.join(", ")};
 in vec2 vUv;
@@ -66,7 +69,7 @@ ${set.paint(move)}
 	// small, so that the grain is as coarse and as strong on every screen.
 	float near = exp(-1.0 / (2.0 * GRAIN * GRAIN * uDots * uDots)), grain = 0.0;
 	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) grain += (chance(ivec2(gl_FragCoord.xy) + ivec2(x, y) + 1) - 0.5) * (x == 0 ? 1.0 : near) * (y == 0 ? 1.0 : near);
-	grain *= 0.60 / (1.0 + 2.0 * near * near);
+	grain *= 0.60 * uGrain / (1.0 + 2.0 * near * near);
 	float tone = dot(c, vec3(0.3, 0.59, 0.11));
 	c += grain * mix(${set.grain[0].toFixed(3)}, ${set.grain[1].toFixed(3)}, smoothstep(0.02, 0.35, tone) * smoothstep(1.15, 0.45, tone));
 	color = vec4(clamp(c, 0.0, 1.0), 1.0);
@@ -170,7 +173,7 @@ export function mountGradient({ canvas, words, set }) {
 		gl.bindTexture(gl.TEXTURE_2D, texture);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, WIDE, HIGH, 0, gl.RG, gl.FLOAT, stirred);
 		gl.viewport(0, 0, canvas.width, canvas.height);
-		const values = { uStir: 0, uSize: [size.width, size.height], uAt: light, uTop: size.top, uTall: size.tall, uDots: size.dots, uTime: clock, uPress: press, uShown: ease(since / 2.2) };
+		const values = { uStir: 0, uSize: [size.width, size.height], uAt: light, uTop: size.top, uTall: size.tall, uDots: size.dots, uGrain: phone.matches ? set.grainOnPhone ?? 1 : 1, uTime: clock, uPress: press, uShown: ease(since / 2.2) };
 		set.parts.forEach((part, i) => { values[part] = tones[i]; });
 		put(gl, programs[move], values);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
