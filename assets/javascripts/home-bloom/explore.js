@@ -1,6 +1,6 @@
 // A small picker to try shapes and colors on the form. Only loaded with ?explore in the address,
 // which also keeps the choice (?explore&shape=petals&color=iris), so that it can be sent to someone.
-import { SHAPES, COLORS } from "./variations.js?v=1";
+import { SHAPES, COLORS } from "./variations.js?v=2";
 
 export function explore(bloom) {
 	const url = new URL(location.href), chosen = { shape: url.searchParams.get("shape"), color: url.searchParams.get("color") };

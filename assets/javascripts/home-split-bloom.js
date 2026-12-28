@@ -1,6 +1,6 @@
 // The form in the left panel of the split home page, below the intro. Where it can't be drawn the
 // panel is plain.
-import { mountBloom } from "./home-bloom/bloom.js?v=3";
+import { mountBloom } from "./home-bloom/bloom.js?v=4";
 
 const panel = document.querySelector(".home-split__panel");
 
@@ -20,4 +20,4 @@ if (panel) {
 	window.__bloom = bloom; // to look at a given moment: __bloom.at(seconds, [x, y])
 }
 
-if (window.__bloom && new URLSearchParams(location.search).has("explore")) import("./home-bloom/explore.js?v=1").then(({ explore }) => explore(window.__bloom));
+if (window.__bloom && new URLSearchParams(location.search).has("explore")) import("./home-bloom/explore.js?v=2").then(({ explore }) => explore(window.__bloom));

@@ -22,7 +22,7 @@ uniform vec4 uCircles[${MANY}]; // where its center is, how large it is, and how
 uniform vec2 uSize, uPoint;
 uniform vec3 uReach; // the circle that all of it lies in: its center, and how large it is
 uniform vec4 uWords; // left, top, right, bottom of the sentence
-uniform float uScale, uTime, uDark, uShown, uOpen, uLoose, uFoot, uGain, uLines; // uGain: for shapes whose circles never all lie over each other // uOpen: 1 when the middle is a hollow, 0 when it is alight
+uniform float uScale, uTime, uDark, uShown, uOpen, uLoose, uFoot, uGain, uLines, uBehind; // uGain: for shapes whose circles never all lie over each other // uOpen: 1 when the middle is a hollow, 0 when it is alight
 uniform vec3 uRim, uMid, uWarm, uDeep, uHollow, uFlush, uLight, uLine, uVeil; // linear
 in vec2 vUv;
 out vec4 color;
@@ -62,6 +62,10 @@ void main() {
 	float body = smoothstep(0.04, 0.42, d) * smoothstep(0.86, 0.60, d); // smooth at the rim and at the heart
 	d += body * (0.125 * comb * smoothstep(10.0 * s, 120.0 * s, from) + 0.10 * cloud(at / (85.0 * s) + vec2(uTime * 0.03, 5.0)));
 
+	// Where it goes on behind the words its heart stays shut, whatever the pointer does.
+	float beside = length(max(max(uWords.xy - p, p - uWords.zw), 0.0));
+	d = mix(d, min(d, 0.62), uBehind * smoothstep(46.0 * s, 0.0, beside));
+
 	vec3 c = mix(uRim, uMid, smoothstep(0.20, 0.56, d));
 	c = mix(c, uWarm, smoothstep(0.46, 0.74, d));
 	vec3 hollow = mix(mix(uWarm, uDeep, smoothstep(0.62, 0.86, d)), uHollow, smoothstep(0.78, 0.98, d));
@@ -76,6 +80,7 @@ void main() {
 	c = mix(uVeil, c, a / max(a + veil * (1.0 - a), 0.001));
 	a = a + veil * (1.0 - a);
 	float line = min(lines * uLines, 1.6) * smoothstep(8.0 * s, 110.0 * s, from) * mix(0.50, 0.10, smoothstep(0.12, 0.62, d)) * smoothstep(0.90, 0.68, d);
+	line *= mix(1.0, mix(0.45, 1.0, smoothstep(0.0, 40.0 * s, beside)), uBehind * uDark);
 	c = mix(c, uLine, min(line * 1.2, 0.9));
 	a = max(a, line * mix(0.75, 0.95, uDark));
 	// Dust inside the bubbles, by night.
@@ -86,12 +91,12 @@ void main() {
 
 	// The point itself is a small light, to be taken hold of.
 	float spark = exp(-from * from / (190.0 * s * s)) + 0.16 * exp(-from / (11.0 * s));
+	spark *= mix(1.0, smoothstep(4.0, 46.0 * s, beside), uBehind); // it goes out behind the words
 	c = mix(c, uLight, min(spark, 1.0) * mix(0.75, 0.9, uDark));
 	a = max(a, min(spark, 1.0) * mix(0.55, 0.9, uDark));
 
-	// It thins out toward the words
-	vec2 beside = max(max(uWords.xy - p, p - uWords.zw), 0.0);
-	a *= mix(0.16, 1.0, smoothstep(0.0, 1.0, length(beside) / (112.0 * s))) * smoothstep(46.0, 124.0, p.y); // and under the menu
+	if (uBehind < 0.5) a *= mix(0.16, 1.0, smoothstep(0.0, 1.0, beside / (112.0 * s))); // It thins out toward the words
+	a *= smoothstep(46.0, 124.0, p.y); // and under the menu
 	if (uFoot > 0.0) a *= smoothstep(uSize.y - uFoot, uSize.y - uFoot * 4.0, p.y);
 
 	c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)) + (hash(gl_FragCoord.xy) - 0.5) / 70.0; // and has a little grain
@@ -102,6 +107,10 @@ void main() {
 const motionOk = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const linear = (hex) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
 const mix = (a, b, t) => (Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * t) : a + (b - a) * t);
+// A color no lighter than this, and a purer one, so that it does not turn grey or brown on the way.
+const tone = (c) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+const deepened = (c, most) => { const pure = c.map((v) => Math.max(tone(c) + (v - tone(c)) * 1.45, 0)); return pure.map((v) => v * Math.min(1, most / tone(pure))); };
+const lightened = (c, least) => mix(c, [1, 1, 1], Math.max(0, (least - tone(c)) / (1 - tone(c))));
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - (1 - t) ** 3);
 const chance = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 
@@ -151,8 +160,9 @@ function put(gl, { made, at }, values) {
 }
 
 // canvas: what it is drawn on. words: the text it keeps clear of. place: where it stands, worked out
-// from the size of the canvas and the place of the words. foot: px at the bottom it keeps clear of.
-export function mountBloom({ canvas, words, place: stand, foot = 0 }) {
+// from the size of the canvas and the place of the words. behind: it goes on behind the words, and is
+// only held to tones they can be read on. foot: px at the bottom it keeps clear of.
+export function mountBloom({ canvas, words, place: stand, behind = false, foot = 0 }) {
 	const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
 	if (!gl) return null;
 	gl.bindVertexArray(gl.createVertexArray());
@@ -171,6 +181,11 @@ export function mountBloom({ canvas, words, place: stand, foot = 0 }) {
 			const grey = now[part][0] * 0.3 + now[part][1] * 0.5 + now[part][2] * 0.2;
 			now[part] = mix(now[part], [grey * 0.94, grey * 0.99, grey * 1.07], weather === "rain" ? 0.5 : 0.38);
 		}
+		if (behind && ["dawn", "dusk", "evening"].includes(hour)) { // white words stand on it: jewel tones in place of cream and coral
+			now.uMid = deepened(mix(now.uRim, now.uWarm, 0.45), 0.122);
+			now.uWarm = deepened(now.uWarm, 0.134);
+			now.uRim = deepened(now.uRim, 0.112);
+		} else if (behind) for (const part of ["uRim", "uMid", "uWarm"]) now[part] = lightened(now[part], 0.30); // and dark words by day
 		now.uDark = ["dawn", "dusk", "evening"].includes(hour) ? 1 : 0;
 		return now;
 	};
@@ -181,20 +196,21 @@ export function mountBloom({ canvas, words, place: stand, foot = 0 }) {
 		if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
 		// By their offsets, which hold while they are still sliding into place. Both stand in the same box.
 		const place = [words.offsetLeft, words.offsetTop, words.offsetLeft + words.offsetWidth, words.offsetTop + words.offsetHeight];
+		// rest: how far before the middle it does, and how far it drifts. The farther, the larger the heart.
 		// from: where the point rests. away: the way it opens from there. ring: how large. tall: its proportions.
 		// room: px it has from there, if that is little. The usual ring may run over the edge. Other shapes may not.
-		const { from, away, ring: wished, tall, room = Infinity } = stand(width, height, place), ring = shape.at ? Math.min(wished, room / 3.5) : wished;
-		size = { width, height, place, ring, away, tall, scale: ring / 118, center: [0, 1].map((k) => from[k] + (k ? Math.sin(away) : Math.cos(away)) * ring * (shape.stand || 1.2)) };
+		const { from, away, ring: wished, tall, room = Infinity, rest = shape.rest } = stand(width, height, place, !!shape.at), ring = shape.at ? Math.min(wished, room / 3.5) : wished;
+		size = { width, height, place, ring, away, tall, rest: shape.at ? shape.rest : rest, scale: ring / 118, center: [0, 1].map((k) => from[k] + (k ? Math.sin(away) : Math.cos(away)) * ring * (shape.stand || 1.2)) };
 		draw(0);
 	}
 	function draw(elapsed) {
 		if (!size) return;
-		const { ring, center, away, tall, scale } = size, t = clock, next = wanted();
+		const { ring, center, away, tall, scale, rest } = size, t = clock, next = wanted();
 		if (!colors || !moving) colors = next;
 		else for (const key of Object.keys(next)) colors[key] = mix(colors[key], next[key], 1 - Math.exp(-elapsed / 0.3));
 
 		// Left alone, the point drifts in and out of the ring by itself.
-		const deep = shape.rest[0] + shape.rest[1] * Math.sin(t * 0.21 - 0.6), side = (shape.sway || 0.30) * Math.sin(t * 0.13 + 0.8);
+		const deep = rest[0] + rest[1] * Math.sin(t * 0.21 - 0.6), side = (shape.sway || 0.30) * Math.sin(t * 0.13 + 0.8);
 		const own = [center[0] - Math.cos(away + side) * ring * deep, center[1] - Math.sin(away + side) * ring * deep];
 		grip = mix(grip, held ? 1 : 0, 1 - Math.exp(-elapsed / (held ? 0.35 : 1.1)));
 		let to = own;
@@ -238,7 +254,7 @@ export function mountBloom({ canvas, words, place: stand, foot = 0 }) {
 		}
 		gl.viewport(0, 0, canvas.width, canvas.height);
 		put(gl, bloom, {
-			...colors, uSize: [size.width, size.height], uPoint: point, uReach: [...middle, reachAll + 24 * scale], uWords: size.place, uScale: scale, uFoot: foot, uGain: shape.gain, uLines: shape.lines || 1, uTime: t, uLoose: loose, uShown: ease(since / 2.6),
+			...colors, uSize: [size.width, size.height], uPoint: point, uReach: [...middle, reachAll + 24 * scale], uWords: size.place, uScale: scale, uFoot: foot, uBehind: behind ? 1 : 0, uGain: shape.gain, uLines: shape.lines || 1, uTime: t, uLoose: loose, uShown: ease(since / 2.6),
 			uOpen: 0.5 + 0.5 * Math.tanh(4.5 * Math.sin(t * 0.105 + 0.35)),
 		});
 		gl.uniform4fv(gl.getUniformLocation(bloom.made, "uCircles"), circles);
