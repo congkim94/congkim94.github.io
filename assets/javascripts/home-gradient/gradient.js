@@ -225,7 +225,8 @@ export function mountGradient({ canvas, words, set }) {
 	return {
 		wear(nextMove, nextColor) {
 			if (set.moves[nextMove]) move = nextMove;
-			if (set.colors[nextColor]) wanted = set.colors[nextColor].tones.map(rgb);
+			const next = Array.isArray(nextColor) ? nextColor : set.colors[nextColor]?.tones; // the colors themselves, or the name of a set of them
+			if (next) wanted = next.map(rgb);
 			if (!moving) draw(1);
 		},
 		// for the tests: a given moment, with the pointer somewhere, pressed, and having come from there

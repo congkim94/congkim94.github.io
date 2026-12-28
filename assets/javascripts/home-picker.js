@@ -1,5 +1,5 @@
 // A small picker for trying versions of the home page. groups: [kind, title, [[key, name, swatch], ...]].
-// swatch: a CSS background to show in front of the name, if any.
+// swatch: a CSS background to show in front of the name, if any. It carries the key as data-<kind>.
 // chosen: the key picked in each kind. The choice is kept in the address, so that it can be shared.
 export function showPicker(groups, chosen, onPick) {
 	const url = new URL(location.href), bar = document.createElement("div");
@@ -22,6 +22,7 @@ export function showPicker(groups, chosen, onPick) {
 			if (swatch) {
 				const dot = document.createElement("span");
 				dot.className = "home-picker__swatch";
+				dot.dataset[kind] = key;
 				dot.style.background = swatch;
 				button.prepend(dot);
 			}
