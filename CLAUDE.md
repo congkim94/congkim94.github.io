@@ -9,7 +9,8 @@ Audience, purpose, and content rules for case studies live in PRODUCT.md:
 
 - Run locally: `bundle exec jekyll serve --host 0.0.0.0 --livereload --force_polling` → http://127.0.0.1:4000/ (also `/launch`)
 - Build only: `bundle exec jekyll build` (output goes to `_site/`, which is ignored — never edit it)
-- Re-encrypt protected case studies: `STATICRYPT_PASSWORD=<password> npm run encrypt-cases` (needs StatiCrypt via `npm install`). Never write the password into a file in this repo.
+- Locked case studies on a local build open with the password `local`, or with `CASE_PASSWORD=<password>` before the command.
+- Re-encrypt the old password pages: `STATICRYPT_PASSWORD=<password> npm run encrypt-cases` (needs StatiCrypt via `npm install`). Never write the password into a file in this repo.
 - Ruby version is pinned in `.ruby-version` (4.0.7) and must match `.github/workflows/jekyll-pages.yml` and `.github/workflows/preview.yml`.
 - Deploy = push to `master`. The workflow builds and deploys; there is no manual deploy step.
 
@@ -29,11 +30,14 @@ Cong works on this project in Claude Code cloud sessions.
 - `index.html` — home page (front matter flags such as `split: true`, `day: true`, `gate: true` switch behavior in `_layouts/default.html`).
 - Root `*.html` pages (`wallo.html`, `travel.html`, `ae-protected.html`, …) are thin wrappers: front matter + `{% include … %}`. The real markup lives in `_includes/`.
 - `_includes/home-v2/` — current home page sections. `_data/bento.yml` — the home grid of case-study cards.
+- The home page wears one theme at a time, chosen with the switch in its panel: `_data/themes.yml` lists them and `_sass/_components/_themes.scss` has their colors. The case studies that open on it wear the same one. The flame in the panel is `assets/javascripts/home-split-flame.js` and `home-flame/`. The password pages go by the time of day instead (`home-day.js`).
+- `_includes/case-window.html` — the window a case study opens in. A study rests in a `<template>` until then, so nothing in it loads with the page.
 - `_layouts/default.html` (current) and `_layouts/protected.html` (legacy).
 - Styles: `assets/stylesheets/main.scss` imports `_sass/_base/*` and `_sass/_components/*` (one partial per page/component).
 - Scripts: plain JS in `assets/javascripts/` (no bundler, no framework). jQuery/TweenMax/anime are legacy vendored libraries.
 - CSS/JS are cache-busted by hand with `?v=` query strings in `_layouts/default.html`; bump the number when you change `main.scss` or `home-day.js`.
-- Password-protected studies: `*-protected.html` gate pages, plus StatiCrypt-encrypted output in the `f9133…e43/` directory. Edit the source include (e.g. `_includes/ae.html`), then rerun `npm run encrypt-cases` — do not hand-edit the encrypted HTML.
+- Locked case studies on the home page: `assets/locked/*.json` publish `_includes/{ae,checkout,ds}-case.html` encrypted (`_plugins/locked_cases.rb`), and `locked-case.js` opens them in the case window. The password is the repository secret `CASE_PASSWORD`; the deploy stops without it. Never include these files in a page directly: their text would be public.
+- Old password pages: `*-protected.html` gate pages, plus StatiCrypt-encrypted output in the `f9133…e43/` directory. Edit the source include (e.g. `_includes/ae.html`), then rerun `npm run encrypt-cases` — do not hand-edit the encrypted HTML.
 - `archive/` — retired pages and assets, excluded from the build. Don't revive things from here unless asked.
 - `plans/` — self-contained implementation plans (animation audit). Follow a plan exactly; don't invent values.
 - `.impeccable/`, `.twombly/` — state for design tools. Leave alone unless using that tool.
@@ -56,7 +60,7 @@ This is the portfolio of a Senior Product Designer. Code and design decisions sh
 
 ## Accessibility (required)
 
-- Semantic HTML, alt text on every image, accessible color contrast (in both day themes, light and dark), keyboard navigation, visible focus states.
+- Semantic HTML, alt text on every image, accessible color contrast (in every theme), keyboard navigation, visible focus states.
 - Use ARIA only when necessary.
 - Respect `prefers-reduced-motion` for animation.
 

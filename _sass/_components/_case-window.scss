@@ -179,7 +179,8 @@ $case-gap: 72px;
 	}
 }
 
-.case-window__frame:focus {
+.case-window__frame:focus,
+.case-window__scroll:focus {
 	outline: none;
 }
 

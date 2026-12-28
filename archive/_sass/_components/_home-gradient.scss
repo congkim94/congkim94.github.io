@@ -1,0 +1,73 @@
+// The panel of the split home page with a moving gradient in it, drawn by home-gradient/gradient.js.
+// It is dark where the words are at every hour, and with the dawn light where the year is.
+.home-split--gradient .home-split__panel {
+	--day-ink: #f4f1ea;
+	--day-clock: #d6cebf;
+	border: 0;
+	background: radial-gradient(60% 13% at 50% 62%, #c0d7e5 35%, transparent), linear-gradient(#030b0c 45%, #47200c 72%, #c8640e 86%, #dfac32);
+	color: var(--day-ink);
+}
+
+.home-split--gradient .home-split__year {
+	color: #170c05;
+}
+
+.home-split--ember {
+	.home-split__panel {
+		--day-ink: var(--flame-ink);
+		background: radial-gradient(95% 48% at -6% 92%, var(--flame-white) 4%, var(--flame-gold) 26%, var(--flame-hot) 56%, var(--flame-smoke) 82%, transparent), var(--flame-room);
+	}
+
+	.home-split__year {
+		color: var(--day-ink);
+	}
+
+	// On a phone the panel fills the screen but for the first project, which shows 88px of its card
+	// under it. What the words leave is for the flame, about 400px at the most and 165px at the least.
+	@include phone {
+		.home-split__panel {
+			min-height: #{"min(100vh - 132px, 720px)"};
+			min-height: #{"min(100svh - 132px, 720px)"};
+		}
+
+		.home-split__copy {
+			margin-top: 0;
+		}
+
+		.home-split__foot {
+			height: 118px;
+		}
+	}
+
+	// So many to choose from that the picker takes two rows or more: beside the panel, not over it.
+	@include min-width-from($screen-md1) {
+		.home-picker {
+			right: 12px;
+			left: 458px;
+			width: auto;
+			max-width: none;
+			transform: none;
+		}
+
+		.home-picker__group {
+			flex-wrap: wrap;
+			justify-content: center;
+			border-radius: 19px;
+		}
+	}
+}
+
+// A contrast mode puts the visitor's own colors on the page in place of the theme's. A picture under the
+// words would stay as it is, and there is nothing to switch.
+@media (forced-colors: active) {
+	.home-split--gradient {
+		.home-split__panel {
+			background: none;
+		}
+
+		.home-split__shader,
+		.theme-switch {
+			display: none;
+		}
+	}
+}

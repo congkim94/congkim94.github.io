@@ -256,6 +256,7 @@
 
 	// Two columns of clear margin come with the render; the panel has its own
 	padding-top: 0;
+	overflow-x: clip; // on a phone that margin is wider than the page
 
 	@media (max-width: 379px) {
 		--live-scale: 0.68;

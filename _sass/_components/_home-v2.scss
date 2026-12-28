@@ -2067,6 +2067,11 @@ body.site-v2:not(.home-v2) .footer-v2__label .site-nav__char {
 }
 
 @media (forced-colors: active) {
+	// The contact icons are cut out of their background, which would turn the color of the page.
+	.home-split__contact-icon {
+		background-color: LinkText !important; // over the color of each icon and the one on hover
+	}
+
 	.day-scrub__track::before {
 		border-color: CanvasText;
 		background: CanvasText;
@@ -2167,7 +2172,6 @@ body.home-split.is-entered .home-split__contact {
 	transition-delay: 400ms;
 }
 
-// It only fades. The glass reads where it stands, so it can't be on the move.
 body.home-split .home-split__year {
 	opacity: 0;
 	transition: opacity 820ms var(--land-ease);
@@ -2236,12 +2240,6 @@ body.home-split #my-work.work-v2 {
 	border-radius: 12px;
 	background-color: var(--day-page);
 	color: var(--day-ink);
-
-	// Plain window light, only where the glass can't be drawn.
-	&.is-plain {
-		--window: color-mix(in srgb, var(--day-page) 91%, var(--day-warmth));
-		background-image: linear-gradient(104deg, transparent 22%, var(--window) 23.5% 62%, transparent 63.5% 66%, var(--window) 67.5% 84%, transparent 85.5%);
-	}
 }
 
 body.home-split .home-split {
@@ -2249,7 +2247,7 @@ body.home-split .home-split {
 	z-index: 1;
 }
 
-// The light on the panel, edge to edge (home-split-glass.js).
+// The flame on the panel, edge to edge (home-split-flame.js).
 .home-split__shader {
 	position: absolute;
 	z-index: 0;
@@ -2270,41 +2268,13 @@ body.home-split .home-split {
 	}
 }
 
-// The glass itself is drawn on the canvas. This is the part you can hold, and the script
-// keeps it over the drawing.
-.home-split__glass {
-	position: absolute;
-	z-index: 2;
-	top: 0;
-	left: 0;
-	padding: 0;
-	border: 0;
-	background: transparent;
-	cursor: grab;
-	touch-action: none;
-	-webkit-tap-highlight-color: transparent;
-
-	&[hidden] {
-		display: none;
-	}
-
-	&:active {
-		cursor: grabbing;
-	}
-
-	&:focus-visible {
-		outline: 2px solid var(--day-ink);
-		outline-offset: 4px;
-	}
-}
-
 .home-split__bar,
 .home-split__copy {
 	position: relative;
 	z-index: 1;
 }
 
-// Bottom of the intro panel: room for the glass and its light, with the year in the lower
+// Bottom of the intro panel: room for the flame, with the year in the lower
 // right corner. The margins undo the panel's padding.
 .home-split__foot {
 	position: relative;
@@ -2336,16 +2306,6 @@ body.home-split .home-split {
 	position: relative;
 	z-index: 1;
 	margin: 0;
-}
-
-.home-split__bar .day-scrub {
-	position: relative;
-	z-index: 1;
-}
-
-// The lit cloth is a shade deeper than the page, so the clock needs more ink.
-.home-split__bar .day-scrub__clock {
-	color: color-mix(in srgb, var(--day-clock) 60%, var(--day-ink));
 }
 
 .home-split__name,
@@ -2526,7 +2486,7 @@ body.home-split .home-split {
 	}
 
 	// The panel is as tall as the window and clips. In a short window this gives up
-	// height, and the glass is drawn smaller to fit.
+	// height, and there is less of the flame.
 	.home-split__foot {
 		flex: 0 1 289px;
 		min-height: 120px;
@@ -2539,7 +2499,7 @@ body.home-split .home-split {
 		margin-top: 32px;
 	}
 
-	// The panel is wide here, so the glass is larger and needs more room.
+	// The panel is wide here, so the flame is larger and needs more room.
 	.home-split__foot {
 		height: 360px;
 	}
@@ -2551,10 +2511,7 @@ body.home-split .home-split {
 		padding: 12px;
 	}
 
-	// Short enough that the first case study shows under the panel. The glass is drawn
-	// smaller to fit (home-glass/ripple.js).
 	.home-split__foot {
-		height: 200px;
 		margin: auto -12px -12px;
 	}
 

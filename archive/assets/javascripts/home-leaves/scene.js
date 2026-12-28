@@ -18,9 +18,11 @@
 // and how it is sized, moved and lit.
 
 const FPS = 30;
+const FPS_FALLING = 60; // at thirty, snow and rain seem to jump from place to place
 const MAX_DPR = 2;
 const FINE = 1.5; // light pixels per css pixel, on every screen
 const TURN = 900; // ms, between themes
+const SETTLE = 1600; // ms, for snow or rain to begin or to clear
 const SET_DOWN = 1050; // ms after the page opens, the glass is put down
 const SWAPS = 800; // ms, for the glass to turn from one drawing to the other
 const SWAP = 420; // ms after another piece is picked, it is put down
@@ -33,10 +35,33 @@ const MOOD = {
 	dawn: { lit: "#35505f", shade: "#1d3441", light: [1.3, 0.82, 0.74], power: 0.46, dark: 1 },
 	sunrise: { lit: "#fdece0", shade: "#dfc1ae", light: [1.55, 0.96, 0.5], power: 1.2, dark: 0 },
 	noon: { lit: "#fcfbf8", shade: "#c5cbcd", light: [1.18, 1.08, 0.92], power: 1.55, dark: 0 },
-	sunset: { lit: "#ffdcba", shade: "#d89a70", light: [1.7, 0.8, 0.2], power: 1.15, dark: 0 },
+	sunset: { lit: "#ffdcba", shade: "#e8b590", light: [1.7, 0.8, 0.2], power: 1.15, dark: 0 },
 	dusk: { lit: "#543e56", shade: "#2f2437", light: [1.85, 0.86, 0.74], power: 0.6, dark: 1 },
 	evening: { lit: "#2f3246", shade: "#191b27", light: [1.02, 1.06, 1.14], power: 0.5, dark: 1 },
 };
+
+// The same wall under snow cloud, to go with the page's colors in home-day.js. The sun comes
+// through thin, so it is paler and bluer, and the shade is not as deep.
+const SNOW = {
+	dawn: { lit: "#3b4d60", shade: "#263544" },
+	sunrise: { lit: "#f6f3f5", shade: "#bfbdc9" },
+	noon: { lit: "#f9fbfd", shade: "#b9c5d1" },
+	sunset: { lit: "#e9edf2", shade: "#aeb8c6" },
+	dusk: { lit: "#414b62", shade: "#282f3f" },
+	evening: { lit: "#3b4354", shade: "#222731" },
+};
+
+// And under rain cloud: thicker, so there is less light to tell from shade, and grayer, with a
+// little of the green of wet leaves in it.
+const RAIN = {
+	dawn: { lit: "#38444a", shade: "#212b2f" },
+	sunrise: { lit: "#d9dad5", shade: "#aeb1ab" },
+	noon: { lit: "#dbdfdd", shade: "#aab2af" },
+	sunset: { lit: "#cbcdc7", shade: "#9ca19b" },
+	dusk: { lit: "#3e4649", shade: "#262c2f" },
+	evening: { lit: "#323939", shade: "#1b2020" },
+};
+const WEATHERS = { snow: SNOW, rain: RAIN };
 
 const BASICS = `
 const float TAU = 6.2831853;
@@ -87,19 +112,19 @@ const BLUR = `#version 300 es
 precision highp float;
 uniform sampler2D uFrom;
 uniform vec2 uStep;
-uniform float uSigma;
+uniform float uSigma, uFar; // uFar: how many times softer it is at the top, which is farthest from the window
 in vec2 vUv;
 out vec4 color;
 void main() {
-	vec3 sum = texture(uFrom, vUv).rgb;
-	float total = 1.0;
-	int reach = int(clamp(ceil(uSigma * 2.5), 1.0, 24.0));
+	vec4 sum = texture(uFrom, vUv);
+	float total = 1.0, sigma = uSigma * mix(1.0, uFar, vUv.y);
+	int reach = int(clamp(ceil(sigma * 2.5), 1.0, 24.0));
 	for (int i = 1; i <= reach; i++) {
-		float w = exp(-0.5 * float(i * i) / (uSigma * uSigma));
-		sum += (texture(uFrom, vUv + uStep * float(i)).rgb + texture(uFrom, vUv - uStep * float(i)).rgb) * w;
+		float w = exp(-0.5 * float(i * i) / (sigma * sigma));
+		sum += (texture(uFrom, vUv + uStep * float(i)) + texture(uFrom, vUv - uStep * float(i))) * w;
 		total += 2.0 * w;
 	}
-	color = vec4(sum / total, 1.0);
+	color = sum / total;
 }`;
 
 // The sun is a disc, so what stands in its way far off is blurred by a disc. Two sizes
@@ -109,13 +134,14 @@ precision highp float;
 uniform sampler2D uFrom;
 uniform vec2 uStep; // one css px
 uniform vec2 uRadius;
+uniform float uFar;
 in vec2 vUv;
 out vec4 color;
 void main() {
 	vec2 sum = vec2(0.0);
 	for (int i = 0; i < 44; i++) {
 		float a = float(i) * 2.3999632, r = sqrt((float(i) + 0.5) / 44.0);
-		vec2 to = vec2(cos(a), sin(a)) * r * uStep;
+		vec2 to = vec2(cos(a), sin(a)) * r * uStep * mix(1.0, uFar, vUv.y);
 		sum += vec2(texture(uFrom, vUv + to * uRadius.x).g, texture(uFrom, vUv + to * uRadius.y).b);
 	}
 	color = vec4(sum / 44.0, 0.0, 1.0);
@@ -129,7 +155,7 @@ uniform vec2 uBars; // the window's upright bars, from its middle
 uniform float uScale, uText, uRound, uReach, uHalf, uSill; // uText: bottom of the words, uHalf: half the window's width
 uniform vec3 uLit, uShade, uTint; // linear light
 uniform float uBloom; // how much the light spreads past its own edges
-uniform float uPower, uWindow, uShadow, uCloth, uDark, uLift, uStir, uTime, uFrame, uSunlit, uEdge; // uEdge: how soft the window falls
+uniform float uPower, uWindow, uShadow, uCloth, uDark, uLift, uStir, uTime, uFrame, uSunlit, uEdge, uFar; // uEdge: how soft the window falls at the bottom, uFar: how many times that at the top
 out vec4 color;
 ${BASICS}
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -161,17 +187,25 @@ float weave(vec2 at) {
 	return mix(warp, weft, over) - 0.72;
 }
 
+// How much of the sun a bar hides, this far from its middle. The sun is a disc, so the edge is a
+// slope and not a step. Where that slope is wider than the bar, some light gets past all of it.
+float hides(float from, float wide, float soft) {
+	return smoothstep(-soft, soft, from + wide) - smoothstep(-soft, soft, from - wide);
+}
+
 // Sun through a window with bars. The light lies along the way it travels, and a low
-// sun draws it out.
+// sun draws it out. The farther it falls from the window, the softer the shadow of the frame:
+// crisp at the bottom of the panel, and three times as soft at the top.
 float window_(vec2 at) {
 	vec2 from = at - uPane;
 	// On a flat surface only the uprights lean, and all by the same amount.
 	float along = -from.y / uReach, across = from.x - from.y * uAim.x / uAim.y;
-	float soft = min(7.0 * uEdge, uHalf * 0.25);
-	float open = smoothstep(uHalf + soft, uHalf - soft, abs(across));
-	float bar = max(smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(across - uBars.x)), smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(across - uBars.y)));
-	float sill = smoothstep(6.0 + 3.0 * uEdge, 6.0 - 3.0 * uEdge, abs(along + uSill));
-	return open * (1.0 - 0.8 * max(bar, sill));
+	float soft = min(3.0 * uEdge * mix(1.0, uFar, at.y / uPanel.y), uHalf * 0.25);
+	float open = 1.0 - smoothstep(uHalf - soft, uHalf + soft, abs(across));
+	// The uprights are thin, and the rail across is thicker.
+	float bar = max(hides(across - uBars.x, uHalf * 0.024, soft), hides(across - uBars.y, uHalf * 0.024, soft));
+	float sill = hides(along + uSill, uHalf * 0.04, soft);
+	return open * (1.0 - bar) * (1.0 - sill);
 }
 
 // Set by find(): how much of this pixel is glass, and which spot on the cloth is seen
@@ -194,8 +228,7 @@ void main() {
 	find(at);
 
 	// ---- the cloth
-	float calm = mix(1.0, 0.3, smoothstep(uText - 120.0, uText + 40.0, seen.y));
-	float sun = mix(1.0, window_(seen), uWindow * calm);
+	float sun = mix(1.0, window_(seen), uWindow);
 	float shadow = shadowAt(seen) * uShadow * (1.0 - 0.25 * uLift);
 	vec3 base = mix(uShade, uLit, sun * (1.0 - shadow));
 	// Where the glass touches the cloth.
@@ -249,6 +282,16 @@ function put(gl, { at }, values) {
 		else if (Array.isArray(value)) gl[`uniform${value.length}fv`](it.place, value);
 		else gl.uniform1f(it.place, value);
 	}
+}
+
+// Numbers for a shader to read that change with every picture.
+function table(gl, { wide, high }) {
+	const texture = gl.createTexture();
+	gl.bindTexture(gl.TEXTURE_2D, texture);
+	gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, wide, high);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+	return texture;
 }
 
 // Triangles over a grid of rays. The positions come from the vertex's own number.
@@ -308,6 +351,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 				panel: program(gl, QUAD, panelShader(next.glass)),
 				grid: lattice(gl, ...next.grid),
 				map: next.map ? next.map(gl) : null,
+				water: next.water ? table(gl, next.water) : null,
 				look: { ...next.look },
 			});
 		}
@@ -316,7 +360,9 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 
 	const wanted = () => {
 		const theme = document.documentElement.dataset.timeOfDay;
-		const mood = MOOD[theme] || MOOD.noon;
+		const { weather, season } = document.documentElement.dataset;
+		const cloud = WEATHERS[weather], snow = weather === "snow";
+		const mood = { ...(MOOD[theme] || MOOD.noon), ...(cloud && (cloud[theme] || cloud.noon)), snow: snow ? 1 : 0, rain: weather === "rain" ? 1 : 0, bare: snow || season === "winter" ? 1 : 0 };
 		const minutes = Number(slider ? slider.value : 720);
 		return { ...mood, lit: rgb(mood.lit), shade: rgb(mood.shade), ...piece.sky(minutes) };
 	};
@@ -330,6 +376,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		}
 		const blend = toward(TURN / 4.2, elapsed);
 		for (const key of ["lit", "shade", "light", "power", "dark"]) now[key] = mix(now[key], next[key], blend);
+		for (const key of ["snow", "rain", "bare"]) now[key] = mix(now[key], next[key], toward(SETTLE, elapsed));
 		for (const key of ["lean", "low"]) now[key] = mix(now[key], next[key], toward(140, elapsed));
 
 		const was = [glass.x, glass.y];
@@ -376,7 +423,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		const half = target(`${name}-half`, w, h);
 		const done = target(name, w, h);
 		gl.useProgram(blur.made);
-		put(gl, blur, { uFrom: 0, uSigma: Math.max(sigma, 0.05) });
+		put(gl, blur, { uFrom: 0, uSigma: Math.max(sigma, 0.05), uFar: piece.far ?? 1 });
 		for (const [read, write, x, y] of [[from, half, 1 / w, 0], [half, done, 0, 1 / h]]) {
 			bind(0, read.texture);
 			put(gl, blur, { uStep: [x, y] });
@@ -392,7 +439,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		const done = target("disc", Math.ceil(width / 2), Math.ceil(height / 2));
 		gl.useProgram(disc.made);
 		bind(0, from.texture);
-		put(gl, disc, { uFrom: 0, uStep: [1 / width, 1 / height], uRadius: [middle, far] });
+		put(gl, disc, { uFrom: 0, uStep: [1 / width, 1 / height], uRadius: [middle, far], uFar: piece.far ?? 1 });
 		into(done);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		return done;
@@ -404,7 +451,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		const angle = -now.lean;
 		const aim = [Math.sin(angle), -Math.cos(angle)];
 		const at = [home[0] + glass.x, home[1] + glass.y];
-		return { size, look, glass, aim, angle, at, home, low: now.low, reach: 1 + piece.stretch * now.low, half: piece.half(size), round };
+		return { size, look, glass, aim, angle, at, home, low: now.low, snow: now.snow, rain: now.rain, bare: now.bare, reach: 1 + piece.stretch * now.low, half: piece.half(size), round };
 	}
 
 	function draw() {
@@ -427,9 +474,14 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		const per = w / size.width;
 		const shared = {
 			uPanel: [size.width, size.height], uGlass: at.at, uAim: at.aim, uPane: at.home, uRound: size.round,
-			uHalf: at.half, uTime: clock, uStir: glass.stir, uLift: glass.lift, uMap: 2,
+			uHalf: at.half, uTime: clock, uStir: glass.stir, uLift: glass.lift, uMap: 2, uWater: 3,
 		};
 		if (parts.map) bind(2, parts.map);
+		if (parts.water) {
+			bind(3, parts.water);
+			const { wide, high } = piece.water;
+			if (at.rain > 0.004) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, wide, high, gl.RGBA, gl.FLOAT, piece.water.at(clock, size, at.home[1], at.reach, at.half));
+		}
 
 		const raw = target("raw", w, h);
 		into(raw);
@@ -442,7 +494,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		gl.useProgram(parts.rays.made);
 		gl.bindVertexArray(parts.grid.array);
 		put(gl, parts.rays, { ...shared, uGrid: piece.grid, uScale: per, uSpread: look.rainbow, ...piece.trace(at) });
-		gl.drawElementsInstanced(gl.TRIANGLES, parts.grid.count, gl.UNSIGNED_INT, 0, piece.copies);
+		gl.drawElementsInstanced(gl.TRIANGLES, parts.grid.count, gl.UNSIGNED_INT, 0, piece.copies(at));
 		gl.disable(gl.BLEND);
 		gl.blendEquation(gl.FUNC_ADD);
 		gl.bindVertexArray(plain);
@@ -462,7 +514,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		bind(1, halo.texture);
 		put(gl, parts.panel, {
 			...shared, uLight: 0, uHalo: 1, uYear: size.year, uScale: size.scale, uText: size.text, uReach: at.reach,
-			uSunlit: 1, uBloom: 0.36,
+			uSunlit: 1, uBloom: 0.36, uFar: piece.far ?? 1,
 			uLit: now.lit, uShade: now.shade, uTint: now.light, uPower: now.power * look.strength * (piece.power ?? 1) * mix(1, piece.night ?? 1, now.dark), uWindow: look.window,
 			uShadow: look.shadow, uCloth: look.cloth, uDark: now.dark, uFrame: motionOk && !piece.still ? frame++ : 0,
 			...piece.paint(at),
@@ -485,7 +537,7 @@ export function mountGlass({ canvas, copy, year, handle, piece }) {
 		}
 		timer = window.setTimeout(() => {
 			raf = requestAnimationFrame(tick);
-		}, 1000 / FPS - 8);
+		}, 1000 / (Math.max(now.snow, now.rain) > 0.01 ? FPS_FALLING : FPS) - 8);
 	}
 
 	function setRunning(again = false) {

@@ -1,43 +1,43 @@
 <div class="case-window{% if page.wallo_open %} is-open is-landed{% endif %}" {% unless page.wallo_open %}hidden{% endunless %} data-case-window data-case="wallo" data-case-path="/wallo.html" data-case-snapshot>
 	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="wallo-title" tabindex="-1">
-		<div class="case-window__scroll">
+		<div class="case-window__scroll" tabindex="-1">
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
-			{% include wallo.html %}
+			{% if page.wallo_open %}{% include wallo.html %}{% else %}<template data-case-rest>{% include wallo.html %}</template>{% endif %}
 		</div>
 	</div>
 </div>
 
 <div class="case-window{% if page.beam_open %} is-open is-landed{% endif %}" {% unless page.beam_open %}hidden{% endunless %} data-case-window data-case="beam" data-case-path="/beamer.html" data-case-snapshot>
 	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="beam-title" tabindex="-1">
-		<div class="case-window__scroll">
+		<div class="case-window__scroll" tabindex="-1">
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
-			{% include beam.html %}
+			{% if page.beam_open %}{% include beam.html %}{% else %}<template data-case-rest>{% include beam.html %}</template>{% endif %}
 		</div>
 	</div>
 </div>
 
 <div class="case-window{% if page.travel_open %} is-open is-landed{% endif %}" {% unless page.travel_open %}hidden{% endunless %} data-case-window data-case="travel">
 	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="travel-title" tabindex="-1">
-		<div class="case-window__scroll">
+		<div class="case-window__scroll" tabindex="-1">
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
-			{% include travel.html %}
+			{% if page.travel_open %}{% include travel.html %}{% else %}<template data-case-rest>{% include travel.html %}</template>{% endif %}
 		</div>
 	</div>
 </div>
 
 <div class="case-window{% if page.ds_open %} is-open is-landed{% endif %}" {% unless page.ds_open %}hidden{% endunless %} data-case-window data-case="design-system" data-case-path="/design-system/" data-case-home="/" data-case-gated>
 	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="ds-case-title" tabindex="-1">
-		<div class="case-window__scroll">
+		<div class="case-window__scroll" tabindex="-1">
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
-			{% include ds-case.html %}
+			<div data-case-locked="design-system"></div>
 		</div>
 	</div>
 </div>
@@ -45,27 +45,28 @@
 {% if page.split %}
 <div class="case-window{% if page.ae_open %} is-open is-landed{% endif %}" {% unless page.ae_open %}hidden{% endunless %} data-case-window data-case="adaptable" data-case-path="/adaptable/" data-case-home="/" data-case-gated>
 	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="ae-case-title" tabindex="-1">
-		<div class="case-window__scroll">
+		<div class="case-window__scroll" tabindex="-1">
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
-			{% include ae-case.html %}
+			<div data-case-locked="adaptable"></div>
 		</div>
 	</div>
 </div>
 
 <div class="case-window{% if page.checkout_open %} is-open is-landed{% endif %}" {% unless page.checkout_open %}hidden{% endunless %} data-case-window data-case="checkout" data-case-path="/checkout/" data-case-home="/" data-case-gated>
 	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="checkout-case-title" tabindex="-1">
-		<div class="case-window__scroll">
+		<div class="case-window__scroll" tabindex="-1">
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
-			{% include checkout-case.html %}
+			<div data-case-locked="checkout"></div>
 		</div>
 	</div>
 </div>
 {% endif %}
 
+<script src="/assets/javascripts/locked-case.js?v=1"></script>
 <script>
 (function () {
 	var windows = Array.prototype.slice.call(document.querySelectorAll("[data-case-window]"));
@@ -103,26 +104,38 @@
 		});
 	}
 
+	// On the part of the dialog that scrolls, so that Space and the arrow keys move it.
 	function focusDialog(win) {
-		var dialog = win.querySelector("[role=dialog]");
-		if (dialog) dialog.focus({ preventScroll: true });
+		var scroll = win.querySelector(".case-window__scroll");
+		if (scroll) scroll.focus({ preventScroll: true });
 	}
 
 	function keyOf(win) {
 		return win.getAttribute("data-case");
 	}
 
-	function gateStorageKey(key) {
-		return "case-gate:" + key;
+	function isGateUnlocked(win) {
+		return !win.hasAttribute("data-case-gated") || lockedCase.isUnlocked(keyOf(win));
 	}
 
-	function isGateUnlocked(win) {
-		if (!win.hasAttribute("data-case-gated")) return true;
-		try {
-			return sessionStorage.getItem(gateStorageKey(keyOf(win))) === "1";
-		} catch (e) {
-			return false;
-		}
+	// A case rests in a template, so that nothing in it loads with the page. It comes out when it is
+	// about to open.
+	function wake(win) {
+		var rest = win.querySelector("[data-case-rest]");
+		if (!rest) return;
+		rest.replaceWith(document.importNode(rest.content, true)); // a copy: a video that is moved out of a template has lost its source
+		playOnHover(win.querySelector(".wallo__story"));
+	}
+
+	// A locked case is not in the page at all until it is unlocked
+	function fill(win) {
+		if (win.hasAttribute("data-case-gated")) return lockedCase.restore(keyOf(win));
+		wake(win);
+		return Promise.resolve(true);
+	}
+
+	function goHome(win) {
+		if (onPath(win)) history.replaceState({ case: false }, "", homeOf(win));
 	}
 
 	function pathOf(win) {
@@ -224,6 +237,7 @@
 			if (other !== win && !other.hidden) hide(other);
 		});
 		var reopening = !win.hidden;
+		wake(win);
 		win._token = {};
 		win.classList.remove("is-closing");
 		if (!reopening) {
@@ -297,18 +311,24 @@
 			event.preventDefault();
 			open(win, false);
 		});
+
+		// A head start for its pictures, while the pointer is on the card
+		link.addEventListener("pointerenter", function (event) {
+			var win = document.querySelector('[data-case-window][data-case="' + link.getAttribute("data-case-open") + '"]');
+			if (win && event.pointerType === "mouse") wake(win);
+		});
 	});
 
 	document.addEventListener("case-gate:open", function (event) {
 		var key = event.detail && event.detail.case;
 		if (!key) return;
 		var win = document.querySelector('[data-case-window][data-case="' + key + '"]');
-		if (!win || !isGateUnlocked(win)) return;
-		open(win, false);
+		if (win && isGateUnlocked(win)) open(win, false);
 	});
 
 	windows.forEach(function (win) {
 		win.addEventListener("click", function (event) {
+			if (event.detail > 1) return; // the rest of a double click on the cover
 			if (event.target === win || event.target.closest("[data-case-close]")) close(win, false);
 		});
 	});
@@ -324,34 +344,41 @@
 	window.addEventListener("popstate", function () {
 		var match = windows.filter(onPath)[0];
 		if (match) {
-			if (!isGateUnlocked(match)) {
-				history.replaceState({ case: false }, "", homeOf(match));
-				return;
-			}
-			open(match, true);
+			fill(match).then(function (ok) {
+				if (!ok) goHome(match);
+				else if (onPath(match)) open(match, true);
+			}, function () { goHome(match); });
 		} else windows.forEach(function (win) {
 			if (!win.hidden) close(win, true);
 		});
 	});
 
+	// The page of a case comes with its window open
 	windows.forEach(function (win) {
 		if (win.hidden) return;
-		if (!isGateUnlocked(win)) {
+
+		function leave() {
 			hide(win);
 			setOpenClass(false);
 			setInert(false);
-			if (onPath(win)) history.replaceState({ case: false }, "", homeOf(win));
-			return;
+			goHome(win);
 		}
+
+		if (!isGateUnlocked(win)) return leave();
 		setOpenClass(true);
 		setInert(true);
-		if (keyOf(win) ==="wallo") startWallo(win);
-		else videos(win, true);
 		focusDialog(win);
+		fill(win).then(function (ok) {
+			if (!ok) return leave();
+			if (win.hidden) return;
+			if (keyOf(win) ==="wallo") startWallo(win);
+			else videos(win, true);
+		}, leave);
 	});
 
-	var story = document.querySelector(".wallo .wallo__story");
-	if (story && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+	// With a mouse, the clip under the pointer plays and the others go quiet
+	function playOnHover(story) {
+		if (!story || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
 		var hovered = null;
 
 		function motionOk() {
@@ -403,5 +430,6 @@
 			focusSection(null);
 		});
 	}
+	playOnHover(document.querySelector(".wallo__story"));
 })();
 </script>

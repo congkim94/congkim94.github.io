@@ -2,9 +2,10 @@
 # GitHub builds the site with the same Ruby as the live site; Cloudflare Pages only hosts the result.
 # The live site (congkim.com) is not touched: jekyll-pages.yml still publishes it from master.
 #
-# Needs two repository secrets (Settings → Secrets and variables → Actions):
+# Needs three repository secrets (Settings → Secrets and variables → Actions):
 #   CLOUDFLARE_ACCOUNT_ID
 #   CLOUDFLARE_API_TOKEN   with one permission: Account → Cloudflare Pages → Edit
+#   CASE_PASSWORD          the password of the locked case studies. Without it they stay locked for everyone.
 name: Preview pull request
 
 on:
@@ -56,6 +57,8 @@ jobs:
           node-version: 24
 
       - name: Build with Jekyll
+        env:
+          CASE_PASSWORD: ${{ secrets.CASE_PASSWORD }}
         run: |
           bundle exec jekyll build
           # Keep previews out of search results

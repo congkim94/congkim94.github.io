@@ -1,0 +1,47 @@
+// The styles of the rippled glass on the split homepage panel, and of the clock above it, from
+// _sass/_components/_home-v2.scss.
+
+// The glass itself is drawn on the canvas. This is the part you can hold, and the script
+// keeps it over the drawing.
+.home-split__glass {
+	position: absolute;
+	z-index: 2;
+	top: 0;
+	left: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: grab;
+	touch-action: none;
+	-webkit-tap-highlight-color: transparent;
+
+	&[hidden] {
+		display: none;
+	}
+
+	&:active {
+		cursor: grabbing;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: 4px;
+	}
+}
+
+// On .home-split__panel:
+	// Plain window light, only where the glass can't be drawn.
+	&.is-plain {
+		--window: color-mix(in srgb, var(--day-page) 91%, var(--day-warmth));
+		background-image: linear-gradient(104deg, transparent 22%, var(--window) 23.5% 62%, transparent 63.5% 66%, var(--window) 67.5% 84%, transparent 85.5%);
+	}
+
+.home-split__bar .day-scrub {
+	position: relative;
+	z-index: 1;
+}
+
+// The lit cloth is a shade deeper than the page, so the clock needs more ink.
+.home-split__bar .day-scrub__clock {
+	color: color-mix(in srgb, var(--day-clock) 60%, var(--day-ink));
+}

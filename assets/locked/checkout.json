@@ -1,0 +1,4 @@
+---
+locked: true
+---
+{% include checkout-case.html %}

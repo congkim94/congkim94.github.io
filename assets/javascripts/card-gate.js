@@ -1,47 +1,10 @@
 // Password unlock lives on the case-study cover. Locked tiles open an
 // inline field instead of sending the reader to a separate gate page.
 (function () {
-	var STORAGE_PREFIX = "case-gate:";
-
-	var tiles = document.querySelectorAll(".bento__tile--locked[data-gate]");
+	var tiles = document.querySelectorAll(".bento__tile--locked");
 	if (!tiles.length) return;
 
 	var openTile = null;
-
-	function sha256Hex(text) {
-		if (window.crypto && window.crypto.subtle) {
-			return window.crypto.subtle
-				.digest("SHA-256", new TextEncoder().encode(text))
-				.then(function (buffer) {
-					return Array.prototype.map
-						.call(new Uint8Array(buffer), function (byte) {
-							return byte.toString(16).padStart(2, "0");
-						})
-						.join("");
-				});
-		}
-		return Promise.reject(new Error("Web Crypto unavailable"));
-	}
-
-	function storageKey(caseKey) {
-		return STORAGE_PREFIX + caseKey;
-	}
-
-	function isCaseUnlocked(caseKey) {
-		if (!caseKey) return false;
-		try {
-			return sessionStorage.getItem(storageKey(caseKey)) === "1";
-		} catch (e) {
-			return false;
-		}
-	}
-
-	function markCaseUnlocked(caseKey) {
-		if (!caseKey) return;
-		try {
-			sessionStorage.setItem(storageKey(caseKey), "1");
-		} catch (e) {}
-	}
 
 	function openCase(caseKey) {
 		document.dispatchEvent(
@@ -100,53 +63,18 @@
 		if (ui.form) ui.form.classList.remove("is-wrong");
 	}
 
-	function unlockRedirect(pwd) {
-		return window.unlockCheckout(pwd).then(function (url) {
-			if (!url) return false;
-			window.location.href = url;
-			return true;
-		});
-	}
-
-	function verifyHash(pwd, file) {
-		return sha256Hex(pwd).then(function (hash) {
-			var url = "/" + hash + "/" + file;
-			return fetch(url, { credentials: "same-origin" }).then(function (response) {
-				return response.ok ? url : null;
-			});
-		});
-	}
-
-	function handOffPassword(pwd) {
-		try {
-			sessionStorage.setItem("case-gate-pass", pwd);
-		} catch (e) {}
-	}
-
-	function unlockHash(pwd, file) {
-		return verifyHash(pwd, file).then(function (url) {
-			if (!url) return false;
-			handOffPassword(pwd);
-			window.location.href = url;
-			return true;
-		});
-	}
-
 	function unlockCase(pwd, tile) {
 		var caseKey = tile.getAttribute("data-case-open");
-		var file = tile.getAttribute("data-gate-file") || "ae.html";
-		return verifyHash(pwd, file).then(function (url) {
-			if (!url || !caseKey) return false;
-			handOffPassword(pwd);
-			markCaseUnlocked(caseKey);
+		return lockedCase.unlock(caseKey, pwd).then(function (ok) {
+			if (!ok) return false;
 			closeGate(tile);
+			parts(tile).open.focus({ preventScroll: true }); // where the reader comes back to when the case closes
 			openCase(caseKey);
 			return true;
 		});
 	}
 
 	function submitGate(tile) {
-		var kind = tile.getAttribute("data-gate");
 		var ui = parts(tile);
 		if (!ui.input || !ui.form || ui.form.classList.contains("is-busy")) return;
 
@@ -159,18 +87,7 @@
 		ui.form.classList.add("is-busy");
 		clearWrong(tile);
 
-		var attempt;
-		if (kind === "checkout") {
-			attempt = unlockRedirect(pwd);
-		} else if (kind === "hash" && tile.getAttribute("data-case-open")) {
-			attempt = unlockCase(pwd, tile);
-		} else if (kind === "hash") {
-			attempt = unlockHash(pwd, tile.getAttribute("data-gate-file") || "ae.html");
-		} else {
-			attempt = Promise.resolve(false);
-		}
-
-		attempt
+		unlockCase(pwd, tile)
 			.then(function (ok) {
 				ui.form.classList.remove("is-busy");
 				if (!ok) setWrong(tile);
@@ -188,14 +105,14 @@
 		ui.open.addEventListener("click", function (event) {
 			event.preventDefault();
 			event.stopPropagation();
+			if (event.detail > 1) return; // a double click would open and close it
 			var caseKey = tile.getAttribute("data-case-open");
-			if (caseKey && isCaseUnlocked(caseKey)) {
-				closeGate(tile);
-				openCase(caseKey);
-				return;
-			}
-			if (tile.classList.contains("is-unlocking")) closeGate(tile);
-			else openGate(tile);
+			if (tile.classList.contains("is-unlocking")) return closeGate(tile);
+			if (!lockedCase.isUnlocked(caseKey)) return openGate(tile);
+			lockedCase.restore(caseKey).then(function (ok) {
+				if (ok) openCase(caseKey);
+				else openGate(tile);
+			}, function () { openGate(tile); });
 		});
 
 		ui.form.addEventListener("submit", function (event) {

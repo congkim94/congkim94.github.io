@@ -1,0 +1,18 @@
+// The form on the home page's hero or in the panel of the split version, drawn by home-bloom/bloom.js.
+
+.hero-bloom {
+	position: absolute;
+	z-index: 0;
+	top: 0;
+	left: 0;
+	display: block;
+	width: 100%;
+	height: 100svh;
+	min-height: 100%;
+	pointer-events: none;
+}
+
+// The panel is a tile among tiles, so that the form has a ground of its own.
+.home-split--bloom .home-split__panel {
+	background-color: var(--day-tile);
+}

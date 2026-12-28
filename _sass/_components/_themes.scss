@@ -1,0 +1,152 @@
+// The themes of the home page (_data/themes.yml). One colors the whole page, the case studies that open on
+// it, and the flame in the panel, which home-split-flame.js reads from here. The password pages have the
+// themes of home-day.js instead, which go by the time of day.
+
+// What things stand on: its color, the text on it, and the quieter text on it.
+$grounds: (
+	black: (#151514, #f4f1ea, #a8a39a),
+	charcoal: (#232323, #f4f1ea, #a8a39a),
+	graphite: (#2e2d2b, #f4f1ea, #bbb7ae),
+	umber: (#15100e, #faf0e4, #b7a392),
+	espresso: (#241b18, #faf0e4, #b7a392),
+	cocoa: (#30251f, #faf0e4, #c8b6a7),
+	cream: (#f7f3eb, #2a2520, #6d6257),
+	oat: (#ebe4d8, #2a2520, #6d6257),
+	linen: (#e9e1d4, #2a2520, #5c5349),
+	peach: (#f9dcc3, #2b1a10, #6b4529),
+	apricot: (#f2c49f, #2b1a10, #64401f),
+	apricot-light: (#f5ceac, #2b1a10, #64401f),
+	melon-pale: (#fbd9a8, #2b1a0a, #5f3f18),
+	melon: (#f6bd7d, #2b1a0a, #5f3f18),
+	melon-light: (#f8c78c, #2b1a0a, #5f3f18),
+	slate-dark: (#304259, #f4f7fb, #c3cfdf),
+	slate: (#415672, #f7f9fc, #e0e8f2),
+	slate-light: (#4b617e, #f7f9fc, #e3eaf4),
+	stone-dark: (#bab7b4, #1b1918, #302d2b),
+	stone: (#cdcac7, #1b1918, #45423f),
+	stone-light: (#d7d5d2, #1b1918, #4a4744),
+	chalk: (#f5f4f2, #1b1918, #64615e)
+);
+
+// page: under everything. panel: behind the words and the flame. cards: the projects, no more than a
+// step from the panel, so that they belong together. read and read-cards: a
+// case study, where the page's own are too dark to read on. gate: the same for the password box on a card.
+// trend: how much green or red there is in the results of the checkout study, where the usual is too weak.
+// flame: its smoke, the haze between that and the fire, and then hotter and hotter.
+$themes: (
+	pearl: (page: black, panel: charcoal, cards: graphite, flame: #4b5664 #78787e #aaa39b #ded5c7 #fffdf5),
+	ember: (page: umber, panel: espresso, cards: cocoa, flame: #3f5a7c #84667c #e9624e #f0b660 #fdfcb2),
+	"linen": (page: cream, panel: oat, cards: linen, flame: #b3c0cd #d0b3a6 #e58a62 #f6bd7c #fff4d8),
+	hearth: (page: peach, panel: apricot, cards: apricot-light, flame: #e6a683 #da8a66 #bf4f2b #ea8b4e #ffe3b2),
+	cocoa: (page: melon-pale, panel: melon, cards: melon-light, trend: 52%, flame: #cf9a6c #a06a48 #43261b #a9502c #fbbd78),
+	harbor: (page: slate-dark, panel: slate, cards: slate-light, trend: 42%, flame: #6f90bd #a68398 #e9624e #f0b660 #fdfcb2),
+	pumice: (page: stone-dark, panel: stone, cards: stone-light, read: stone-light, read-cards: stone, gate: chalk, trend: 50%, flame: #667896 #b39b95 #eed2bf #fbecda #fffdf5)
+);
+
+@mixin stand-on($name) {
+	$ground: map-get($grounds, $name);
+	--day-page: #{nth($ground, 1)};
+	--day-sky: #{nth($ground, 1)};
+	--day-ink: #{nth($ground, 2)};
+	--day-muted: #{nth($ground, 3)};
+	--day-clock: #{nth($ground, 3)};
+	color-scheme: if(lightness(nth($ground, 1)) > 50%, light, dark);
+}
+
+@mixin card($name) {
+	$ground: map-get($grounds, $name);
+	--day-tile: #{nth($ground, 1)};
+	--day-on-tile: #{nth($ground, 2)};
+	--day-on-tile-muted: #{nth($ground, 3)};
+}
+
+@mixin panel($name) {
+	$ground: map-get($grounds, $name);
+	--flame-room: #{nth($ground, 1)};
+	--flame-ink: #{nth($ground, 2)};
+}
+
+@mixin burn($flame) {
+	--flame-smoke: #{nth($flame, 1)};
+	--flame-haze: #{nth($flame, 2)};
+	--flame-hot: #{nth($flame, 3)};
+	--flame-gold: #{nth($flame, 4)};
+	--flame-white: #{nth($flame, 5)};
+}
+
+@function pick($theme, $key, $else) {
+	@return if(map-has-key($theme, $key), map-get($theme, $key), $else);
+}
+
+@each $name, $theme in $themes {
+	$read: pick($theme, read, map-get($theme, page));
+	$here: 'html[data-theme="#{$name}"]';
+
+	// Also on the dots of the switch, which show a theme that the page doesn't wear.
+	#{$here}:has(body.site-v2),
+	.theme-switch__dot[data-theme="#{$name}"] {
+		@include stand-on(map-get($theme, page));
+		@include card(map-get($theme, cards));
+		@include panel(map-get($theme, panel));
+		@include burn(map-get($theme, flame));
+		--day-still: 0;
+	}
+
+	@if map-has-key($theme, gate) {
+		#{$here} .bento__gate {
+			@include stand-on(map-get($theme, gate));
+		}
+
+		// And the veil over the card behind it takes the color of the card.
+		#{$here} .bento__tile--locked .bento__cover::after {
+			--day-page: var(--day-tile);
+		}
+	}
+
+	@if map-has-key($theme, trend) {
+		#{$here} :is(.checkout-case__lift, .checkout-case__drop) strong {
+			color: color-mix(in srgb, var(--checkout-trend) #{map-get($theme, trend)}, var(--day-ink));
+		}
+	}
+
+	#{$here} .case-window {
+		@include stand-on($read);
+		@include card(pick($theme, read-cards, map-get($theme, cards)));
+		--day-paper: color-mix(in srgb, var(--flame-smoke) 18%, var(--day-page));
+		--day-paper-b: color-mix(in srgb, var(--flame-smoke) 62%, var(--day-page));
+		--day-paper-d: color-mix(in srgb, var(--flame-smoke) 8%, var(--day-page));
+		--day-warmth: color-mix(in srgb, var(--flame-hot) 72%, var(--day-page));
+		--day-highlight: color-mix(in srgb, var(--flame-gold) 88%, var(--day-page));
+	}
+
+	// On a phone a case study is a sheet over the page, with a veil between them. In a dark theme the veil
+	// is darker, and a sheet as dark as the veil becomes as light as the panel, with what lies on it lighter still.
+	$dark: lightness(nth(map-get($grounds, $read), 1));
+
+	@if $dark < 50% {
+		@include phone {
+			#{$here} .case-window {
+				@if $dark < 15% {
+					@include stand-on(map-get($theme, panel));
+					--day-tile: color-mix(in srgb, var(--day-ink) 9%, var(--day-page));
+				}
+
+				&::before {
+					background: rgba(0, 0, 0, 0.74);
+				}
+			}
+		}
+	}
+}
+
+// Under everything else, so that no white shows where the page is pulled past its end. It takes this
+// much to outdo the plain white that pages without the home hero have (home-v2.scss).
+html[data-theme]:has(body.site-v2:not(.home-oval)),
+html[data-theme] body.site-v2:not(.home-oval) {
+	background-color: var(--day-page);
+}
+
+// On the tinted parts of the design system's map the muted text needs to be stronger.
+html[data-theme] body.site-v2 .ds :is(.ds-map__identity, .ds-map__library, .ds-map__pages) .type-body-sm {
+	color: color-mix(in srgb, var(--day-ink) 90%, var(--day-muted));
+}
