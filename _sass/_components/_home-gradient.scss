@@ -20,4 +20,21 @@
 	.home-split__year {
 		color: var(--day-ink);
 	}
+
+	// So many to choose from that the picker takes two rows or more: beside the panel, not over it.
+	@include min-width-from($screen-md1) {
+		.home-picker {
+			right: 12px;
+			left: 458px;
+			width: auto;
+			max-width: none;
+			transform: none;
+		}
+
+		.home-picker__group {
+			flex-wrap: wrap;
+			justify-content: center;
+			border-radius: 19px;
+		}
+	}
 }
