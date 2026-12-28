@@ -3,11 +3,11 @@
 //
 // A set with one that has been chosen shows that one. Add ?explore to the address for the picker with
 // all the others.
-import { mountGradient } from "./home-gradient/gradient.js?v=3";
+import { mountGradient } from "./home-gradient/gradient.js?v=4";
 import { showPicker, asked } from "./home-picker.js?v=2";
 
 const panel = document.querySelector(".home-split__panel");
-const { default: set } = await (panel.dataset.gradient === "ember" ? import("./home-gradient/ember.js?v=4") : import("./home-gradient/dawn.js?v=1"));
+const { default: set } = await (panel.dataset.gradient === "ember" ? import("./home-gradient/ember.js?v=5") : import("./home-gradient/dawn.js?v=1"));
 const gradient = mountGradient({ canvas: panel.querySelector(".home-split__shader"), words: panel.querySelector(".home-split__copy"), set });
 
 if (gradient) {

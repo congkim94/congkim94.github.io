@@ -11,7 +11,9 @@
 // least is how tall it is drawn at the least, px. With less room its foot is cut off, not squashed.
 
 const WIDE = 20, HIGH = 40; // cells of the stirring
-const DOTS = [1.5, 1, 0.75]; // the most dots to a pixel. Nothing in it is sharp
+// The most dots to a pixel. Nothing in it is sharp. Each dot covers a whole number of the screen's own,
+// or the grain would show lines where the two fall in and out of step.
+const DOTS = [2, 1, 0.5];
 const TOO_SLOW = 24; // frames a second
 
 const QUAD = `#version 300 es
@@ -32,18 +34,34 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
 }
 float soft(vec2 p) { return noise(p) + 0.5 * noise(p * 1.9 + 5.0) - 0.75; }
+// Chance without a pattern, for the grain (PCG). hash() repeats itself, which shows as rows and columns.
+float chance(ivec2 p) {
+	uvec2 v = uvec2(p) * 1664525u + 1013904223u;
+	v.x += v.y * 1664525u; v.y += v.x * 1664525u;
+	v ^= v >> 16u;
+	v.x += v.y * 1664525u; v.y += v.x * 1664525u;
+	v ^= v >> 16u;
+	return float(v.x >> 8u) / 16777216.0;
+}
+// The stirring between its cells, along a curve. Straight lines from cell to cell would leave creases.
+vec2 stirred(vec2 uv) {
+	vec2 cells = vec2(textureSize(uStir, 0)), q = uv * cells - 0.5, i = floor(q), f = q - i;
+	vec2 a = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, b = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, d = f * f * f / 6.0, c = 1.0 - a - b - d;
+	vec2 low = (i - 0.5 + b / (a + b)) / cells, high = (i + 1.5 + d / (c + d)) / cells, much = a + b;
+	return mix(mix(texture(uStir, high).xy, texture(uStir, vec2(low.x, high.y)).xy, much.x), mix(texture(uStir, vec2(high.x, low.y)).xy, texture(uStir, low).xy, much.x), much.y);
+}
 ${set.helpers || ""}
 void main() {
 	vec2 px = vec2(vUv.x, 1.0 - vUv.y) * uSize;
-	vec2 stir = texture(uStir, vec2(vUv.x, 1.0 - vUv.y)).xy;
-	px -= stir;
+	px -= stirred(vec2(vUv.x, 1.0 - vUv.y));
 	float tall = uTall, T = uTime;
 	vec2 p = vec2(px.x / uSize.x * 2.0 - 1.0, (px.y - uTop) / tall), at = uAt;
 ${set.paint(move)}
 	c = mix(${set.parts[0]}, c, uShown);
-	// Grain, coarser than the dots, and strongest in the middle tones.
-	vec2 g = vec2(vUv.x, 1.0 - vUv.y) * uSize * 1.15;
-	float grain = 0.6 * hash(floor(g)) + 0.4 * noise(g * 0.9 + 31.0) - 0.5, tone = dot(c, vec3(0.3, 0.59, 0.11));
+	// Grain, dot by dot with a little of its neighbors in each, and strongest in the middle tones.
+	ivec2 g = ivec2(gl_FragCoord.xy);
+	float own = chance(g), around = own + chance(g + ivec2(1, 0)) + chance(g + ivec2(0, 1)) + chance(g + ivec2(1, 1));
+	float grain = 0.57 * own + 0.0725 * around - 0.43, tone = dot(c, vec3(0.3, 0.59, 0.11));
 	c += grain * mix(${set.grain[0].toFixed(3)}, ${set.grain[1].toFixed(3)}, smoothstep(0.02, 0.35, tone) * smoothstep(1.15, 0.45, tone));
 	color = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
@@ -86,7 +104,7 @@ export function mountGradient({ canvas, words, set }) {
 	const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
 	if (!gl) return null;
 	gl.bindVertexArray(gl.createVertexArray());
-	const programs = {}, stirred = new Float32Array(WIDE * HIGH * 2), before = new Float32Array(WIDE * HIGH * 2), texture = gl.createTexture();
+	const panel = canvas.parentElement, programs = {}, stirred = new Float32Array(WIDE * HIGH * 2), before = new Float32Array(WIDE * HIGH * 2), texture = gl.createTexture();
 	gl.bindTexture(gl.TEXTURE_2D, texture);
 	for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
 
@@ -95,10 +113,11 @@ export function mountGradient({ canvas, words, set }) {
 	let light = null, speed = [0, 0], held = null, grip = 0, press = 0, pressed = false, was = null;
 
 	function measure() {
-		const width = canvas.clientWidth, height = canvas.clientHeight;
+		const { clientWidth: width, clientHeight: height } = panel;
 		if (!width || !height) return;
-		const dots = Math.min(window.devicePixelRatio || 1, DOTS[step]), w = Math.round(width * dots), h = Math.round(height * dots);
+		const screen = window.devicePixelRatio || 1, dots = screen / Math.ceil(screen / DOTS[step]), w = Math.ceil(width * dots), h = Math.ceil(height * dots);
 		if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+		Object.assign(canvas.style, { width: `${w / dots}px`, height: `${h / dots}px` }); // up to a dot past the panel's edge, to stay in step
 		size = { width, height, top: words.offsetTop + words.offsetHeight }; // by its offset, which holds while it is still sliding into place
 		size.tall = Math.max(height - size.top, set.least || 0);
 		draw(0);
@@ -182,7 +201,7 @@ export function mountGradient({ canvas, words, set }) {
 		if (moving && visible && !document.hidden) raf = requestAnimationFrame(tick);
 		else draw(1);
 	}
-	new ResizeObserver(measure).observe(canvas);
+	new ResizeObserver(measure).observe(panel);
 	new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); }).observe(canvas);
 	document.addEventListener("visibilitychange", run);
 	const hold = (event) => {
