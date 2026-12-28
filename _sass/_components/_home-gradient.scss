@@ -25,8 +25,8 @@
 	// under it. What the words leave is for the flame, about 400px at the most and 165px at the least.
 	@include phone {
 		.home-split__panel {
-			min-height: #{"min(100vh - 112px, 720px)"};
-			min-height: #{"min(100svh - 112px, 720px)"};
+			min-height: #{"min(100vh - 132px, 720px)"};
+			min-height: #{"min(100svh - 132px, 720px)"};
 		}
 
 		.home-split__copy {
@@ -35,10 +35,6 @@
 
 		.home-split__foot {
 			height: 118px;
-		}
-
-		.home-split__work {
-			margin-top: 12px;
 		}
 	}
 
