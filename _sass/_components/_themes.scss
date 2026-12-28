@@ -23,9 +23,11 @@ $grounds: (
 	slate-dark: (#304259, #f4f7fb, #c3cfdf),
 	slate: (#415672, #f7f9fc, #e0e8f2),
 	slate-light: (#4b617e, #f7f9fc, #e3eaf4),
-	stone-dark: (#a1998e, #1a1714, #2b2621),
-	stone: (#b4ab9f, #1a1714, #3a342e),
-	stone-light: (#beb6aa, #1a1714, #423c35)
+	stone-dark: (#aeaba8, #1b1918, #302d2b),
+	stone: (#c1bebb, #1b1918, #45423f),
+	stone-light: (#cccac7, #1b1918, #4a4744),
+	chalk: (#f5f4f2, #1b1918, #64615e),
+	chalk-dark: (#e4e2df, #1b1918, #56534f)
 );
 
 // page: under everything. panel: behind the words and the flame. cards: the projects, no more than a
@@ -39,7 +41,7 @@ $themes: (
 	hearth: (page: peach, panel: apricot, cards: apricot-light, read: cream, read-cards: linen, flame: #e6a683 #da8a66 #bf4f2b #ea8b4e #ffe3b2),
 	cocoa: (page: melon-pale, panel: melon, cards: melon-light, read: cream, read-cards: linen, flame: #cf9a6c #a06a48 #43261b #a9502c #fbbd78),
 	harbor: (page: slate-dark, panel: slate, cards: slate-light, read: ink-blue, read-cards: slate, flame: #6f90bd #a68398 #e9624e #f0b660 #fdfcb2),
-	pumice: (page: stone-dark, panel: stone, cards: stone-light, read: cream, read-cards: linen, flame: #76869c #a9a19c #dcd4c9 #f1ebe0 #fffefa)
+	pumice: (page: stone-dark, panel: stone, cards: stone-light, read: chalk, read-cards: chalk-dark, flame: #667896 #b39b95 #eed2bf #fbecda #fffdf5)
 );
 
 @mixin stand-on($name) {
