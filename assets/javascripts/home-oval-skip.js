@@ -18,36 +18,20 @@ let hintArmTimer = 0;
 
 function release(el) {
 	el.style.opacity = "";
-	el.style.scale = "";
 	el.style.filter = "";
 }
 
-function fadeIn(el, opacity, scale, filter) {
-	const isGlow = el.classList.contains("hero-oval__stage");
-	// The oval's 30px blur is the glow itself. Leave it alone; the fade
-	// was replacing it and the soft edge only came back when the fade ended.
-	const blurMatch = isGlow ? null : /blur\(([\d.]+)px\)/.exec(filter || "");
+function fadeIn(el, opacity, filter) {
+	const blurMatch = /blur\(([\d.]+)px\)/.exec(filter || "");
 	const blur = blurMatch ? Number(blurMatch[1]) : 0;
-	const glowScale = isGlow && scale && scale !== "none" ? scale : "";
-	const settled = Number(opacity) >= 0.99 && blur < 0.5 && (!glowScale || Number(glowScale) >= 0.99);
 
-	if (settled) {
+	if (Number(opacity) >= 0.99 && blur < 0.5) {
 		release(el);
 		return;
 	}
 
-	const from = { opacity: Number(opacity) };
-	const to = { opacity: 1 };
-	if (!isGlow) {
-		from.filter = `blur(${blur}px)`;
-		to.filter = "blur(0px)";
-	}
-	if (glowScale) {
-		from.scale = glowScale;
-		to.scale = 1;
-	}
-
-	const anim = el.animate([from, to], {
+	const from = { opacity: Number(opacity), filter: `blur(${blur}px)` };
+	const anim = el.animate([from, { opacity: 1, filter: "blur(0px)" }], {
 		duration: SKIP_FADE_MS,
 		easing: "cubic-bezier(0.22, 1, 0.36, 1)",
 		fill: "forwards",
@@ -63,7 +47,6 @@ function reveal() {
 
 	const nodes = [
 		...document.querySelectorAll(".hero-v2__char"),
-		document.querySelector(".hero-oval__stage"),
 		document.querySelector("header.site-nav"),
 		document.querySelector("#my-work"),
 		document.querySelector(".footer-v2"),
@@ -73,7 +56,7 @@ function reveal() {
 	// then hold them so the fade starts where the animation left off.
 	const held = nodes.map((el) => {
 		const style = getComputedStyle(el);
-		return { el, opacity: style.opacity, scale: style.scale, filter: style.filter };
+		return { el, opacity: style.opacity, filter: style.filter };
 	});
 
 	const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -88,11 +71,10 @@ function reveal() {
 
 	if (reduceMotion) return;
 
-	held.forEach(({ el, opacity, scale, filter }) => {
+	held.forEach(({ el, opacity, filter }) => {
 		el.style.opacity = opacity;
-		if (el.classList.contains("hero-oval__stage") && scale && scale !== "none") el.style.scale = scale;
-		if (!el.classList.contains("hero-oval__stage") && filter && filter !== "none") el.style.filter = filter;
-		fadeIn(el, opacity, scale, filter);
+		if (filter && filter !== "none") el.style.filter = filter;
+		fadeIn(el, opacity, filter);
 	});
 }
 
@@ -125,12 +107,8 @@ if (root.classList.contains("oval-landing") && button && cursor) {
 	document.body.append(cursor);
 	setChromeInert(true);
 
-	const glow = new Image();
-	glow.src = "/assets/images/home-v2/oval-glow-fallback.png?v=1";
-
 	const ready = Promise.all([
 		document.fonts.ready.catch(() => {}),
-		whenDecoded(glow),
 		...[...document.querySelectorAll(".bento img:not([loading='lazy'])")].map(whenDecoded),
 	]);
 

@@ -1,0 +1,13 @@
+// The form on the home page's hero, drawn by home-bloom/bloom.js.
+
+.hero-bloom {
+	position: absolute;
+	z-index: 0;
+	top: 0;
+	left: 0;
+	display: block;
+	width: 100%;
+	height: 100svh;
+	min-height: 100%;
+	pointer-events: none;
+}
