@@ -16,6 +16,9 @@ $grounds: (
 	peach: (#f9dcc3, #2b1a10, #6b4529),
 	apricot: (#f2c49f, #2b1a10, #64401f),
 	apricot-light: (#f5ceac, #2b1a10, #64401f),
+	melon-pale: (#fbd9a8, #2b1a0a, #5f3f18),
+	melon: (#f6bd7d, #2b1a0a, #5f3f18),
+	melon-light: (#f8c78c, #2b1a0a, #5f3f18),
 	ink-blue: (#1e2a3c, #f1f4f8, #a9b7ca),
 	slate-dark: (#304259, #f4f7fb, #c3cfdf),
 	slate: (#415672, #f7f9fc, #e0e8f2),
@@ -34,6 +37,7 @@ $themes: (
 	ember: (page: umber, panel: espresso, cards: cocoa, flame: #3f5a7c #84667c #e9624e #f0b660 #fdfcb2),
 	"linen": (page: cream, panel: oat, cards: linen, flame: #b3c0cd #d0b3a6 #e58a62 #f6bd7c #fff4d8),
 	hearth: (page: peach, panel: apricot, cards: apricot-light, read: cream, read-cards: linen, flame: #e6a683 #da8a66 #bf4f2b #ea8b4e #ffe3b2),
+	cocoa: (page: melon-pale, panel: melon, cards: melon-light, read: cream, read-cards: linen, flame: #cf9a6c #a06a48 #43261b #a9502c #fbbd78),
 	harbor: (page: slate-dark, panel: slate, cards: slate-light, read: ink-blue, read-cards: slate, flame: #6f90bd #a68398 #e9624e #f0b660 #fdfcb2),
 	pumice: (page: stone-dark, panel: stone, cards: stone-light, read: cream, read-cards: linen, flame: #76869c #a9a19c #dcd4c9 #f1ebe0 #fffefa)
 );
