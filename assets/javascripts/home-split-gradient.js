@@ -7,7 +7,7 @@ import { mountGradient } from "./home-gradient/gradient.js?v=12";
 import { showPicker, asked } from "./home-picker.js?v=5";
 
 const panel = document.querySelector(".home-split__panel"), root = document.documentElement;
-const { default: set } = await (panel.dataset.gradient === "ember" ? import("./home-gradient/ember.js?v=9") : import("./home-gradient/dawn.js?v=1"));
+const { default: set } = await (panel.dataset.gradient === "ember" ? import("./home-gradient/ember.js?v=10") : import("./home-gradient/dawn.js?v=1"));
 const gradient = mountGradient({ canvas: panel.querySelector(".home-split__shader"), words: panel.querySelector(".home-split__copy"), set });
 
 if (gradient) {
