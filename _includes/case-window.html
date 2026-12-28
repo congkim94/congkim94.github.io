@@ -1,6 +1,6 @@
 <div class="case-window{% if page.wallo_open %} is-open is-landed{% endif %}" {% unless page.wallo_open %}hidden{% endunless %} data-case-window data-case="wallo" data-case-path="/wallo.html" data-case-snapshot>
 	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="wallo-title" tabindex="-1">
-		<div class="case-window__scroll">
+		<div class="case-window__scroll" tabindex="-1">
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
@@ -11,7 +11,7 @@
 
 <div class="case-window{% if page.beam_open %} is-open is-landed{% endif %}" {% unless page.beam_open %}hidden{% endunless %} data-case-window data-case="beam" data-case-path="/beamer.html" data-case-snapshot>
 	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="beam-title" tabindex="-1">
-		<div class="case-window__scroll">
+		<div class="case-window__scroll" tabindex="-1">
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
@@ -22,7 +22,7 @@
 
 <div class="case-window{% if page.travel_open %} is-open is-landed{% endif %}" {% unless page.travel_open %}hidden{% endunless %} data-case-window data-case="travel">
 	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="travel-title" tabindex="-1">
-		<div class="case-window__scroll">
+		<div class="case-window__scroll" tabindex="-1">
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
@@ -33,7 +33,7 @@
 
 <div class="case-window{% if page.ds_open %} is-open is-landed{% endif %}" {% unless page.ds_open %}hidden{% endunless %} data-case-window data-case="design-system" data-case-path="/design-system/" data-case-home="/" data-case-gated>
 	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="ds-case-title" tabindex="-1">
-		<div class="case-window__scroll">
+		<div class="case-window__scroll" tabindex="-1">
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
@@ -45,7 +45,7 @@
 {% if page.split %}
 <div class="case-window{% if page.ae_open %} is-open is-landed{% endif %}" {% unless page.ae_open %}hidden{% endunless %} data-case-window data-case="adaptable" data-case-path="/adaptable/" data-case-home="/" data-case-gated>
 	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="ae-case-title" tabindex="-1">
-		<div class="case-window__scroll">
+		<div class="case-window__scroll" tabindex="-1">
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
@@ -56,7 +56,7 @@
 
 <div class="case-window{% if page.checkout_open %} is-open is-landed{% endif %}" {% unless page.checkout_open %}hidden{% endunless %} data-case-window data-case="checkout" data-case-path="/checkout/" data-case-home="/" data-case-gated>
 	<div class="case-window__frame" role="dialog" aria-modal="true" aria-labelledby="checkout-case-title" tabindex="-1">
-		<div class="case-window__scroll">
+		<div class="case-window__scroll" tabindex="-1">
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
@@ -103,9 +103,10 @@
 		});
 	}
 
+	// On the part of the dialog that scrolls, so that Space and the arrow keys move it.
 	function focusDialog(win) {
-		var dialog = win.querySelector("[role=dialog]");
-		if (dialog) dialog.focus({ preventScroll: true });
+		var scroll = win.querySelector(".case-window__scroll");
+		if (scroll) scroll.focus({ preventScroll: true });
 	}
 
 	function keyOf(win) {
@@ -309,6 +310,7 @@
 
 	windows.forEach(function (win) {
 		win.addEventListener("click", function (event) {
+			if (event.detail > 1) return; // the rest of a double click on the cover
 			if (event.target === win || event.target.closest("[data-case-close]")) close(win, false);
 		});
 	});

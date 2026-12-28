@@ -140,6 +140,7 @@
 			handOffPassword(pwd);
 			markCaseUnlocked(caseKey);
 			closeGate(tile);
+			parts(tile).open.focus({ preventScroll: true }); // where the reader comes back to when the case closes
 			openCase(caseKey);
 			return true;
 		});
@@ -188,6 +189,7 @@
 		ui.open.addEventListener("click", function (event) {
 			event.preventDefault();
 			event.stopPropagation();
+			if (event.detail > 1) return; // a double click would open and close it
 			var caseKey = tile.getAttribute("data-case-open");
 			if (caseKey && isCaseUnlocked(caseKey)) {
 				closeGate(tile);

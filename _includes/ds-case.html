@@ -166,12 +166,14 @@
 					function place(el) {
 						var origin = stage.getBoundingClientRect();
 						var box = el.getBoundingClientRect();
+						// The case window grows as it opens, and the boxes are as small as it is by then.
+						var scale = origin.width / stage.offsetWidth || 1;
 						return {
-							x: box.left - origin.left,
-							y: box.top - origin.top,
-							w: box.width,
-							h: box.height,
-							b: box.bottom - origin.top
+							x: (box.left - origin.left) / scale,
+							y: (box.top - origin.top) / scale,
+							w: box.width / scale,
+							h: box.height / scale,
+							b: (box.bottom - origin.top) / scale
 						};
 					}
 
