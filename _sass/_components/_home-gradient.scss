@@ -21,10 +21,24 @@
 		color: var(--day-ink);
 	}
 
-	// Room for the flame to stand as tall for its width as it does beside the projects.
+	// On a phone the panel fills the screen but for the first project, which shows 88px of its card
+	// under it. What the words leave is for the flame, about 400px at the most and 165px at the least.
 	@include phone {
+		.home-split__panel {
+			min-height: #{"min(100vh - 112px, 720px)"};
+			min-height: #{"min(100svh - 112px, 720px)"};
+		}
+
+		.home-split__copy {
+			margin-top: 0;
+		}
+
 		.home-split__foot {
-			height: 368px;
+			height: 118px;
+		}
+
+		.home-split__work {
+			margin-top: 12px;
 		}
 	}
 

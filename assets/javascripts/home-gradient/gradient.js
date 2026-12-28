@@ -8,6 +8,7 @@
 // paint(move) sets c, the color of a place, from
 // p: the place, x from -1 to 1 across the panel, y from 0 under the words to 1 at the bottom.
 // at: where the light is led to, in the same terms. T: the time.
+// least is how tall it is drawn at the least, px. With less room its foot is cut off, not squashed.
 
 const WIDE = 20, HIGH = 40; // cells of the stirring
 const DOTS = [1.5, 1, 0.75]; // the most dots to a pixel. Nothing in it is sharp
@@ -21,7 +22,7 @@ const PICTURE = (set, move) => `#version 300 es
 precision highp float;
 uniform sampler2D uStir;
 uniform vec2 uSize, uAt;
-uniform float uTop, uTime, uPress, uShown; // uTop: where the words end, px
+uniform float uTop, uTall, uTime, uPress, uShown; // uTop: where the words end, px
 uniform vec3 ${set.parts.join(", ")};
 in vec2 vUv;
 out vec4 color;
@@ -36,7 +37,7 @@ void main() {
 	vec2 px = vec2(vUv.x, 1.0 - vUv.y) * uSize;
 	vec2 stir = texture(uStir, vec2(vUv.x, 1.0 - vUv.y)).xy;
 	px -= stir;
-	float tall = uSize.y - uTop, T = uTime;
+	float tall = uTall, T = uTime;
 	vec2 p = vec2(px.x / uSize.x * 2.0 - 1.0, (px.y - uTop) / tall), at = uAt;
 ${set.paint(move)}
 	c = mix(${set.parts[0]}, c, uShown);
@@ -99,10 +100,11 @@ export function mountGradient({ canvas, words, set }) {
 		const dots = Math.min(window.devicePixelRatio || 1, DOTS[step]), w = Math.round(width * dots), h = Math.round(height * dots);
 		if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
 		size = { width, height, top: words.offsetTop + words.offsetHeight }; // by its offset, which holds while it is still sliding into place
+		size.tall = Math.max(height - size.top, set.least || 0);
 		draw(0);
 	}
 	// From px in the panel to the terms of the gradients, and no higher than the light may go.
-	const place = ([x, y]) => [Math.min(Math.max((x / size.width) * 2 - 1, -0.95), 0.95), Math.min(Math.max((y - size.top) / (size.height - size.top), set.reach[0]), set.reach[1])];
+	const place = ([x, y]) => [Math.min(Math.max((x / size.width) * 2 - 1, -0.95), 0.95), Math.min(Math.max((y - size.top) / size.tall, set.reach[0]), set.reach[1])];
 
 	// What the pointer drags along, and how it runs back.
 	function stir(elapsed) {
@@ -143,7 +145,7 @@ export function mountGradient({ canvas, words, set }) {
 		gl.bindTexture(gl.TEXTURE_2D, texture);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, WIDE, HIGH, 0, gl.RG, gl.FLOAT, stirred);
 		gl.viewport(0, 0, canvas.width, canvas.height);
-		const values = { uStir: 0, uSize: [size.width, size.height], uAt: light, uTop: size.top, uTime: clock, uPress: press, uShown: ease(since / 2.2) };
+		const values = { uStir: 0, uSize: [size.width, size.height], uAt: light, uTop: size.top, uTall: size.tall, uTime: clock, uPress: press, uShown: ease(since / 2.2) };
 		set.parts.forEach((part, i) => { values[part] = tones[i]; });
 		put(gl, programs[move], values);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
