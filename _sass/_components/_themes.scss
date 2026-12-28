@@ -13,35 +13,48 @@ $grounds: (
 	cream: (#f7f3eb, #2a2520, #6d6257),
 	oat: (#ebe4d8, #2a2520, #6d6257),
 	linen: (#e9e1d4, #2a2520, #5c5349),
-	stone: (#a59d92, #1a1714, #2f2a25),
-	pumice: (#bdb5a9, #1a1714, #423c35),
-	apricot: (#f3c8a2, #2b1a10, #6b4529),
-	butter: (#f8e2a0, #2a200c, #6b5722),
-	marigold: (#f0b04e, #241804, #4d3509),
-	coral: (#ea634c, #1c0a06, #330f07),
-	salmon: (#f58468, #1f0b06, #471b0f),
-	brick: (#a63624, #fff3e8, #fbdccd),
+	peach: (#f9dcc3, #2b1a10, #6b4529),
+	apricot: (#f2c49f, #2b1a10, #64401f),
+	apricot-light: (#f5ceac, #2b1a10, #64401f),
+	marigold-dark: (#dc9b37, #241804, #402b06),
+	marigold: (#f0b452, #241804, #4d3509),
+	marigold-light: (#f3ba5e, #241804, #4d3509),
+	coral: (#e55d46, #1c0a06, #330f07),
+	salmon: (#ee785d, #1f0b06, #471b0f),
+	salmon-light: (#f28268, #1f0b06, #471b0f),
+	brick-dark: (#84281a, #fff3e8, #f6cdbd),
+	brick: (#a63624, #fff3e8, #fde6da),
+	brick-light: (#b0402e, #fff3e8, #fde8dd),
 	ink-blue: (#1e2a3c, #f1f4f8, #a9b7ca),
-	slate: (#3b5069, #f4f7fb, #ced9e7),
-	dusk-blue: (#4c627e, #f7f9fc, #e0e8f2),
-	sky: (#b4c4d6, #1a222d, #3e4b5b)
+	slate-dark: (#304259, #f4f7fb, #c3cfdf),
+	slate: (#415672, #f7f9fc, #e0e8f2),
+	slate-light: (#4b617e, #f7f9fc, #e3eaf4),
+	stone-dark: (#a1998e, #1a1714, #2b2621),
+	stone: (#b4ab9f, #1a1714, #3a342e),
+	stone-light: (#beb6aa, #1a1714, #423c35),
+	shell: (#fbf3e7, #2a2018, #6d5a48),
+	sand: (#efdac0, #2a2018, #5f4a37),
+	sand-pink: (#f1d3bd, #2a2018, #5f4a37),
+	sand-gold: (#f2dcbb, #2a2018, #5f4a37),
+	sand-gray: (#ebdac6, #2a2018, #5f4a37),
+	sand-light: (#f4e2cb, #2a2018, #5f4a37)
 );
 
 // page: under everything. panel: behind the words and the flame. cards: the projects, one ground for
-// all or one for each. read: under a case study, where the page's own would be too much to read on.
+// all or one for each, and no more than a step from the panel, so that they belong together. read: under a case study, where the page's own would be too much to read on.
 // flame: its smoke, the haze between that and the fire, and then hotter and hotter.
 $themes: (
 	pearl: (page: black, panel: charcoal, cards: graphite, flame: #4b5664 #78787e #aaa39b #ded5c7 #fffdf5),
 	ember: (page: umber, panel: espresso, cards: cocoa, flame: #3f5a7c #84667c #e9624e #f0b660 #fdfcb2),
 	"linen": (page: cream, panel: oat, cards: linen, flame: #b3c0cd #d0b3a6 #e58a62 #f6bd7c #fff4d8),
-	hearth: (page: cream, panel: espresso, cards: apricot, read-cards: linen, flame: #3f5a7c #84667c #e9624e #f0b660 #fdfcb2),
-	kiln: (page: cream, panel: brick, cards: linen, flame: #6c4274 #c0503f #ee7a48 #f8bd6c #fffbd6),
-	marigold: (page: butter, panel: charcoal, cards: marigold, read: cream, read-cards: linen, flame: #4b5a70 #8d7566 #ea8a2f #f7c35c #fffbd0),
-	harbor: (page: slate, panel: ink-blue, cards: dusk-blue, read: ink-blue, read-cards: slate, flame: #46699c #937a94 #e9624e #f0b660 #fdfcb2),
-	tangerine: (page: coral, panel: oat, cards: salmon, read: cream, read-cards: linen, flame: #a9bdd4 #dba697 #ea634c #f59a5f #ffe3a6),
-	soot: (page: cream, panel: oat, cards: graphite, read-cards: linen, flame: #aab6c3 #98938f #55504c #2b2927 #0f0e0e),
-	pumice: (page: stone, panel: charcoal, cards: pumice, read: cream, read-cards: linen, flame: #4b5664 #78787e #aaa39b #ded5c7 #fffdf5),
-	mosaic: (page: black, panel: charcoal, cards: marigold coral sky pumice dusk-blue apricot, read-cards: graphite, flame: #4b5664 #78787e #aaa39b #ded5c7 #fffdf5)
+	hearth: (page: peach, panel: apricot, cards: apricot-light, read: cream, read-cards: linen, flame: #9aa6bd #d59a90 #e9624e #f79a55 #fff3bd),
+	tangerine: (page: coral, panel: salmon, cards: salmon-light, read: cream, read-cards: linen, flame: #b9607f #ee8064 #fba45c #ffd283 #fffce4),
+	kiln: (page: brick-dark, panel: brick, cards: brick-light, read: cream, read-cards: linen, flame: #6c4274 #c0503f #ee7a48 #f8bd6c #fffbd6),
+	marigold: (page: marigold-dark, panel: marigold, cards: marigold-light, read: cream, read-cards: linen, flame: #d59a78 #e58a4c #df4f30 #f47d42 #fff0bb),
+	harbor: (page: slate-dark, panel: slate, cards: slate-light, read: ink-blue, read-cards: slate, flame: #6f90bd #a68398 #e9624e #f0b660 #fdfcb2),
+	pumice: (page: stone-dark, panel: stone, cards: stone-light, read: cream, read-cards: linen, flame: #76869c #a9a19c #dcd4c9 #f1ebe0 #fffefa),
+	soot: (page: cream, panel: oat, cards: linen, flame: #aab6c3 #98938f #55504c #2b2927 #0f0e0e),
+	dune: (page: shell, panel: sand, cards: sand-pink sand-gold sand-gray sand-light sand-gold sand-pink, read-cards: linen, flame: #a9b8cb #d3ab9c #e2795a #f3b473 #fff6da)
 );
 
 @mixin stand-on($name) {
