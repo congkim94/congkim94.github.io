@@ -1,5 +1,8 @@
 # Build and deploy with Jekyll 4 (GitHub default Pages image still uses Jekyll 3).
 # In the repo: Settings → Pages → Build and deployment → Source: GitHub Actions.
+#
+# Needs the repository secret CASE_PASSWORD (Settings → Secrets and variables → Actions): the password
+# of the locked case studies. The build encrypts them with it (_plugins/locked_cases.rb).
 name: Deploy Jekyll with GitHub Pages
 
 on:
@@ -21,6 +24,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Check that there is a password for the locked case studies
+        env:
+          CASE_PASSWORD: ${{ secrets.CASE_PASSWORD }}
+        run: |
+          if [ -z "$CASE_PASSWORD" ]; then
+            echo "::error::Add the CASE_PASSWORD repository secret, then re-run this job. Without it nobody could open the locked case studies."
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -38,6 +50,7 @@ jobs:
         run: bundle exec jekyll build --baseurl "${{ steps.pages.outputs.base_path }}"
         env:
           JEKYLL_ENV: production
+          CASE_PASSWORD: ${{ secrets.CASE_PASSWORD }}
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

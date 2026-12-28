@@ -37,7 +37,7 @@
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
-			{% include ds-case.html %}
+			<div data-case-locked="design-system"></div>
 		</div>
 	</div>
 </div>
@@ -49,7 +49,7 @@
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
-			{% include ae-case.html %}
+			<div data-case-locked="adaptable"></div>
 		</div>
 	</div>
 </div>
@@ -60,12 +60,13 @@
 			<div class="case-window__bar">
 				<button type="button" class="type-cta case-window__close" data-case-close>Close</button>
 			</div>
-			{% include checkout-case.html %}
+			<div data-case-locked="checkout"></div>
 		</div>
 	</div>
 </div>
 {% endif %}
 
+<script src="/assets/javascripts/locked-case.js?v=1"></script>
 <script>
 (function () {
 	var windows = Array.prototype.slice.call(document.querySelectorAll("[data-case-window]"));
@@ -113,17 +114,17 @@
 		return win.getAttribute("data-case");
 	}
 
-	function gateStorageKey(key) {
-		return "case-gate:" + key;
+	function isGateUnlocked(win) {
+		return !win.hasAttribute("data-case-gated") || lockedCase.isUnlocked(keyOf(win));
 	}
 
-	function isGateUnlocked(win) {
-		if (!win.hasAttribute("data-case-gated")) return true;
-		try {
-			return sessionStorage.getItem(gateStorageKey(keyOf(win))) === "1";
-		} catch (e) {
-			return false;
-		}
+	// A locked case has its text only once it is unlocked
+	function fill(win) {
+		return win.hasAttribute("data-case-gated") ? lockedCase.restore(keyOf(win)) : Promise.resolve(true);
+	}
+
+	function goHome(win) {
+		if (onPath(win)) history.replaceState({ case: false }, "", homeOf(win));
 	}
 
 	function pathOf(win) {
@@ -304,8 +305,7 @@
 		var key = event.detail && event.detail.case;
 		if (!key) return;
 		var win = document.querySelector('[data-case-window][data-case="' + key + '"]');
-		if (!win || !isGateUnlocked(win)) return;
-		open(win, false);
+		if (win && isGateUnlocked(win)) open(win, false);
 	});
 
 	windows.forEach(function (win) {
@@ -326,30 +326,36 @@
 	window.addEventListener("popstate", function () {
 		var match = windows.filter(onPath)[0];
 		if (match) {
-			if (!isGateUnlocked(match)) {
-				history.replaceState({ case: false }, "", homeOf(match));
-				return;
-			}
-			open(match, true);
+			fill(match).then(function (ok) {
+				if (!ok) goHome(match);
+				else if (onPath(match)) open(match, true);
+			}, function () { goHome(match); });
 		} else windows.forEach(function (win) {
 			if (!win.hidden) close(win, true);
 		});
 	});
 
+	// The page of a case comes with its window open
 	windows.forEach(function (win) {
 		if (win.hidden) return;
-		if (!isGateUnlocked(win)) {
+
+		function leave() {
 			hide(win);
 			setOpenClass(false);
 			setInert(false);
-			if (onPath(win)) history.replaceState({ case: false }, "", homeOf(win));
-			return;
+			goHome(win);
 		}
+
+		if (!isGateUnlocked(win)) return leave();
 		setOpenClass(true);
 		setInert(true);
-		if (keyOf(win) ==="wallo") startWallo(win);
-		else videos(win, true);
 		focusDialog(win);
+		fill(win).then(function (ok) {
+			if (!ok) return leave();
+			if (win.hidden) return;
+			if (keyOf(win) ==="wallo") startWallo(win);
+			else videos(win, true);
+		}, leave);
 	});
 
 	var story = document.querySelector(".wallo .wallo__story");
