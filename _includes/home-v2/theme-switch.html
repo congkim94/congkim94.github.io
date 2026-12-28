@@ -12,7 +12,7 @@
 	<fieldset class="theme-switch__dots" id="theme-switch-dots">
 		<legend class="screen-reader-text">Theme</legend>
 		{%- for theme in site.data.themes %}
-		<label class="theme-switch__option" style="--i: {{ forloop.rindex0 }}" title="{{ theme | capitalize }}">
+		<label class="theme-switch__option" style="--i: {{ forloop.rindex0 }}">
 			<input class="theme-switch__input" type="radio" name="theme" value="{{ theme }}" autocomplete="off"{% if forloop.first %} checked{% endif %}>
 			<span class="theme-switch__dot" data-theme="{{ theme }}"></span>
 			<span class="screen-reader-text">{{ theme | capitalize }}</span>
