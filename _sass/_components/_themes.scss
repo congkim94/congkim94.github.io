@@ -19,29 +19,28 @@ $grounds: (
 	melon-pale: (#fbd9a8, #2b1a0a, #5f3f18),
 	melon: (#f6bd7d, #2b1a0a, #5f3f18),
 	melon-light: (#f8c78c, #2b1a0a, #5f3f18),
-	ink-blue: (#1e2a3c, #f1f4f8, #a9b7ca),
 	slate-dark: (#304259, #f4f7fb, #c3cfdf),
 	slate: (#415672, #f7f9fc, #e0e8f2),
 	slate-light: (#4b617e, #f7f9fc, #e3eaf4),
 	stone-dark: (#bab7b4, #1b1918, #302d2b),
 	stone: (#cdcac7, #1b1918, #45423f),
 	stone-light: (#d7d5d2, #1b1918, #4a4744),
-	chalk: (#f5f4f2, #1b1918, #64615e),
-	chalk-dark: (#e4e2df, #1b1918, #56534f)
+	chalk: (#f5f4f2, #1b1918, #64615e)
 );
 
 // page: under everything. panel: behind the words and the flame. cards: the projects, no more than a
-// step from the panel, so that they belong together. read: under a case study, where the page's own
-// would be too much to read on. gate: the same for the password box on a card.
+// step from the panel, so that they belong together. read and read-cards: a
+// case study, where the page's own are too dark to read on. gate: the same for the password box on a card.
+// trend: how much green or red there is in the results of the checkout study, where the usual is too weak.
 // flame: its smoke, the haze between that and the fire, and then hotter and hotter.
 $themes: (
 	pearl: (page: black, panel: charcoal, cards: graphite, flame: #4b5664 #78787e #aaa39b #ded5c7 #fffdf5),
 	ember: (page: umber, panel: espresso, cards: cocoa, flame: #3f5a7c #84667c #e9624e #f0b660 #fdfcb2),
 	"linen": (page: cream, panel: oat, cards: linen, flame: #b3c0cd #d0b3a6 #e58a62 #f6bd7c #fff4d8),
-	hearth: (page: peach, panel: apricot, cards: apricot-light, read: cream, read-cards: linen, flame: #e6a683 #da8a66 #bf4f2b #ea8b4e #ffe3b2),
-	cocoa: (page: melon-pale, panel: melon, cards: melon-light, read: cream, read-cards: linen, flame: #cf9a6c #a06a48 #43261b #a9502c #fbbd78),
-	harbor: (page: slate-dark, panel: slate, cards: slate-light, read: ink-blue, read-cards: slate, flame: #6f90bd #a68398 #e9624e #f0b660 #fdfcb2),
-	pumice: (page: stone-dark, panel: stone, cards: stone-light, read: chalk, read-cards: chalk-dark, gate: chalk, flame: #667896 #b39b95 #eed2bf #fbecda #fffdf5)
+	hearth: (page: peach, panel: apricot, cards: apricot-light, flame: #e6a683 #da8a66 #bf4f2b #ea8b4e #ffe3b2),
+	cocoa: (page: melon-pale, panel: melon, cards: melon-light, trend: 52%, flame: #cf9a6c #a06a48 #43261b #a9502c #fbbd78),
+	harbor: (page: slate-dark, panel: slate, cards: slate-light, trend: 42%, flame: #6f90bd #a68398 #e9624e #f0b660 #fdfcb2),
+	pumice: (page: stone-dark, panel: stone, cards: stone-light, read: stone-light, read-cards: stone, gate: chalk, trend: 50%, flame: #667896 #b39b95 #eed2bf #fbecda #fffdf5)
 );
 
 @mixin stand-on($name) {
@@ -104,6 +103,12 @@ $themes: (
 		}
 	}
 
+	@if map-has-key($theme, trend) {
+		#{$here} :is(.checkout-case__lift, .checkout-case__drop) strong {
+			color: color-mix(in srgb, var(--checkout-trend) #{map-get($theme, trend)}, var(--day-ink));
+		}
+	}
+
 	#{$here} .case-window {
 		@include stand-on($read);
 		@include card(pick($theme, read-cards, map-get($theme, cards)));
@@ -124,5 +129,5 @@ html[data-theme] body.site-v2:not(.home-oval) {
 
 // On the tinted parts of the design system's map the muted text needs to be stronger.
 html[data-theme] body.site-v2 .ds :is(.ds-map__identity, .ds-map__library, .ds-map__pages) .type-body-sm {
-	color: color-mix(in srgb, var(--day-ink) 55%, var(--day-muted));
+	color: color-mix(in srgb, var(--day-ink) 90%, var(--day-muted));
 }
