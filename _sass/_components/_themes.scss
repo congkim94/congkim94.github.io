@@ -16,6 +16,15 @@ $grounds: (
 	peach: (#f9dcc3, #2b1a10, #6b4529),
 	apricot: (#f2c49f, #2b1a10, #64401f),
 	apricot-light: (#f5ceac, #2b1a10, #64401f),
+	peach-pale-page: (#fcf0e2, #2b1a10, #6b4529),
+	peach-pale: (#f8dcc2, #2b1a10, #6b4529),
+	peach-pale-light: (#fae3cd, #2b1a10, #6b4529),
+	melon-page: (#fbd9a8, #2b1a0a, #5f3f18),
+	melon: (#f6bd7d, #2b1a0a, #5f3f18),
+	melon-light: (#f8c78c, #2b1a0a, #5f3f18),
+	clay-page: (#c9764e, #1c0b04, #361708),
+	clay: (#dc8f66, #1f0e06, #46210f),
+	clay-light: (#e19a73, #1f0e06, #46210f),
 	marigold-dark: (#dc9b37, #241804, #402b06),
 	marigold: (#f0b452, #241804, #4d3509),
 	marigold-light: (#f3ba5e, #241804, #4d3509),
@@ -32,17 +41,25 @@ $grounds: (
 // page: under everything. panel: behind the words and the flame. cards: the projects, one ground for
 // all or one for each, and no more than a step from the panel, so that they belong together. read: under a case study, where the page's own would be too much to read on.
 // flame: its smoke, the haze between that and the fire, and then hotter and hotter. flames: others to
-// choose from on the same grounds, the first of them the same as flame.
+// choose from, the first of them the same as flame. grounds: the page, panel and cards that go with some
+// of those, where they are not the theme's.
 $themes: (
 	pearl: (page: black, panel: charcoal, cards: graphite, flame: #4b5664 #78787e #aaa39b #ded5c7 #fffdf5),
 	ember: (page: umber, panel: espresso, cards: cocoa, flame: #3f5a7c #84667c #e9624e #f0b660 #fdfcb2),
 	"linen": (page: cream, panel: oat, cards: linen, flame: #b3c0cd #d0b3a6 #e58a62 #f6bd7c #fff4d8),
-	hearth: (page: peach, panel: apricot, cards: apricot-light, read: cream, read-cards: linen, flame: #9aa6bd #d59a90 #e9624e #f79a55 #fff3bd, flames: (
-		"coral": #9aa6bd #d59a90 #e9624e #f79a55 #fff3bd,
-		berry: #a9a5cf #c98ba6 #a83a6e #ef7068 #ffe4c2,
-		lagoon: #93bfbb #93ad9f #1f7d84 #72c2ae #fdf7da,
-		dusk: #b79dc6 #a78db6 #454ea4 #ef8a8c #fff0cd,
-		cream: #cf9b84 #efbf9c #fbe2c6 #fff2df #fffdf7
+	hearth: (page: peach, panel: apricot, cards: apricot-light, read: cream, read-cards: linen, flame: #e6a683 #da8a66 #bf4f2b #ea8b4e #ffe3b2, flames: (
+		terracotta: #e6a683 #da8a66 #bf4f2b #ea8b4e #ffe3b2,
+		brick: #dc8a5e #c9603f #a3301f #ee6f3a #ffd792,
+		scarlet: #ee9a72 #e8704f #dd3425 #f97f3f #ffeaa6,
+		cocoa: #cf9a6c #a06a48 #43261b #a9502c #fbbd78,
+		honey: #f5ab5e #f3a546 #ef8f1f #fcc852 #fff8d0,
+		milk: #d98f62 #f1b98f #fbe3c8 #fff3e2 #fffdf8
+	), grounds: (
+		brick: peach-pale-page peach-pale peach-pale-light,
+		scarlet: melon-page melon melon-light,
+		cocoa: melon-page melon melon-light,
+		honey: clay-page clay clay-light,
+		milk: clay-page clay clay-light
 	)),
 	marigold: (page: marigold-dark, panel: marigold, cards: marigold-light, read: cream, read-cards: linen, flame: #d59a78 #e58a4c #df4f30 #f47d42 #fff0bb, flames: (
 		poppy: #d59a78 #e58a4c #df4f30 #f47d42 #fff0bb,
@@ -72,6 +89,12 @@ $themes: (
 	--day-on-tile-muted: #{nth($ground, 3)};
 }
 
+@mixin panel($name) {
+	$ground: map-get($grounds, $name);
+	--flame-room: #{nth($ground, 1)};
+	--flame-ink: #{nth($ground, 2)};
+}
+
 @mixin burn($flame) {
 	--flame-smoke: #{nth($flame, 1)};
 	--flame-haze: #{nth($flame, 2)};
@@ -96,8 +119,7 @@ $themes: (
 		@include stand-on(map-get($theme, page));
 		@include card(nth($cards, 1));
 		--day-still: 0;
-		--flame-room: #{nth(map-get($grounds, map-get($theme, panel)), 1)};
-		--flame-ink: #{nth(map-get($grounds, map-get($theme, panel)), 2)};
+		@include panel(map-get($theme, panel));
 		@include burn($flame);
 	}
 
@@ -105,6 +127,13 @@ $themes: (
 		#{$here}[data-flame="#{$kind}"]:has(body.site-v2),
 		.home-picker__swatch[data-theme="#{$name}"][data-flame="#{$kind}"] {
 			@include burn($other);
+
+			@if map-has-key(pick($theme, grounds, ()), $kind) {
+				$own: map-get(map-get($theme, grounds), $kind);
+				@include stand-on(nth($own, 1));
+				@include panel(nth($own, 2));
+				@include card(nth($own, 3));
+			}
 		}
 	}
 
