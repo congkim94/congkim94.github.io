@@ -128,6 +128,7 @@ const parts = ["uRoom", "uSmoke", "uHaze", "uHot", "uGold", "uWhite"];
 
 export default {
 	moves, colors, parts,
+	chosen: { move: "flame", color: "pearl" },
 	swatch: ([, smoke, , hot, gold]) => `linear-gradient(45deg, ${gold} 20%, ${hot} 52%, ${smoke} 88%)`,
 	grain: [0.075, 0.165],
 	rest: (t) => [-0.34 + 0.16 * Math.sin(t * 0.17), 0.42 + 0.10 * Math.sin(t * 0.23 + 2)],

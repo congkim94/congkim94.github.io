@@ -1,13 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if page.theme %} data-theme="{{ page.theme }}"{% endif %}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>Cong Kim</title>
-    <link href="/assets/stylesheets/main.css?v=514" rel="stylesheet">
+    <link href="/assets/stylesheets/main.css?v=515" rel="stylesheet">
     {% if page.oval or page.gate or page.day or page.split %}
+    {% comment %} A page with a theme of its own keeps it all day. Its colors are in _dark-theme.scss. {% endcomment %}
+    {% unless page.theme %}
     <script src="/assets/javascripts/home-day.js?v=74"></script>
+    {% endunless %}
     <style>
       /* Theme color from the first paint, before the script reaches body. */
       html, body.site-v2 { background-color: var(--day-page, #fcfcfc); }

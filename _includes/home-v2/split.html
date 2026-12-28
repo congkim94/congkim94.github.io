@@ -19,7 +19,7 @@
 			<h1 class="type-cta home-split__name">
 				<a href="{{ site.baseurl }}/" aria-label="Cong Kim"><span class="site-nav__label" aria-hidden="true"><span class="site-nav__char" style="--i:0">C</span><span class="site-nav__char" style="--i:1">o</span><span class="site-nav__char" style="--i:2">n</span><span class="site-nav__char" style="--i:3">g</span> <span class="site-nav__char" style="--i:4">K</span><span class="site-nav__char" style="--i:5">i</span><span class="site-nav__char" style="--i:6">m</span></span></a>
 			</h1>
-			{% include home-v2/day-scrub.html %}
+			{% unless page.theme %}{% include home-v2/day-scrub.html %}{% endunless %}
 		</div>
 		<div class="home-split__copy">
 			<p class="type-body-lg">I'm a product designer with experience turning new concepts into delightful experiences in customer growth space.</p>
@@ -75,7 +75,7 @@
 			});
 		})();
 	</script>
-	{% if include.bloom %}<script type="module" src="/assets/javascripts/home-split-bloom.js?v=4"></script>{% elsif include.gradient %}<script type="module" src="/assets/javascripts/home-split-gradient.js?v=3"></script>{% else %}<script type="module" src="/assets/javascripts/home-split-leaves.js?v=28"></script>{% endif %}
+	{% if include.bloom %}<script type="module" src="/assets/javascripts/home-split-bloom.js?v=4"></script>{% elsif include.gradient %}<script type="module" src="/assets/javascripts/home-split-gradient.js?v=4"></script>{% else %}<script type="module" src="/assets/javascripts/home-split-leaves.js?v=28"></script>{% endif %}
 	<div class="home-split__work">
 		<section id="my-work" class="work-v2" aria-label="Selected work">
 			{% include home-v2/grid.html %}
