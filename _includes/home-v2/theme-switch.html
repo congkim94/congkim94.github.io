@@ -1,14 +1,23 @@
 {%- comment -%}
-	A dot for each of the page's themes (themes in its front matter). theme-switch.js puts them on.
+	A button that unfolds a dot for each of the page's themes (themes in its front matter).
+	theme-switch.js opens it and puts the themes on.
 {%- endcomment -%}
-<fieldset class="theme-switch">
-	<legend class="screen-reader-text">Theme</legend>
-	{%- for theme in page.themes %}
-	<label class="theme-switch__option" title="{{ theme | capitalize }}">
-		<input class="theme-switch__input" type="radio" name="theme" value="{{ theme }}" autocomplete="off"{% if theme == page.theme %} checked{% endif %}>
-		<span class="theme-switch__dot" data-theme="{{ theme }}"></span>
-		<span class="screen-reader-text">{{ theme | capitalize }}</span>
-	</label>
-	{%- endfor %}
-</fieldset>
-<script type="module" src="/assets/javascripts/theme-switch.js?v=1"></script>
+<div class="theme-switch">
+	<button class="theme-switch__button" type="button" aria-expanded="false" aria-controls="theme-switch-dots" aria-label="Change theme" title="Theme">
+		<svg class="theme-switch__icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true" focusable="false">
+			<path d="M2.2 7.2C6.9 7.4 10.6 11.1 10.8 15.8A7 7 0 0 1 2.2 7.2Z" fill="currentColor" />
+			<circle cx="9" cy="9" r="7.2" stroke="currentColor" stroke-width="1.6" />
+		</svg>
+	</button>
+	<fieldset class="theme-switch__dots" id="theme-switch-dots">
+		<legend class="screen-reader-text">Theme</legend>
+		{%- for theme in page.themes %}
+		<label class="theme-switch__option" style="--i: {{ forloop.rindex0 }}" title="{{ theme | capitalize }}">
+			<input class="theme-switch__input" type="radio" name="theme" value="{{ theme }}" autocomplete="off"{% if theme == page.theme %} checked{% endif %}>
+			<span class="theme-switch__dot" data-theme="{{ theme }}"></span>
+			<span class="screen-reader-text">{{ theme | capitalize }}</span>
+		</label>
+		{%- endfor %}
+	</fieldset>
+</div>
+<script type="module" src="/assets/javascripts/theme-switch.js?v=2"></script>

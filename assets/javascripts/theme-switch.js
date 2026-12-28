@@ -1,7 +1,23 @@
-// The dots that switch the page's theme (home-v2/theme-switch.html). The colors are in _themes.scss. The
+// The switch for the page's theme (home-v2/theme-switch.html). The colors are in _themes.scss. The
 // choice is kept for the next visit, where the head of the page puts it on before the first paint.
 // Whatever draws with the colors itself hears of a new one by the event "theme" on window.
-const root = document.documentElement, inputs = [...document.querySelectorAll(".theme-switch__input")];
+const root = document.documentElement, box = document.querySelector(".theme-switch"), button = box.querySelector(".theme-switch__button"), inputs = [...box.querySelectorAll(".theme-switch__input")];
+
+// It stays open while themes are tried, and closes with the button, Escape, or a turn to something else.
+const isOpen = () => box.classList.contains("is-open");
+const open = (yes) => {
+	box.classList.toggle("is-open", yes);
+	button.setAttribute("aria-expanded", String(yes));
+};
+button.addEventListener("click", () => open(!isOpen()));
+document.addEventListener("pointerdown", (event) => { if (!box.contains(event.target)) open(false); });
+box.addEventListener("focusout", ({ relatedTarget }) => { if (relatedTarget && !box.contains(relatedTarget)) open(false); });
+box.addEventListener("keydown", (event) => {
+	if (event.key !== "Escape" || !isOpen()) return;
+	event.stopPropagation();
+	open(false);
+	button.focus();
+});
 
 // The page changes along with the flame, not at once.
 if (window.CSS?.registerProperty && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
