@@ -21,6 +21,13 @@
 		color: var(--day-ink);
 	}
 
+	// Room for the flame to stand as tall for its width as it does beside the projects.
+	@include phone {
+		.home-split__foot {
+			height: 368px;
+		}
+	}
+
 	// So many to choose from that the picker takes two rows or more: beside the panel, not over it.
 	@include min-width-from($screen-md1) {
 		.home-picker {
