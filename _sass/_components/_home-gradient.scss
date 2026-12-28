@@ -14,7 +14,7 @@
 
 .home-split--ember {
 	.home-split__panel {
-		--day-ink: inherit; // the theme's, which can be a light one
+		--day-ink: var(--flame-ink);
 		background: radial-gradient(95% 48% at -6% 92%, var(--flame-white) 4%, var(--flame-gold) 26%, var(--flame-hot) 56%, var(--flame-smoke) 82%, transparent), var(--flame-room);
 	}
 

@@ -26,7 +26,7 @@ function wearTheme() {
 }
 
 function chooseTheme(names) {
-	const themes = names.map((key) => [key, key[0].toUpperCase() + key.slice(1), "linear-gradient(45deg, var(--flame-gold) 26%, var(--flame-hot) 52%, var(--day-page) 68%)"]);
+	const themes = names.map((key) => [key, key[0].toUpperCase() + key.slice(1), "linear-gradient(90deg, var(--flame-room) 36%, var(--flame-hot) 36% 64%, var(--day-tile) 64%)"]);
 	// The page changes along with the flame, not at once.
 	if (window.CSS?.registerProperty && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
 		const parts = ["page", "sky", "ink", "muted", "tile", "on-tile", "on-tile-muted"].map((part) => `--day-${part}`), style = getComputedStyle(root);

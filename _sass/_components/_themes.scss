@@ -1,45 +1,108 @@
 // Themes for a page that keeps one all day (theme: pearl in the page's front matter), in place of the
 // ones home-day.js goes through. One theme colors the whole page, the case studies that open on it,
 // and the flame in the panel, which home-split-gradient.js reads from here.
-//
-// page: under everything. card: the projects. ink and quiet: text. The rest is the flame, from the
-// panel it stands in (room) through its smoke and the haze between them to its hottest.
-$themes: (
-	pearl: (page: #151514, card: #2e2d2b, ink: #f4f1ea, quiet: #a8a39a, room: #232323, smoke: #4b5664, haze: #78787e, hot: #aaa39b, "gold": #ded5c7, "white": #fffdf5),
-	ember: (page: #15100e, card: #30251f, ink: #faf0e4, quiet: #b7a392, room: #241b18, smoke: #3f5a7c, haze: #84667c, hot: #e9624e, "gold": #f0b660, "white": #fdfcb2),
-	midnight: (page: #0b0f1e, card: #1e2744, ink: #eef2ff, quiet: #9ba7ca, room: #141a31, smoke: #54398a, haze: #4a4bc0, hot: #2f63ec, "gold": #82b8ff, "white": #f2fbff),
-	forest: (page: #0b1410, card: #1e3128, ink: #eff6ea, quiet: #9bb1a2, room: #14221b, smoke: #2b5d63, haze: #46786a, hot: #6fa85a, "gold": #d3de86, "white": #fcffe2),
-	merlot: (page: #170b10, card: #381d27, ink: #fdeeea, quiet: #c6a0a6, room: #28131b, smoke: #5b3f78, haze: #8a3862, hot: #d32e45, "gold": #ff8c69, "white": #ffe7c8),
-	copper: (page: #091517, card: #193236, ink: #f8efe4, quiet: #97b1af, room: #102427, smoke: #2a716e, haze: #7c7967, hot: #cb673b, "gold": #eea97d, "white": #fff0da),
-	linen: (page: #f7f3eb, card: #e9e1d4, ink: #2a2520, quiet: #6d6257, room: #ebe4d8, smoke: #b3c0cd, haze: #d0b3a6, hot: #e58a62, "gold": #f6bd7c, "white": #fff4d8, light: true),
-	lilac: (page: #f6f4fa, card: #e4e0ee, ink: #26222f, quiet: #655f75, room: #e6e2f0, smoke: #a5b0e0, haze: #bda0d2, hot: #e47fa4, "gold": #fbbfa6, "white": #fff6e4, light: true)
+
+// What things stand on: its color, the text on it, and the quieter text on it.
+$grounds: (
+	black: (#151514, #f4f1ea, #a8a39a),
+	charcoal: (#232323, #f4f1ea, #a8a39a),
+	graphite: (#2e2d2b, #f4f1ea, #bbb7ae),
+	umber: (#15100e, #faf0e4, #b7a392),
+	espresso: (#241b18, #faf0e4, #b7a392),
+	cocoa: (#30251f, #faf0e4, #c8b6a7),
+	cream: (#f7f3eb, #2a2520, #6d6257),
+	oat: (#ebe4d8, #2a2520, #6d6257),
+	linen: (#e9e1d4, #2a2520, #5c5349),
+	stone: (#a59d92, #1a1714, #2f2a25),
+	pumice: (#bdb5a9, #1a1714, #423c35),
+	apricot: (#f3c8a2, #2b1a10, #6b4529),
+	butter: (#f8e2a0, #2a200c, #6b5722),
+	marigold: (#f0b04e, #241804, #4d3509),
+	coral: (#ea634c, #1c0a06, #330f07),
+	salmon: (#f58468, #1f0b06, #471b0f),
+	brick: (#a63624, #fff3e8, #fbdccd),
+	ink-blue: (#1e2a3c, #f1f4f8, #a9b7ca),
+	slate: (#3b5069, #f4f7fb, #ced9e7),
+	dusk-blue: (#4c627e, #f7f9fc, #e0e8f2),
+	sky: (#b4c4d6, #1a222d, #3e4b5b)
 );
 
+// page: under everything. panel: behind the words and the flame. cards: the projects, one ground for
+// all or one for each. read: under a case study, where the page's own would be too much to read on.
+// flame: its smoke, the haze between that and the fire, and then hotter and hotter.
+$themes: (
+	pearl: (page: black, panel: charcoal, cards: graphite, flame: #4b5664 #78787e #aaa39b #ded5c7 #fffdf5),
+	ember: (page: umber, panel: espresso, cards: cocoa, flame: #3f5a7c #84667c #e9624e #f0b660 #fdfcb2),
+	"linen": (page: cream, panel: oat, cards: linen, flame: #b3c0cd #d0b3a6 #e58a62 #f6bd7c #fff4d8),
+	hearth: (page: cream, panel: espresso, cards: apricot, read-cards: linen, flame: #3f5a7c #84667c #e9624e #f0b660 #fdfcb2),
+	kiln: (page: cream, panel: brick, cards: linen, flame: #6c4274 #c0503f #ee7a48 #f8bd6c #fffbd6),
+	marigold: (page: butter, panel: charcoal, cards: marigold, read: cream, read-cards: linen, flame: #4b5a70 #8d7566 #ea8a2f #f7c35c #fffbd0),
+	harbor: (page: slate, panel: ink-blue, cards: dusk-blue, read: ink-blue, read-cards: slate, flame: #46699c #937a94 #e9624e #f0b660 #fdfcb2),
+	tangerine: (page: coral, panel: oat, cards: salmon, read: cream, read-cards: linen, flame: #a9bdd4 #dba697 #ea634c #f59a5f #ffe3a6),
+	soot: (page: cream, panel: oat, cards: graphite, read-cards: linen, flame: #aab6c3 #98938f #55504c #2b2927 #0f0e0e),
+	pumice: (page: stone, panel: charcoal, cards: pumice, read: cream, read-cards: linen, flame: #4b5664 #78787e #aaa39b #ded5c7 #fffdf5),
+	mosaic: (page: black, panel: charcoal, cards: marigold coral sky pumice dusk-blue apricot, read-cards: graphite, flame: #4b5664 #78787e #aaa39b #ded5c7 #fffdf5)
+);
+
+@mixin stand-on($name) {
+	$ground: map-get($grounds, $name);
+	--day-page: #{nth($ground, 1)};
+	--day-sky: #{nth($ground, 1)};
+	--day-ink: #{nth($ground, 2)};
+	--day-muted: #{nth($ground, 3)};
+	--day-clock: #{nth($ground, 3)};
+	color-scheme: if(lightness(nth($ground, 1)) > 50%, light, dark);
+}
+
+@mixin card($name) {
+	$ground: map-get($grounds, $name);
+	--day-tile: #{nth($ground, 1)};
+	--day-on-tile: #{nth($ground, 2)};
+	--day-on-tile-muted: #{nth($ground, 3)};
+}
+
+@function pick($theme, $key, $else) {
+	@return if(map-has-key($theme, $key), map-get($theme, $key), $else);
+}
+
 @each $name, $theme in $themes {
-	$page: map-get($theme, page);
-	$smoke: map-get($theme, smoke);
+	$cards: map-get($theme, cards);
+	$flame: map-get($theme, flame);
+	$read: pick($theme, read, map-get($theme, page));
+	$under: nth(map-get($grounds, $read), 1);
+	$here: 'html[data-theme="#{$name}"]';
 
 	// Also on the swatches of the picker, which show a theme that the page doesn't wear.
-	html[data-theme="#{$name}"]:has(body.site-v2),
+	#{$here}:has(body.site-v2),
 	.home-picker__swatch[data-theme="#{$name}"] {
-		--day-page: #{$page};
-		--day-sky: #{$page};
-		--day-ink: #{map-get($theme, ink)};
-		--day-muted: #{map-get($theme, quiet)};
-		--day-clock: #{map-get($theme, quiet)};
-		--day-tile: #{map-get($theme, card)};
-		--day-on-tile: #{map-get($theme, ink)};
-		--day-on-tile-muted: #{mix(map-get($theme, ink), map-get($theme, quiet), 25%)};
-		--day-paper: #{mix($smoke, $page, 18%)};
-		--day-paper-b: #{mix($smoke, $page, 62%)};
-		--day-paper-d: #{mix($smoke, $page, 8%)};
-		--day-warmth: #{mix(map-get($theme, hot), $page, 72%)};
-		--day-highlight: #{mix(map-get($theme, "gold"), $page, 88%)};
+		@include stand-on(map-get($theme, page));
+		@include card(nth($cards, 1));
 		--day-still: 0;
-		color-scheme: if(map-get($theme, light), light, dark);
-		@each $tone in room, smoke, haze, hot, "gold", "white" {
-			--flame-#{$tone}: #{map-get($theme, $tone)};
+		--flame-room: #{nth(map-get($grounds, map-get($theme, panel)), 1)};
+		--flame-ink: #{nth(map-get($grounds, map-get($theme, panel)), 2)};
+		--flame-smoke: #{nth($flame, 1)};
+		--flame-haze: #{nth($flame, 2)};
+		--flame-hot: #{nth($flame, 3)};
+		--flame-gold: #{nth($flame, 4)};
+		--flame-white: #{nth($flame, 5)};
+	}
+
+	@if length($cards) > 1 {
+		@for $i from 1 through length($cards) {
+			#{$here} .bento--masonry > .bento__tile:nth-child(#{$i}) {
+				@include card(nth($cards, $i));
+			}
 		}
+	}
+
+	#{$here} .case-window {
+		@include stand-on($read);
+		@include card(pick($theme, read-cards, nth($cards, 1)));
+		--day-paper: #{mix(nth($flame, 1), $under, 18%)};
+		--day-paper-b: #{mix(nth($flame, 1), $under, 62%)};
+		--day-paper-d: #{mix(nth($flame, 1), $under, 8%)};
+		--day-warmth: #{mix(nth($flame, 3), $under, 72%)};
+		--day-highlight: #{mix(nth($flame, 4), $under, 88%)};
 	}
 }
 
@@ -49,7 +112,7 @@ html[data-theme] body.site-v2 {
 	background-color: var(--day-page);
 }
 
-// On the tinted bands of the design system's map the muted text needs to be stronger.
-html[data-theme] body.site-v2 .ds .ds-map__identity .type-body-sm {
+// On the tinted parts of the design system's map the muted text needs to be stronger.
+html[data-theme] body.site-v2 .ds :is(.ds-map__identity, .ds-map__library, .ds-map__pages) .type-body-sm {
 	color: color-mix(in srgb, var(--day-ink) 55%, var(--day-muted));
 }
