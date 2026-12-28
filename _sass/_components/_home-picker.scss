@@ -16,6 +16,11 @@
 .home-picker__group {
 	position: relative;
 	display: flex;
+
+	&[hidden] {
+		display: none;
+	}
+
 	max-width: 100%;
 	overflow-x: auto;
 	padding: 4px;

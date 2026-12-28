@@ -1,6 +1,7 @@
-// A small picker for trying versions of the home page. groups: [kind, title, [[key, name, swatch], ...]].
-// swatch: a CSS background to show in front of the name, if any. It carries the key as data-<kind>.
+// A small picker for trying versions of the home page. groups: [kind, title, [[key, name, swatch, data], ...]].
+// swatch: a CSS background to show in front of the name, if any. data: what the swatch carries as data-*.
 // chosen: the key picked in each kind. The choice is kept in the address, so that it can be shared.
+// onPick may change the rest of chosen: null is none. Returns the groups, to hide and show.
 export function showPicker(groups, chosen, onPick) {
 	const url = new URL(location.href), bar = document.createElement("div");
 	bar.className = "home-picker";
@@ -13,7 +14,7 @@ export function showPicker(groups, chosen, onPick) {
 		group.className = "home-picker__group";
 		group.setAttribute("role", "group");
 		group.setAttribute("aria-label", title);
-		for (const [key, name, swatch] of options) {
+		for (const [key, name, swatch, data] of options) {
 			const button = document.createElement("button");
 			button.type = "button";
 			button.className = "type-label home-picker__option";
@@ -22,17 +23,17 @@ export function showPicker(groups, chosen, onPick) {
 			if (swatch) {
 				const dot = document.createElement("span");
 				dot.className = "home-picker__swatch";
-				dot.dataset[kind] = key;
+				Object.assign(dot.dataset, data);
 				dot.style.background = swatch;
 				button.prepend(dot);
 			}
 			button.addEventListener("click", () => {
 				chosen[kind] = key;
-				url.searchParams.set(kind, key);
+				onPick(chosen);
+				for (const [each, one] of Object.entries(chosen)) one ? url.searchParams.set(each, one) : url.searchParams.delete(each);
 				history.replaceState(history.state, "", url.href.replace("explore=&", "explore&"));
 				mark();
 				show();
-				onPick(chosen);
 			});
 			buttons.push([kind, key, button]);
 			group.append(button);
@@ -42,6 +43,7 @@ export function showPicker(groups, chosen, onPick) {
 	mark();
 	document.body.append(bar);
 	show();
+	return [...bar.children];
 }
 
 // What the address asks for, or the first option.

@@ -20,41 +20,39 @@ $grounds: (
 	marigold: (#f0b452, #241804, #4d3509),
 	marigold-light: (#f3ba5e, #241804, #4d3509),
 	coral: (#e55d46, #1c0a06, #330f07),
-	salmon: (#ee785d, #1f0b06, #471b0f),
-	salmon-light: (#f28268, #1f0b06, #471b0f),
-	brick-dark: (#84281a, #fff3e8, #f6cdbd),
-	brick: (#a63624, #fff3e8, #fde6da),
-	brick-light: (#b0402e, #fff3e8, #fde8dd),
 	ink-blue: (#1e2a3c, #f1f4f8, #a9b7ca),
 	slate-dark: (#304259, #f4f7fb, #c3cfdf),
 	slate: (#415672, #f7f9fc, #e0e8f2),
 	slate-light: (#4b617e, #f7f9fc, #e3eaf4),
 	stone-dark: (#a1998e, #1a1714, #2b2621),
 	stone: (#b4ab9f, #1a1714, #3a342e),
-	stone-light: (#beb6aa, #1a1714, #423c35),
-	shell: (#fbf3e7, #2a2018, #6d5a48),
-	sand: (#efdac0, #2a2018, #5f4a37),
-	sand-pink: (#f1d3bd, #2a2018, #5f4a37),
-	sand-gold: (#f2dcbb, #2a2018, #5f4a37),
-	sand-gray: (#ebdac6, #2a2018, #5f4a37),
-	sand-light: (#f4e2cb, #2a2018, #5f4a37)
+	stone-light: (#beb6aa, #1a1714, #423c35)
 );
 
 // page: under everything. panel: behind the words and the flame. cards: the projects, one ground for
 // all or one for each, and no more than a step from the panel, so that they belong together. read: under a case study, where the page's own would be too much to read on.
-// flame: its smoke, the haze between that and the fire, and then hotter and hotter.
+// flame: its smoke, the haze between that and the fire, and then hotter and hotter. flames: others to
+// choose from on the same grounds, the first of them the same as flame.
 $themes: (
 	pearl: (page: black, panel: charcoal, cards: graphite, flame: #4b5664 #78787e #aaa39b #ded5c7 #fffdf5),
 	ember: (page: umber, panel: espresso, cards: cocoa, flame: #3f5a7c #84667c #e9624e #f0b660 #fdfcb2),
 	"linen": (page: cream, panel: oat, cards: linen, flame: #b3c0cd #d0b3a6 #e58a62 #f6bd7c #fff4d8),
-	hearth: (page: peach, panel: apricot, cards: apricot-light, read: cream, read-cards: linen, flame: #9aa6bd #d59a90 #e9624e #f79a55 #fff3bd),
-	tangerine: (page: coral, panel: salmon, cards: salmon-light, read: cream, read-cards: linen, flame: #b9607f #ee8064 #fba45c #ffd283 #fffce4),
-	kiln: (page: brick-dark, panel: brick, cards: brick-light, read: cream, read-cards: linen, flame: #6c4274 #c0503f #ee7a48 #f8bd6c #fffbd6),
-	marigold: (page: marigold-dark, panel: marigold, cards: marigold-light, read: cream, read-cards: linen, flame: #d59a78 #e58a4c #df4f30 #f47d42 #fff0bb),
+	hearth: (page: peach, panel: apricot, cards: apricot-light, read: cream, read-cards: linen, flame: #9aa6bd #d59a90 #e9624e #f79a55 #fff3bd, flames: (
+		"coral": #9aa6bd #d59a90 #e9624e #f79a55 #fff3bd,
+		berry: #a9a5cf #c98ba6 #a83a6e #ef7068 #ffe4c2,
+		lagoon: #93bfbb #93ad9f #1f7d84 #72c2ae #fdf7da,
+		dusk: #b79dc6 #a78db6 #454ea4 #ef8a8c #fff0cd,
+		cream: #cf9b84 #efbf9c #fbe2c6 #fff2df #fffdf7
+	)),
+	marigold: (page: marigold-dark, panel: marigold, cards: marigold-light, read: cream, read-cards: linen, flame: #d59a78 #e58a4c #df4f30 #f47d42 #fff0bb, flames: (
+		poppy: #d59a78 #e58a4c #df4f30 #f47d42 #fff0bb,
+		"plum": #d3946f #c26a62 #8c2f5a #e2624e #ffe3a8,
+		cobalt: #b9a8bd #8183b6 #2f55b6 #80b1ee #f5fbff,
+		moss: #b8b069 #91a158 #3d6a3b #abc36a #fbfbd2,
+		cream: #dc9a48 #f5c97a #fbe0a2 #fff0ca #fffdf1
+	)),
 	harbor: (page: slate-dark, panel: slate, cards: slate-light, read: ink-blue, read-cards: slate, flame: #6f90bd #a68398 #e9624e #f0b660 #fdfcb2),
-	pumice: (page: stone-dark, panel: stone, cards: stone-light, read: cream, read-cards: linen, flame: #76869c #a9a19c #dcd4c9 #f1ebe0 #fffefa),
-	soot: (page: cream, panel: oat, cards: linen, flame: #aab6c3 #98938f #55504c #2b2927 #0f0e0e),
-	dune: (page: shell, panel: sand, cards: sand-pink sand-gold sand-gray sand-light sand-gold sand-pink, read-cards: linen, flame: #a9b8cb #d3ab9c #e2795a #f3b473 #fff6da)
+	pumice: (page: stone-dark, panel: stone, cards: stone-light, read: cream, read-cards: linen, flame: #76869c #a9a19c #dcd4c9 #f1ebe0 #fffefa)
 );
 
 @mixin stand-on($name) {
@@ -74,6 +72,14 @@ $themes: (
 	--day-on-tile-muted: #{nth($ground, 3)};
 }
 
+@mixin burn($flame) {
+	--flame-smoke: #{nth($flame, 1)};
+	--flame-haze: #{nth($flame, 2)};
+	--flame-hot: #{nth($flame, 3)};
+	--flame-gold: #{nth($flame, 4)};
+	--flame-white: #{nth($flame, 5)};
+}
+
 @function pick($theme, $key, $else) {
 	@return if(map-has-key($theme, $key), map-get($theme, $key), $else);
 }
@@ -82,7 +88,6 @@ $themes: (
 	$cards: map-get($theme, cards);
 	$flame: map-get($theme, flame);
 	$read: pick($theme, read, map-get($theme, page));
-	$under: nth(map-get($grounds, $read), 1);
 	$here: 'html[data-theme="#{$name}"]';
 
 	// Also on the swatches of the picker, which show a theme that the page doesn't wear.
@@ -93,11 +98,14 @@ $themes: (
 		--day-still: 0;
 		--flame-room: #{nth(map-get($grounds, map-get($theme, panel)), 1)};
 		--flame-ink: #{nth(map-get($grounds, map-get($theme, panel)), 2)};
-		--flame-smoke: #{nth($flame, 1)};
-		--flame-haze: #{nth($flame, 2)};
-		--flame-hot: #{nth($flame, 3)};
-		--flame-gold: #{nth($flame, 4)};
-		--flame-white: #{nth($flame, 5)};
+		@include burn($flame);
+	}
+
+	@each $kind, $other in pick($theme, flames, ()) {
+		#{$here}[data-flame="#{$kind}"]:has(body.site-v2),
+		.home-picker__swatch[data-theme="#{$name}"][data-flame="#{$kind}"] {
+			@include burn($other);
+		}
 	}
 
 	@if length($cards) > 1 {
@@ -111,11 +119,11 @@ $themes: (
 	#{$here} .case-window {
 		@include stand-on($read);
 		@include card(pick($theme, read-cards, nth($cards, 1)));
-		--day-paper: #{mix(nth($flame, 1), $under, 18%)};
-		--day-paper-b: #{mix(nth($flame, 1), $under, 62%)};
-		--day-paper-d: #{mix(nth($flame, 1), $under, 8%)};
-		--day-warmth: #{mix(nth($flame, 3), $under, 72%)};
-		--day-highlight: #{mix(nth($flame, 4), $under, 88%)};
+		--day-paper: color-mix(in srgb, var(--flame-smoke) 18%, var(--day-page));
+		--day-paper-b: color-mix(in srgb, var(--flame-smoke) 62%, var(--day-page));
+		--day-paper-d: color-mix(in srgb, var(--flame-smoke) 8%, var(--day-page));
+		--day-warmth: color-mix(in srgb, var(--flame-hot) 72%, var(--day-page));
+		--day-highlight: color-mix(in srgb, var(--flame-gold) 88%, var(--day-page));
 	}
 }
 
