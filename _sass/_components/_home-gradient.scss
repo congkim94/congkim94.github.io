@@ -1,5 +1,5 @@
 // The panel of the split home page with a moving gradient in it, drawn by home-gradient/gradient.js.
-// It is dark where the words are at every hour, and light where the year is.
+// It is dark where the words are at every hour, and with the dawn light where the year is.
 .home-split--gradient .home-split__panel {
 	--day-ink: #f4f1ea;
 	--day-clock: #d6cebf;
@@ -10,4 +10,14 @@
 
 .home-split--gradient .home-split__year {
 	color: #170c05;
+}
+
+.home-split--ember {
+	.home-split__panel {
+		background: radial-gradient(95% 48% at -6% 92%, #fdfcb2 4%, #f0b660 26%, #e9624e 56%, #40597c 82%, transparent), #242322;
+	}
+
+	.home-split__year {
+		color: var(--day-ink);
+	}
 }
