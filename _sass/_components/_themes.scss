@@ -83,9 +83,9 @@ $themes: (
 	$read: pick($theme, read, map-get($theme, page));
 	$here: 'html[data-theme="#{$name}"]';
 
-	// Also on the swatches of the picker, which show a theme that the page doesn't wear.
+	// Also on the dots of the switch, which show a theme that the page doesn't wear.
 	#{$here}:has(body.site-v2),
-	.home-picker__swatch[data-theme="#{$name}"] {
+	.theme-switch__dot[data-theme="#{$name}"] {
 		@include stand-on(map-get($theme, page));
 		@include card(map-get($theme, cards));
 		@include panel(map-get($theme, panel));

@@ -1,0 +1,79 @@
+// The dots that switch the theme, at the top right of the panel. Each is a small picture of its theme:
+// the flame in the lower left, on the color of the panel.
+.theme-switch {
+	--room: 24px; // for each dot, 12px across
+	display: flex;
+	flex: none;
+	min-width: 0;
+	// The last dot, not the room around it, ends where the panel's text does. The bar stays as low as the name.
+	margin: -6px calc((12px - var(--room)) / 2);
+	padding: 0;
+	border: 0;
+
+	// What a dot has around it is of the theme the page wears, not of its own.
+	--ring: var(--flame-ink);
+	--gap: var(--flame-room);
+}
+
+.theme-switch__option {
+	position: relative;
+	display: grid;
+	width: var(--room);
+	height: 28px;
+	place-items: center;
+	cursor: pointer;
+
+	// Taller to the finger than to the eye.
+	&::before {
+		content: "";
+		position: absolute;
+		inset: -8px 0;
+	}
+}
+
+.theme-switch__input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: inherit;
+}
+
+.theme-switch__dot {
+	width: 12px;
+	height: 12px;
+	border-radius: 50%;
+	background: radial-gradient(circle at 16% 90%, var(--flame-gold) 6%, var(--flame-hot) 36%, var(--flame-smoke) 50%, var(--flame-room) 60%);
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--ring) 28%, transparent);
+	transition: box-shadow 200ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+	pointer-events: none;
+
+	.theme-switch__input:checked + & {
+		box-shadow: 0 0 0 2.5px var(--gap), 0 0 0 4px var(--ring);
+	}
+
+	.theme-switch__input:focus-visible + & {
+		outline: 2px solid var(--ring);
+		outline-offset: 6px;
+	}
+
+	.theme-switch__option:active & {
+		transform: scale(0.88);
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.theme-switch__option:hover & {
+			transform: scale(1.2);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
+}
+
+@include phone {
+	.theme-switch {
+		--room: #{"clamp(24px, 7vw, 28px)"};
+	}
+}

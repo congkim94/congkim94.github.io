@@ -1,0 +1,14 @@
+{%- comment -%}
+	A dot for each of the page's themes (themes in its front matter). theme-switch.js puts them on.
+{%- endcomment -%}
+<fieldset class="theme-switch">
+	<legend class="screen-reader-text">Theme</legend>
+	{%- for theme in page.themes %}
+	<label class="theme-switch__option" title="{{ theme | capitalize }}">
+		<input class="theme-switch__input" type="radio" name="theme" value="{{ theme }}" autocomplete="off"{% if theme == page.theme %} checked{% endif %}>
+		<span class="theme-switch__dot" data-theme="{{ theme }}"></span>
+		<span class="screen-reader-text">{{ theme | capitalize }}</span>
+	</label>
+	{%- endfor %}
+</fieldset>
+<script type="module" src="/assets/javascripts/theme-switch.js?v=1"></script>

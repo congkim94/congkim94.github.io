@@ -5,15 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>Cong Kim</title>
-    <link href="/assets/stylesheets/main.css?v=529" rel="stylesheet">
+    <link href="/assets/stylesheets/main.css?v=531" rel="stylesheet">
     {% if page.oval or page.gate or page.day or page.split %}
     {% comment %} A page with a theme of its own keeps it all day. The colors are in _themes.scss. {% endcomment %}
     {% if page.themes %}
     <script>
-      // One of the others, to compare them: ?theme=hearth. Before the first paint.
-      (function (themes, asked) {
-        if (themes.indexOf(asked) >= 0) document.documentElement.dataset.theme = asked;
-      })({{ page.themes | jsonify }}, new URLSearchParams(location.search).get("theme"));
+      // The one in the address (?theme=ember), or the one the visitor chose, before the first paint.
+      (function (themes) {
+        var chosen = new URLSearchParams(location.search).get("theme"), known = function () { return themes.indexOf(chosen) >= 0; };
+        try { if (!known()) chosen = localStorage.getItem("theme"); } catch (e) {}
+        if (known()) document.documentElement.dataset.theme = chosen;
+      })({{ page.themes | jsonify }});
     </script>
     {% endif %}
     {% unless page.theme %}
