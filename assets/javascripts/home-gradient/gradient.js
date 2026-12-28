@@ -22,20 +22,16 @@ void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vUv = p; g
 
 const PICTURE = (set, move) => `#version 300 es
 precision highp float;
-uniform sampler2D uStir;
+precision highp int; // or a phone keeps 16 bits of them, and there is no grain
+uniform highp sampler2D uStir;
 uniform vec2 uSize, uAt;
 uniform float uTop, uTall, uTime, uPress, uShown, uDots; // uTop: where the words end, px. uDots: to a px
 const float GRAIN = 0.42; // how coarse, px
 uniform vec3 ${set.parts.join(", ")};
 in vec2 vUv;
 out vec4 color;
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p) {
-	vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
-}
-float soft(vec2 p) { return noise(p) + 0.5 * noise(p * 1.9 + 5.0) - 0.75; }
-// Chance without a pattern, for the grain (PCG). hash() repeats itself, which shows as rows and columns.
+// Chance without a pattern (PCG), in whole numbers. Those come out the same on every graphics chip. A
+// fraction of a large product does not, and where two squares of a grid disagree there is a seam.
 float chance(ivec2 p) {
 	uvec2 v = uvec2(p) * 1664525u + 1013904223u;
 	v.x += v.y * 1664525u; v.y += v.x * 1664525u;
@@ -44,6 +40,13 @@ float chance(ivec2 p) {
 	v ^= v >> 16u;
 	return float(v.y >> 8u) / 16777216.0; // y is mixed once more than x, which still has a pattern in it
 }
+const ivec2 START = ivec2(248808256, 0); // of the many, one that gives the flame a good shape
+float noise(vec2 p) {
+	vec2 i = floor(p), f = p - i, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	ivec2 k = ivec2(i) + START;
+	return mix(mix(chance(k), chance(k + ivec2(1, 0)), u.x), mix(chance(k + ivec2(0, 1)), chance(k + ivec2(1, 1)), u.x), u.y);
+}
+float soft(vec2 p) { return noise(p) + 0.5 * noise(p * 1.9 + 5.0) - 0.75; }
 // The stirring between its cells, along a curve. Straight lines from cell to cell would leave creases.
 vec2 stirred(vec2 uv) {
 	vec2 cells = vec2(textureSize(uStir, 0)), q = uv * cells - 0.5, i = floor(q), f = q - i;

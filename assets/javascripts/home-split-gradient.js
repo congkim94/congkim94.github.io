@@ -3,7 +3,7 @@
 //
 // A set with one that has been chosen shows that one. Add ?explore to the address for the picker with
 // all the others.
-import { mountGradient } from "./home-gradient/gradient.js?v=5";
+import { mountGradient } from "./home-gradient/gradient.js?v=6";
 import { showPicker, asked } from "./home-picker.js?v=2";
 
 const panel = document.querySelector(".home-split__panel");
