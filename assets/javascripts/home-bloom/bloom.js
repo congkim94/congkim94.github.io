@@ -22,7 +22,7 @@ uniform vec4 uCircles[${MANY}]; // where its center is, how large it is, and how
 uniform vec2 uSize, uPoint;
 uniform vec3 uReach; // the circle that all of it lies in: its center, and how large it is
 uniform vec4 uWords; // left, top, right, bottom of the sentence
-uniform float uScale, uTime, uDark, uShown, uOpen, uLoose, uFoot; // uOpen: 1 when the middle is a hollow, 0 when it is alight
+uniform float uScale, uTime, uDark, uShown, uOpen, uLoose, uFoot, uGain, uLines; // uGain: for shapes whose circles never all lie over each other // uOpen: 1 when the middle is a hollow, 0 when it is alight
 uniform vec3 uRim, uMid, uWarm, uDeep, uHollow, uFlush, uLight, uLine, uVeil; // linear
 in vec2 vUv;
 out vec4 color;
@@ -56,7 +56,7 @@ void main() {
 		all += c.w;
 		lines += 0.7 * exp(-in_ * in_ / 0.8) * smoothstep(0.55, 1.0, own);
 	}
-	float d = sum / all;
+	float d = min(sum / all * uGain, 1.0);
 	// Fibers, combed out from the point.
 	float comb = 0.8 * noise(way * 4.0 + from / (520.0 * s) + uTime * 0.03) + 0.7 * noise(way * 10.0 - from / (380.0 * s) + 9.0) + 0.30 * noise(way * 27.0 + from / (300.0 * s) + 4.0) - 0.90;
 	float body = smoothstep(0.04, 0.42, d) * smoothstep(0.86, 0.60, d); // smooth at the rim and at the heart
@@ -75,7 +75,7 @@ void main() {
 	float veil = min(thin * 0.16, 0.42) * mix(0.55, 0.62, uDark);
 	c = mix(uVeil, c, a / max(a + veil * (1.0 - a), 0.001));
 	a = a + veil * (1.0 - a);
-	float line = min(lines, 1.6) * smoothstep(8.0 * s, 110.0 * s, from) * mix(0.50, 0.10, smoothstep(0.12, 0.62, d)) * smoothstep(0.90, 0.68, d);
+	float line = min(lines * uLines, 1.6) * smoothstep(8.0 * s, 110.0 * s, from) * mix(0.50, 0.10, smoothstep(0.12, 0.62, d)) * smoothstep(0.90, 0.68, d);
 	c = mix(c, uLine, min(line * 1.2, 0.9));
 	a = max(a, line * mix(0.75, 0.95, uDark));
 	// Dust inside the bubbles, by night.
@@ -115,6 +115,10 @@ const HOURS = {
 	dusk: ["#6a5bb4", "#e6b8a2", "#f37a5c", "#5e2028", "#140c18", "#f58a92", "#ffeee2", "#b7a1e2", "#4b3d72"],
 	evening: ["#2f62ad", "#dccaa6", "#f78a68", "#5c220d", "#0b0708", "#f59aa4", "#fff6ee", "#93b6ea", "#2a3a66"],
 };
+// How the centers lie. at: the place of a center, in rings, seen the way the form opens. rest: how
+// far before the middle the point rests, and how far it drifts. Without at it is the loose ring.
+const RING = { rest: [1.18, 0.42], gain: 1 };
+
 const PARTS = ["uRim", "uMid", "uWarm", "uDeep", "uHollow", "uFlush", "uLight", "uLine", "uVeil"];
 
 function program(gl, vertex, fragment) {
@@ -157,11 +161,12 @@ export function mountBloom({ canvas, words, place: stand, foot = 0 }) {
 	const opening = document.documentElement.classList.contains("oval-landing");
 	let size = null, colors = null, step = 0, moving = motionOk;
 	let clock = 6, since = !motionOk ? 99 : opening ? -3.2 : 0, last = 0, counted = 0, frames = 0, raf = 0, visible = true;
+	let shape = RING, palette = null;
 	let point = null, speed = [0, 0], grip = 0, held = null, loose = 0.3, pressed = false;
 
 	const wanted = () => {
 		const root = document.documentElement, hour = root.dataset.timeOfDay, weather = root.dataset.weather, now = {};
-		(HOURS[hour] || HOURS.noon).forEach((hex, i) => { now[PARTS[i]] = linear(hex); });
+		(palette ? palette[["dawn", "dusk", "evening"].includes(hour) ? "night" : "day"] : HOURS[hour] || HOURS.noon).forEach((hex, i) => { now[PARTS[i]] = linear(hex); });
 		if (weather === "snow" || weather === "rain") for (const part of PARTS) { // under clouds the colors are quieter
 			const grey = now[part][0] * 0.3 + now[part][1] * 0.5 + now[part][2] * 0.2;
 			now[part] = mix(now[part], [grey * 0.94, grey * 0.99, grey * 1.07], weather === "rain" ? 0.5 : 0.38);
@@ -177,8 +182,9 @@ export function mountBloom({ canvas, words, place: stand, foot = 0 }) {
 		// By their offsets, which hold while they are still sliding into place. Both stand in the same box.
 		const place = [words.offsetLeft, words.offsetTop, words.offsetLeft + words.offsetWidth, words.offsetTop + words.offsetHeight];
 		// from: where the point rests. away: the way it opens from there. ring: how large. tall: its proportions.
-		const { from, away, ring, tall } = stand(width, height, place);
-		size = { width, height, place, ring, away, tall, scale: ring / 118, center: [from[0] + Math.cos(away) * ring * 1.2, from[1] + Math.sin(away) * ring * 1.2] };
+		// room: px it has from there, if that is little. The usual ring may run over the edge. Other shapes may not.
+		const { from, away, ring: wished, tall, room = Infinity } = stand(width, height, place), ring = shape.at ? Math.min(wished, room / 3.5) : wished;
+		size = { width, height, place, ring, away, tall, scale: ring / 118, center: [0, 1].map((k) => from[k] + (k ? Math.sin(away) : Math.cos(away)) * ring * (shape.stand || 1.2)) };
 		draw(0);
 	}
 	function draw(elapsed) {
@@ -188,12 +194,12 @@ export function mountBloom({ canvas, words, place: stand, foot = 0 }) {
 		else for (const key of Object.keys(next)) colors[key] = mix(colors[key], next[key], 1 - Math.exp(-elapsed / 0.3));
 
 		// Left alone, the point drifts in and out of the ring by itself.
-		const deep = 1.18 + 0.42 * Math.sin(t * 0.21 - 0.6), side = 0.30 * Math.sin(t * 0.13 + 0.8);
+		const deep = shape.rest[0] + shape.rest[1] * Math.sin(t * 0.21 - 0.6), side = (shape.sway || 0.30) * Math.sin(t * 0.13 + 0.8);
 		const own = [center[0] - Math.cos(away + side) * ring * deep, center[1] - Math.sin(away + side) * ring * deep];
 		grip = mix(grip, held ? 1 : 0, 1 - Math.exp(-elapsed / (held ? 0.35 : 1.1)));
 		let to = own;
 		if (held) {
-			const d = [held[0] - center[0], held[1] - center[1]], far = Math.hypot(...d) || 1, kept = Math.min(far, ring * 1.85);
+			const d = [held[0] - center[0], held[1] - center[1]], far = Math.hypot(...d) || 1, kept = Math.min(far, ring * (shape.pull || 1.85));
 			to = mix(own, [center[0] + (d[0] / far) * kept, center[1] + (d[1] / far) * kept], Math.max(grip, 0.05));
 		}
 		if (!point || !elapsed || !moving) { point = to; speed = [0, 0]; }
@@ -204,15 +210,27 @@ export function mountBloom({ canvas, words, place: stand, foot = 0 }) {
 		const rush = Math.min(Math.hypot(...speed) / (ring * 6), 1);
 		loose = mix(loose, pressed ? 1 : 0.30 + 0.22 * Math.sin(t * 0.17) + 0.4 * rush, 1 - Math.exp(-elapsed / 0.4));
 
-		const past = Math.max(((point[0] - center[0]) * Math.cos(away) + (point[1] - center[1]) * Math.sin(away)) / ring + 0.5, 0) * 0.44 * ring;
-		const middle = [center[0] + Math.cos(away) * past, center[1] + Math.sin(away) * past];
-		const apart = Math.hypot(point[0] - middle[0], point[1] - middle[1]) / ring, wide = ring * mix(1.16, 0.80, ease((apart - 0.5) / 1.3));
+		// A shape around its point leans after it. The ring gives way when the point is pulled past it.
+		const lean = shape.at ? 0.4 : 0;
+		const past = shape.at ? 0 : Math.max(((point[0] - center[0]) * Math.cos(away) + (point[1] - center[1]) * Math.sin(away)) / ring + 0.5, 0) * 0.44 * ring;
+		const middle = [center[0] + Math.cos(away) * past + (point[0] - own[0]) * lean, center[1] + Math.sin(away) * past + (point[1] - own[1]) * lean];
+		const apart = Math.hypot(point[0] - middle[0], point[1] - middle[1]) / ring, wide = ring * (shape.size || mix(1.16, 0.80, ease((apart - 0.5) / 1.3)));
 		const circles = new Float32Array(MANY * 4);
 		let reachAll = 0;
 		for (let i = 0; i < MANY; i++) {
 			const stray = i < STRAY, a = stray ? chance(i + 90) * Math.PI * 2 + t * 0.03 * (i % 2 ? 1 : -0.7) : ((i + 0.5 - STRAY) / (MANY - STRAY)) * Math.PI * 2 + t * 0.035;
-			const reach = wide * (stray ? 1.10 + 0.34 * chance(i + 60) * (0.7 + 0.3 * Math.sin(t * 0.19 + i * 2)) + 0.25 * loose : 1) * (1 + 0.13 * Math.sin(a * 2 + t * 0.23 + 1) + 0.09 * Math.sin(a * 3 - t * 0.17) + 0.05 * Math.sin(a * 5 + t * 0.29));
-			const x = middle[0] + Math.cos(a) * reach * tall[0], y = middle[1] + Math.sin(a) * reach * tall[1];
+			const more = stray ? 1.10 + 0.34 * chance(i + 60) * (0.7 + 0.3 * Math.sin(t * 0.19 + i * 2)) + 0.25 * loose : 1;
+			let x, y;
+			if (shape.at) {
+				const [along, across] = shape.at(a, t, i).map((v) => v * wide * (stray ? 0.5 + 0.55 * more : 1));
+				const way = shape.upright ? 0 : away; // some have a top and a bottom
+				x = middle[0] + Math.cos(way) * along - Math.sin(way) * across;
+				y = middle[1] + Math.sin(way) * along + Math.cos(way) * across;
+			} else {
+				const reach = wide * more * (1 + 0.13 * Math.sin(a * 2 + t * 0.23 + 1) + 0.09 * Math.sin(a * 3 - t * 0.17) + 0.05 * Math.sin(a * 5 + t * 0.29));
+				x = middle[0] + Math.cos(a) * reach * tall[0];
+				y = middle[1] + Math.sin(a) * reach * tall[1];
+			}
 			const r = Math.hypot(x - point[0], y - point[1]) * (1 + (chance(i) - 0.5) * 0.15 * loose);
 			const streak = 0.55 + 0.9 * (0.5 + 0.5 * Math.sin(i * 0.9 + t * 0.11)) * (0.4 + 0.6 * chance(i + 40));
 			circles.set([x, y, r, streak], i * 4);
@@ -220,7 +238,7 @@ export function mountBloom({ canvas, words, place: stand, foot = 0 }) {
 		}
 		gl.viewport(0, 0, canvas.width, canvas.height);
 		put(gl, bloom, {
-			...colors, uSize: [size.width, size.height], uPoint: point, uReach: [...middle, reachAll + 24 * scale], uWords: size.place, uScale: scale, uFoot: foot, uTime: t, uLoose: loose, uShown: ease(since / 2.6),
+			...colors, uSize: [size.width, size.height], uPoint: point, uReach: [...middle, reachAll + 24 * scale], uWords: size.place, uScale: scale, uFoot: foot, uGain: shape.gain, uLines: shape.lines || 1, uTime: t, uLoose: loose, uShown: ease(since / 2.6),
 			uOpen: 0.5 + 0.5 * Math.tanh(4.5 * Math.sin(t * 0.105 + 0.35)),
 		});
 		gl.uniform4fv(gl.getUniformLocation(bloom.made, "uCircles"), circles);
@@ -280,6 +298,13 @@ export function mountBloom({ canvas, words, place: stand, foot = 0 }) {
 	measure();
 	run();
 	return {
+		// Another shape, or other colors. Either may be left out for the usual one.
+		wear(next = RING, colorsOf = null) {
+			shape = next || RING;
+			palette = colorsOf;
+			point = null;
+			measure();
+		},
 		// for the tests: a given moment, with the point held somewhere, and pressed or not
 		at(time, where = null, down = false) {
 			clock = time; since = 99; held = where; grip = where ? 1 : 0; pressed = down; point = null; loose = down ? 1 : loose;

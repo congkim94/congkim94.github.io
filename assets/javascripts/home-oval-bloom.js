@@ -1,5 +1,5 @@
 // The form on the home page's hero. Where it can't be drawn the page is the sentence alone.
-import { mountBloom } from "./home-bloom/bloom.js?v=2";
+import { mountBloom } from "./home-bloom/bloom.js?v=3";
 
 const hero = document.querySelector(".hero-oval");
 
@@ -20,3 +20,5 @@ if (hero) {
 	});
 	if (!window.__bloom) canvas.remove();
 }
+
+if (window.__bloom && new URLSearchParams(location.search).has("explore")) import("./home-bloom/explore.js?v=1").then(({ explore }) => explore(window.__bloom));
