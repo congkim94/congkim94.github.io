@@ -135,8 +135,7 @@ function put(gl, { made, at }, values) {
 export function mountGradient({ canvas, words, set }) {
 	const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
 	if (!gl) return null;
-	gl.bindVertexArray(gl.createVertexArray());
-	const panel = canvas.parentElement, programs = {}, stirred = new Float32Array(WIDE * HIGH * 2), before = new Float32Array(WIDE * HIGH * 2);
+	const root = document.documentElement, panel = canvas.parentElement, stirred = new Float32Array(WIDE * HIGH * 2), before = new Float32Array(WIDE * HIGH * 2);
 	// Each texture stays in a place of its own: the stirring in 0, the picture in 1, the grain in 2.
 	const texture = (place) => {
 		const made = gl.createTexture();
@@ -145,8 +144,16 @@ export function mountGradient({ canvas, words, set }) {
 		for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
 		return made;
 	};
-	const [, picture, grains] = [0, 1, 2].map(texture), frame = gl.createFramebuffer();
-	const finish = program(gl, QUAD, FINISH), grain = program(gl, QUAD, GRAIN);
+	let programs, picture, grains, frame, finish, grain;
+	function build() {
+		gl.bindVertexArray(gl.createVertexArray());
+		programs = {};
+		[, picture, grains] = [0, 1, 2].map(texture);
+		frame = gl.createFramebuffer();
+		finish = program(gl, QUAD, FINISH);
+		grain = program(gl, QUAD, GRAIN);
+	}
+	build();
 	const drawOn = (made, wide, high) => {
 		gl.bindFramebuffer(gl.FRAMEBUFFER, made ? frame : null);
 		if (made) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, made, 0);
@@ -154,7 +161,7 @@ export function mountGradient({ canvas, words, set }) {
 	};
 
 	let move = Object.keys(set.moves)[0], tones = null, wanted = Object.values(set.colors)[0].tones.map(rgb);
-	let size = null, step = 0, moving = motionOk, clock = 8, since = motionOk ? 0 : 99, last = 0, counted = 0, frames = 0, raf = 0, visible = true;
+	let size = null, step = 0, moving = motionOk, clock = 8, since = motionOk ? 0 : 99, last = 0, counted = 0, frames = 0, raf = 0, visible = true, slow = false;
 	let light = null, speed = [0, 0], held = null, grip = 0, press = 0, pressed = false, was = null;
 
 	function measure() {
@@ -227,14 +234,16 @@ export function mountGradient({ canvas, words, set }) {
 		put(gl, finish, { uPicture: 1, uGrains: 2, uGrain: set.grain.map((one) => one * (phone.matches ? set.grainOnPhone ?? 1 : 1)) });
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 	}
-	// Every second and a half: does it keep up?
+	// Every second and a half: does it keep up? Once too slow can be a busy moment, or a laptop that slept.
 	function keepUp(now) {
 		frames++;
 		if (now - counted < 1500) return;
 		const rate = (frames * 1000) / (now - counted);
 		frames = 0;
 		counted = now;
-		if (rate >= TOO_SLOW) return;
+		const again = slow;
+		slow = rate < TOO_SLOW;
+		if (!slow || !again) return;
 		if (rate > 7 && step < DOTS.length - 1) {
 			step++;
 			return measure();
@@ -252,11 +261,12 @@ export function mountGradient({ canvas, words, set }) {
 		draw(elapsed);
 		raf = requestAnimationFrame(tick);
 	}
+	const covered = () => root.classList.contains("is-case-open"); // by a case study
 	function run() {
 		cancelAnimationFrame(raf);
 		last = counted = performance.now();
 		frames = 0;
-		if (moving && visible && !document.hidden) raf = requestAnimationFrame(tick);
+		if (moving && visible && !document.hidden && !covered()) raf = requestAnimationFrame(tick);
 		else draw(1);
 	}
 	const resized = new ResizeObserver(measure);
@@ -264,6 +274,11 @@ export function mountGradient({ canvas, words, set }) {
 	resized.observe(words); // which can wrap anew in a panel that stays as tall, when the font comes in late
 	new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); }).observe(canvas);
 	document.addEventListener("visibilitychange", run);
+	let wasCovered = covered();
+	new MutationObserver(() => { if (covered() !== wasCovered) { wasCovered = !wasCovered; run(); } }).observe(root, { attributeFilter: ["class"] });
+	// A phone can take the graphics away while the page is in the background. It gives them back if asked.
+	canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); cancelAnimationFrame(raf); });
+	canvas.addEventListener("webglcontextrestored", () => { build(); size = null; measure(); run(); });
 	const hold = (event) => {
 		const edge = canvas.getBoundingClientRect(), at = [event.clientX - edge.left, event.clientY - edge.top];
 		held = at[0] > 0 && at[1] > 0 && at[0] < edge.width && at[1] < edge.height ? at : null;
@@ -273,7 +288,7 @@ export function mountGradient({ canvas, words, set }) {
 	window.addEventListener("pointerdown", (event) => { hold(event); pressed = !!held; }, { passive: true });
 	window.addEventListener("pointerup", (event) => { pressed = false; if (event.pointerType !== "mouse") letGo(); });
 	window.addEventListener("pointercancel", letGo);
-	document.documentElement.addEventListener("pointerleave", letGo);
+	root.addEventListener("pointerleave", letGo);
 	measure();
 	run();
 	return {

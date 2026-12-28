@@ -12,9 +12,9 @@ const open = (yes) => {
 button.addEventListener("click", () => open(!isOpen()));
 document.addEventListener("pointerdown", (event) => { if (!box.contains(event.target)) open(false); });
 box.addEventListener("focusout", ({ relatedTarget }) => { if (relatedTarget && !box.contains(relatedTarget)) open(false); });
-box.addEventListener("keydown", (event) => {
+// On the document, since Safari gives a button that is clicked no focus.
+document.addEventListener("keydown", (event) => {
 	if (event.key !== "Escape" || !isOpen()) return;
-	event.stopPropagation();
 	open(false);
 	button.focus();
 });

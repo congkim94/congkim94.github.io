@@ -1978,6 +1978,11 @@ body.site-v2:not(.home-v2) .footer-v2__label .site-nav__char {
 }
 
 @media (forced-colors: active) {
+	// The contact icons are cut out of their background, which would turn the color of the page.
+	.home-split__contact-icon {
+		background-color: LinkText !important; // over the color of each icon and the one on hover
+	}
+
 	.day-scrub__track::before {
 		border-color: CanvasText;
 		background: CanvasText;

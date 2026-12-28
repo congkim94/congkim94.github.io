@@ -56,3 +56,18 @@
 		}
 	}
 }
+
+// A contrast mode puts the visitor's own colors on the page in place of the theme's. A picture under the
+// words would stay as it is, and there is nothing to switch.
+@media (forced-colors: active) {
+	.home-split--gradient {
+		.home-split__panel {
+			background: none;
+		}
+
+		.home-split__shader,
+		.theme-switch {
+			display: none;
+		}
+	}
+}
