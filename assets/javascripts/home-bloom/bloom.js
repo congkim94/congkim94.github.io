@@ -1,4 +1,5 @@
-// The form on the home page's hero: many circles that all pass through one point.
+// A form for the home page, on its hero or in the panel of the split version: many circles that all
+// pass through one point.
 //
 // Their centers lie on a loose ring. Because every circle has to go through the same point, they
 // fan out from it and lean on each other, and their edges draw a folded outline with a notch at
@@ -21,7 +22,7 @@ uniform vec4 uCircles[${MANY}]; // where its center is, how large it is, and how
 uniform vec2 uSize, uPoint;
 uniform vec3 uReach; // the circle that all of it lies in: its center, and how large it is
 uniform vec4 uWords; // left, top, right, bottom of the sentence
-uniform float uScale, uTime, uDark, uShown, uOpen, uLoose; // uOpen: 1 when the middle is a hollow, 0 when it is alight
+uniform float uScale, uTime, uDark, uShown, uOpen, uLoose, uFoot; // uOpen: 1 when the middle is a hollow, 0 when it is alight
 uniform vec3 uRim, uMid, uWarm, uDeep, uHollow, uFlush, uLight, uLine, uVeil; // linear
 in vec2 vUv;
 out vec4 color;
@@ -91,6 +92,7 @@ void main() {
 	// It thins out toward the words
 	vec2 beside = max(max(uWords.xy - p, p - uWords.zw), 0.0);
 	a *= mix(0.16, 1.0, smoothstep(0.0, 1.0, length(beside) / (112.0 * s))) * smoothstep(46.0, 124.0, p.y); // and under the menu
+	if (uFoot > 0.0) a *= smoothstep(uSize.y - uFoot, uSize.y - uFoot * 4.0, p.y);
 
 	c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)) + (hash(gl_FragCoord.xy) - 0.5) / 70.0; // and has a little grain
 	a = clamp(a * uShown, 0.0, 1.0);
@@ -144,13 +146,11 @@ function put(gl, { made, at }, values) {
 	}
 }
 
-export function mountBloom({ banner, words }) {
-	const canvas = document.createElement("canvas");
-	canvas.className = "hero-bloom";
-	canvas.setAttribute("aria-hidden", "true");
+// canvas: what it is drawn on. words: the text it keeps clear of. place: where it stands, worked out
+// from the size of the canvas and the place of the words. foot: px at the bottom it keeps clear of.
+export function mountBloom({ canvas, words, place: stand, foot = 0 }) {
 	const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
 	if (!gl) return null;
-	banner.prepend(canvas);
 	gl.bindVertexArray(gl.createVertexArray());
 	const bloom = program(gl, QUAD, BLOOM);
 
@@ -174,12 +174,11 @@ export function mountBloom({ banner, words }) {
 		if (!width || !height) return;
 		const dots = Math.min(window.devicePixelRatio || 1, DOTS[step]), w = Math.round(width * dots), h = Math.round(height * dots);
 		if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-		const edge = canvas.getBoundingClientRect(), line = words.getBoundingClientRect(), phone = window.innerWidth < 550;
-		const place = [line.left - edge.left, line.top - edge.top, line.right - edge.left, line.bottom - edge.top];
-		// It opens away from the end of the sentence, or upward from it on a phone.
-		const away = phone ? -Math.PI / 2 - 0.12 : -0.05, ring = phone ? Math.min(width * 0.18, place[1] * 0.160) : Math.min((width - place[2]) * 0.178, height * 0.132);
-		const from = phone ? [width * 0.46, place[1] - 62] : [place[2] + ring * 1.02, (place[1] + place[3]) / 2 - ring * 0.05];
-		size = { width, height, place, ring, away, scale: ring / 118, center: [from[0] + Math.cos(away) * ring * 1.2, from[1] + Math.sin(away) * ring * 1.2], tall: phone ? [1.10, 0.86] : [0.86, 1.12] };
+		// By their offsets, which hold while they are still sliding into place. Both stand in the same box.
+		const place = [words.offsetLeft, words.offsetTop, words.offsetLeft + words.offsetWidth, words.offsetTop + words.offsetHeight];
+		// from: where the point rests. away: the way it opens from there. ring: how large. tall: its proportions.
+		const { from, away, ring, tall } = stand(width, height, place);
+		size = { width, height, place, ring, away, tall, scale: ring / 118, center: [from[0] + Math.cos(away) * ring * 1.2, from[1] + Math.sin(away) * ring * 1.2] };
 		draw(0);
 	}
 	function draw(elapsed) {
@@ -221,7 +220,7 @@ export function mountBloom({ banner, words }) {
 		}
 		gl.viewport(0, 0, canvas.width, canvas.height);
 		put(gl, bloom, {
-			...colors, uSize: [size.width, size.height], uPoint: point, uReach: [...middle, reachAll + 24 * scale], uWords: size.place, uScale: scale, uTime: t, uLoose: loose, uShown: ease(since / 2.6),
+			...colors, uSize: [size.width, size.height], uPoint: point, uReach: [...middle, reachAll + 24 * scale], uWords: size.place, uScale: scale, uFoot: foot, uTime: t, uLoose: loose, uShown: ease(since / 2.6),
 			uOpen: 0.5 + 0.5 * Math.tanh(4.5 * Math.sin(t * 0.105 + 0.35)),
 		});
 		gl.uniform4fv(gl.getUniformLocation(bloom.made, "uCircles"), circles);
@@ -270,7 +269,7 @@ export function mountBloom({ banner, words }) {
 	window.addEventListener("oval-day-theme", () => { if (!moving) draw(1); });
 	const hold = (event) => {
 		const edge = canvas.getBoundingClientRect(), at = [event.clientX - edge.left, event.clientY - edge.top];
-		held = at[1] > 0 && at[1] < edge.height ? at : null;
+		held = at[0] > 0 && at[1] > 0 && at[0] < edge.width && at[1] < edge.height ? at : null;
 	};
 	const letGo = () => { held = null; pressed = false; };
 	window.addEventListener("pointermove", hold, { passive: true });
