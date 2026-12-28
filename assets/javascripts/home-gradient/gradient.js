@@ -9,14 +9,15 @@
 // p: the place, x from -1 to 1 across the panel, y from 0 under the words to 1 at the bottom.
 // at: where the light is led to, in the same terms. T: the time.
 // grain is how strong it is in the darkest and lightest tones, and in the middle ones. grainOnPhone is
-// how much of that a phone gets, if not all.
+// how much of that a phone gets, if not all, and coarse how large it is, px.
 // pace is how fast its time goes by, 1 if it is not given.
 // least is how tall it is drawn at the least, px. With less room its foot is cut off, not squashed.
 
 const WIDE = 20, HIGH = 40; // cells of the stirring
-// The most dots to a pixel. Nothing in it is sharp. Each dot covers a whole number of the screen's own,
-// or the grain would show lines where the two fall in and out of step.
-const DOTS = [2, 1, 0.5];
+// The picture is out of focus, so it is drawn with few dots to a px, and with fewer if that is too much.
+// The grain lies over it in the dots of the screen: each covers a whole number of them, or there would be
+// lines where the two fall in and out of step.
+const DOTS = [1, 0.7, 0.45], FINEST = 3;
 const TOO_SLOW = 24; // frames a second
 const phone = window.matchMedia("(max-width: 549px)"); // as in the stylesheet
 
@@ -24,17 +25,7 @@ const QUAD = `#version 300 es
 out vec2 vUv;
 void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 
-const PICTURE = (set, move) => `#version 300 es
-precision highp float;
-precision highp int; // or a phone keeps 16 bits of them, and there is no grain
-uniform highp sampler2D uStir;
-uniform vec2 uSize, uAt;
-uniform float uTop, uTall, uTime, uPress, uShown, uDots, uGrain; // uTop: where the words end, px. uDots: to a px
-const float GRAIN = 0.42; // how coarse, px
-uniform vec3 ${set.parts.join(", ")};
-in vec2 vUv;
-out vec4 color;
-// Chance without a pattern (PCG), in whole numbers. Those come out the same on every graphics chip. A
+const CHANCE = `// Chance without a pattern (PCG), in whole numbers. Those come out the same on every graphics chip. A
 // fraction of a large product does not, and where two squares of a grid disagree there is a seam.
 float chance(ivec2 p) {
 	uvec2 v = uvec2(p) * 1664525u + 1013904223u;
@@ -44,7 +35,18 @@ float chance(ivec2 p) {
 	v ^= v >> 16u;
 	return float(v.y >> 8u) / 16777216.0; // y is mixed once more than x, which still has a pattern in it
 }
-const ivec2 START = ivec2(248808256, 0); // of the many, one that gives the flame a good shape
+`;
+
+const PICTURE = (set, move) => `#version 300 es
+precision highp float;
+precision highp int; // or a phone keeps 16 bits of them, which is not enough for chance()
+uniform highp sampler2D uStir;
+uniform vec2 uSize, uAt;
+uniform float uTop, uTall, uTime, uPress, uShown; // uTop: where the words end, px
+uniform vec3 ${set.parts.join(", ")};
+in vec2 vUv;
+out vec4 color;
+${CHANCE}const ivec2 START = ivec2(248808256, 0); // of the many, one that gives the flame a good shape
 float noise(vec2 p) {
 	vec2 i = floor(p), f = p - i, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
 	ivec2 k = ivec2(i) + START;
@@ -66,13 +68,33 @@ void main() {
 	vec2 p = vec2(px.x / uSize.x * 2.0 - 1.0, (px.y - uTop) / tall), at = uAt;
 ${set.paint(move)}
 	c = mix(${set.parts[0]}, c, uShown);
-	// Grain, strongest in the middle tones. Each dot takes in its neighbors, more of them where dots are
-	// small, so that the grain is as coarse and as strong on every screen.
-	float near = exp(-1.0 / (2.0 * GRAIN * GRAIN * uDots * uDots)), grain = 0.0;
+	color = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+
+// The grain by itself, from -1 to 1, drawn once for each size. Each dot takes in its neighbors, more of
+// them where dots are small, so that it is as coarse and as strong on every screen.
+const GRAIN = `#version 300 es
+precision highp float;
+precision highp int;
+uniform float uDots, uCoarse; // dots to a px, and how coarse the grain is, px
+out vec4 color;
+${CHANCE}void main() {
+	float near = exp(-1.0 / (2.0 * uCoarse * uCoarse * uDots * uDots)), grain = 0.0;
 	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) grain += (chance(ivec2(gl_FragCoord.xy) + ivec2(x, y) + 1) - 0.5) * (x == 0 ? 1.0 : near) * (y == 0 ? 1.0 : near);
-	grain *= 0.60 * uGrain / (1.0 + 2.0 * near * near);
-	float tone = dot(c, vec3(0.3, 0.59, 0.11));
-	c += grain * mix(${set.grain[0].toFixed(3)}, ${set.grain[1].toFixed(3)}, smoothstep(0.02, 0.35, tone) * smoothstep(1.15, 0.45, tone));
+	color = vec4(0.5 + 0.5 * 0.60 * grain / (1.0 + 2.0 * near * near), 0.0, 0.0, 1.0);
+}`;
+
+// The two together. The grain is strongest in the middle tones.
+const FINISH = `#version 300 es
+precision highp float;
+uniform highp sampler2D uPicture, uGrains;
+uniform vec2 uGrain; // in the darkest and lightest tones, and in the middle ones
+in vec2 vUv;
+out vec4 color;
+void main() {
+	vec3 c = texture(uPicture, vUv).rgb;
+	float grain = texelFetch(uGrains, ivec2(gl_FragCoord.xy), 0).r * 2.0 - 1.0, tone = dot(c, vec3(0.3, 0.59, 0.11));
+	c += grain * mix(uGrain.x, uGrain.y, smoothstep(0.02, 0.35, tone) * smoothstep(1.15, 0.45, tone));
 	color = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
 
@@ -114,9 +136,22 @@ export function mountGradient({ canvas, words, set }) {
 	const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
 	if (!gl) return null;
 	gl.bindVertexArray(gl.createVertexArray());
-	const panel = canvas.parentElement, programs = {}, stirred = new Float32Array(WIDE * HIGH * 2), before = new Float32Array(WIDE * HIGH * 2), texture = gl.createTexture();
-	gl.bindTexture(gl.TEXTURE_2D, texture);
-	for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+	const panel = canvas.parentElement, programs = {}, stirred = new Float32Array(WIDE * HIGH * 2), before = new Float32Array(WIDE * HIGH * 2);
+	// Each texture stays in a place of its own: the stirring in 0, the picture in 1, the grain in 2.
+	const texture = (place) => {
+		const made = gl.createTexture();
+		gl.activeTexture(gl.TEXTURE0 + place);
+		gl.bindTexture(gl.TEXTURE_2D, made);
+		for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+		return made;
+	};
+	const [, picture, grains] = [0, 1, 2].map(texture), frame = gl.createFramebuffer();
+	const finish = program(gl, QUAD, FINISH), grain = program(gl, QUAD, GRAIN);
+	const drawOn = (made, wide, high) => {
+		gl.bindFramebuffer(gl.FRAMEBUFFER, made ? frame : null);
+		if (made) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, made, 0);
+		gl.viewport(0, 0, wide, high);
+	};
 
 	let move = Object.keys(set.moves)[0], tones = null, wanted = Object.values(set.colors)[0].tones.map(rgb);
 	let size = null, step = 0, moving = motionOk, clock = 8, since = motionOk ? 0 : 99, last = 0, counted = 0, frames = 0, raf = 0, visible = true;
@@ -125,10 +160,20 @@ export function mountGradient({ canvas, words, set }) {
 	function measure() {
 		const { clientWidth: width, clientHeight: height } = panel;
 		if (!width || !height) return;
-		const screen = window.devicePixelRatio || 1, dots = screen / Math.ceil(screen / DOTS[step]), w = Math.ceil(width * dots), h = Math.ceil(height * dots);
-		if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+		const screen = window.devicePixelRatio || 1, dots = screen / Math.ceil(screen / FINEST), w = Math.ceil(width * dots), h = Math.ceil(height * dots);
+		if (canvas.width !== w || canvas.height !== h || !size) {
+			Object.assign(canvas, { width: w, height: h });
+			gl.activeTexture(gl.TEXTURE2);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+			drawOn(grains, w, h);
+			put(gl, grain, { uDots: dots, uCoarse: set.coarse ?? 0.42 });
+			gl.drawArrays(gl.TRIANGLES, 0, 3);
+		}
 		Object.assign(canvas.style, { width: `${w / dots}px`, height: `${h / dots}px` }); // up to a dot past the panel's edge, to stay in step
-		size = { width, height, dots, top: words.offsetTop + words.offsetHeight }; // by its offset, which holds while it is still sliding into place
+		size = { width, height, top: words.offsetTop + words.offsetHeight }; // by its offset, which holds while it is still sliding into place
+		size.picture = [width, height].map((one) => Math.ceil(one * Math.min(dots, DOTS[step])));
+		gl.activeTexture(gl.TEXTURE1);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB10_A2, ...size.picture, 0, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV, null); // ten bits, or slow fades show steps
 		size.tall = Math.max(height - size.top, set.least || 0);
 		draw(0);
 	}
@@ -171,12 +216,15 @@ export function mountGradient({ canvas, words, set }) {
 		if (moving) stir(elapsed);
 
 		programs[move] ||= program(gl, QUAD, PICTURE(set, set.moves[move].move));
-		gl.bindTexture(gl.TEXTURE_2D, texture);
+		gl.activeTexture(gl.TEXTURE0);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, WIDE, HIGH, 0, gl.RG, gl.FLOAT, stirred);
-		gl.viewport(0, 0, canvas.width, canvas.height);
-		const values = { uStir: 0, uSize: [size.width, size.height], uAt: light, uTop: size.top, uTall: size.tall, uDots: size.dots, uGrain: phone.matches ? set.grainOnPhone ?? 1 : 1, uTime: clock, uPress: press, uShown: ease(since / 2.2) };
+		drawOn(picture, ...size.picture);
+		const values = { uStir: 0, uSize: [size.width, size.height], uAt: light, uTop: size.top, uTall: size.tall, uTime: clock, uPress: press, uShown: ease(since / 2.2) };
 		set.parts.forEach((part, i) => { values[part] = tones[i]; });
 		put(gl, programs[move], values);
+		gl.drawArrays(gl.TRIANGLES, 0, 3);
+		drawOn(null, canvas.width, canvas.height);
+		put(gl, finish, { uPicture: 1, uGrains: 2, uGrain: set.grain.map((one) => one * (phone.matches ? set.grainOnPhone ?? 1 : 1)) });
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 	}
 	// Every second and a half: does it keep up?

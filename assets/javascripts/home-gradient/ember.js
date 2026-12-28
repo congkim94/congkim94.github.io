@@ -133,6 +133,7 @@ export default {
 	swatch: ([, smoke, , hot, gold]) => `linear-gradient(45deg, ${gold} 20%, ${hot} 52%, ${smoke} 88%)`,
 	grain: [0.062, 0.092],
 	grainOnPhone: 0.8,
+	coarse: 0.26,
 	least: 312,
 	pace: 3, // a sway takes about ten seconds
 	rest: (t) => [-0.34 + 0.16 * Math.sin(t * 0.17), 0.42 + 0.10 * Math.sin(t * 0.23 + 2)],
