@@ -3,7 +3,7 @@
 //
 // A set with a shape that has been chosen shows that one, in the colors of the page's theme. If the page
 // has themes to choose from there is a picker for them. ?explore in the address is for the other shapes.
-import { mountGradient } from "./home-gradient/gradient.js?v=7";
+import { mountGradient } from "./home-gradient/gradient.js?v=8";
 import { showPicker, asked } from "./home-picker.js?v=5";
 
 const panel = document.querySelector(".home-split__panel"), root = document.documentElement;

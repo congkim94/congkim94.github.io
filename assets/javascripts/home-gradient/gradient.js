@@ -207,7 +207,9 @@ export function mountGradient({ canvas, words, set }) {
 		if (moving && visible && !document.hidden) raf = requestAnimationFrame(tick);
 		else draw(1);
 	}
-	new ResizeObserver(measure).observe(panel);
+	const resized = new ResizeObserver(measure);
+	resized.observe(panel);
+	resized.observe(words); // which can wrap anew in a panel that stays as tall, when the font comes in late
 	new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); }).observe(canvas);
 	document.addEventListener("visibilitychange", run);
 	const hold = (event) => {
