@@ -1,7 +1,7 @@
 // Draws the panel of the home page as a plain surface with light behind it. Where it is pulled it tears
 // (pull.js), and the light comes out. Nothing is drawn while it is whole.
 import { createPull, MOST, POINTS, APART, PART, STAYS } from "./pull.js?v=6";
-import { createWords } from "./words.js?v=3";
+import { createWords } from "./words.js?v=4";
 
 export const parts = ["room", "smoke", "haze", "hot", "gold", "white", "ink"]; // --flame-… of the theme: darker to hotter, then the words
 // The light is a little out of focus, so it is drawn with fewer dots than the screen has, and with fewer
@@ -242,7 +242,6 @@ void main() {
 
 const motionOk = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 function program(gl, vertex, fragment) {
 	const made = gl.createProgram();
@@ -301,7 +300,7 @@ export function mountStreaks({ canvas, words: chosen, colors }) {
 		gl.viewport(0, 0, wide, high);
 	};
 
-	let tones = colors.map(rgb), wanted = tones, changing = 0;
+	const tones = colors.map(rgb);
 	let size = null, step = 0, clock = 0, last = 0, counted = 0, frames = 0, raf = 0, slow = false, printed = false;
 
 	function measure() {
@@ -395,16 +394,13 @@ export function mountStreaks({ canvas, words: chosen, colors }) {
 		clock += elapsed;
 		keepUp(now);
 		pull.step(elapsed, passed);
-		changing = Math.max(changing - elapsed, 0);
-		tones = changing ? tones.map((tone, i) => mix(tone, wanted[i], 1 - Math.exp(-elapsed / 0.2))) : wanted;
 		draw();
-		raf = pull.isIdle() && !changing ? 0 : requestAnimationFrame(tick);
+		raf = pull.isIdle() ? 0 : requestAnimationFrame(tick);
 	}
 	// It only runs while there is something to see.
 	function wake() {
 		if (!motionOk) {
 			const now = performance.now();
-			tones = wanted;
 			pull.step(2, (now - last) / 1000); // long enough for it to be done
 			last = now;
 			return draw();
@@ -436,7 +432,6 @@ export function mountStreaks({ canvas, words: chosen, colors }) {
 			pull.release(stays);
 			if (!motionOk) setTimeout(wake, stays * 1000 + 50); // nothing slips away: then it is gone at once
 		},
-		wear(next) { wanted = next.map(rgb); changing = 1.2; wake(); },
 		// for the tests: seconds that go by, whatever the clock says
 		pass(seconds) { cancelAnimationFrame(raf); raf = 0; for (let t = 0; t < seconds; t += 0.016) { clock += 0.016; pull.step(0.016); } draw(); },
 	};

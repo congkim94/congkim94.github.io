@@ -1,28 +1,21 @@
-// The panel of streaks.html: plain, until someone presses it and tears it open. In the colors of the theme.
+// The panel of streaks.html: plain, until someone presses it and tears it open. In the colors of the page's theme (_themes.scss).
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done.
-import { mountStreaks, parts } from "./home-streaks/scene.js?v=9";
-import { createThings } from "./home-streaks/things.js?v=13";
+import { mountStreaks, parts } from "./home-streaks/scene.js?v=10";
+import { createThings } from "./home-streaks/things.js?v=14";
 
 const panel = document.querySelector(".home-split__panel"), canvas = panel.querySelector(".home-split__shader"), words = panel.querySelector(".home-split__copy");
-// The flame of Cocoa grows darker where it is hotter, which would look like a burn here.
-const LIGHT = { cocoa: { smoke: "#ee9f55", haze: "#e2863c", hot: "#d9652a", gold: "#ffc06c", white: "#fff7e6" } };
-const colors = () => {
-	const style = getComputedStyle(document.documentElement), own = LIGHT[document.documentElement.dataset.theme] || {};
-	return parts.map((part) => own[part] || style.getPropertyValue(`--flame-${part}`).trim());
-};
+const style = getComputedStyle(document.documentElement), colors = parts.map((part) => style.getPropertyValue(`--flame-${part}`).trim());
 const WORDS = {
 	blocks: ".home-split__name a, .home-split__copy p, .home-split__contact-icon, .home-split__year",
 	icons: ".home-split__contact-icon",
-	still: ".theme-switch",
 };
-const streaks = mountStreaks({ canvas, words: WORDS, colors: colors() });
+const streaks = mountStreaks({ canvas, words: WORDS, colors });
 
 if (streaks) {
 	panel.classList.add("is-lit");
-	window.addEventListener("theme", () => streaks.wear(colors()));
 	const things = createThings({
 		panel, after: canvas, under: words, ledge: panel.querySelector(".home-split__year"),
-		light: () => colors()[parts.indexOf("white")],
+		light: colors[parts.indexOf("white")],
 		motionOk: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
 	});
 	const loaded = things.load();
@@ -43,7 +36,7 @@ if (streaks) {
 	};
 
 	const place = ({ clientX, clientY }) => { const edge = canvas.getBoundingClientRect(); return [clientX - edge.left, clientY - edge.top]; };
-	// Links and the switch keep their press. So does everything when the panel isn't drawn, as in a contrast mode.
+	// Links keep their press. So does everything when the panel isn't drawn, as in a contrast mode.
 	const isTaken = (target) => target.closest("a, button, input, label") || !canvas.offsetWidth;
 
 	// The hint: a small tear is drawn in the empty part of the panel, a little uphill, and closes again. It waits

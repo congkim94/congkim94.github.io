@@ -2,8 +2,8 @@
 // edge around each letter, so the light can keep to what lets them be read there.
 const EDGE = 11, FULL = 2; // px around each letter: as far as the soft edge goes, and where it is full
 
-// blocks: what is torn. icons: those of it that are pictures. still: what stays as it is, but has to be seen as well.
-export function createWords({ panel, blocks, icons, still }) {
+// blocks: what is torn. icons: those of it that are pictures.
+export function createWords({ panel, blocks, icons }) {
 	const [soft, sharp] = [0, 1].map(() => document.createElement("canvas").getContext("2d"));
 	const find = (selector) => [...panel.querySelectorAll(selector)];
 	const box = (one, edge) => { const { left, top, width, height } = one.getBoundingClientRect(); return { x: left - edge.left, y: top - edge.top, width, height }; };
@@ -59,7 +59,7 @@ export function createWords({ panel, blocks, icons, still }) {
 		// The soft edges, one dot to a px, in red.
 		edges() {
 			const { width, height } = panel.getBoundingClientRect(), edge = start(soft, Math.ceil(width), Math.ceil(height));
-			const all = lines(edge), boxes = find(`${icons}, ${still}`).map((one) => box(one, edge));
+			const all = lines(edge), boxes = find(icons).map((one) => box(one, edge));
 			soft.lineJoin = "round";
 			// From far to near and faint to full, for all of them at once: where they meet, the nearest counts.
 			for (let wide = EDGE; wide >= FULL; wide -= 1) {

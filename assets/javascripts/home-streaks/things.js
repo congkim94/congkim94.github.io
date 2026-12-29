@@ -316,7 +316,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 			// There is one of each. When it is still there from before, it goes, and comes out again.
 			for (const thing of things) if (thing.which === which && !thing.leaving) thing.leaving = 0.001;
 			const thing = {
-				which, name, long, jumps, flip, air, shape: shapes[name], color: light(), x, y, angle: (Math.random() - 0.5) * (air > 3 ? 0.7 : 1.5),
+				which, name, long, jumps, flip, air, shape: shapes[name], color: light, x, y, angle: (Math.random() - 0.5) * (air > 3 ? 0.7 : 1.5),
 				vx: way * 60 + (Math.random() - 0.5) * 90, vy: -40, spin: (Math.random() - 0.5) * (air > 3 ? 0.8 : air ? 2.5 : 5), age: 0, grown: 0.24, leaving: 0, pressed: 0, pressing: 0, pressedBy: [0, -1],
 				cloth: null, wasHeld: false, rests: false, since: 0, awake: 0, slept: 0, from: null,
 			};

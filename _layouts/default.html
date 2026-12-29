@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"{% if page.split %} data-theme="{{ site.data.themes.first }}"{% endif %}>
+<html lang="en"{% if page.split %} data-theme="{{ page.theme | default: site.data.themes.first }}"{% endif %}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,7 +7,7 @@
     <title>Cong Kim</title>
     <link href="/assets/stylesheets/main.css?v=558" rel="stylesheet">
     {% if page.oval or page.gate or page.day or page.split %}
-    {% if page.split %}
+    {% if page.theme %}{% elsif page.split %}
     <script>
       // The one in the address (?theme=ember), or the one the visitor chose, before the first paint.
       (function (themes) {
