@@ -1,13 +1,15 @@
 // Draws the panel of the home page as a plain surface with light behind it. Where it is pulled it tears
 // (pull.js), and the light comes out. Nothing is drawn while it is whole.
 import { createPull, MOST, POINTS, APART, PART, STAYS } from "./pull.js?v=5";
+import { createWords } from "./words.js?v=1";
 
-export const parts = ["room", "smoke", "haze", "hot", "gold", "white"]; // --flame-… of the theme, darker to hotter
+export const parts = ["room", "smoke", "haze", "hot", "gold", "white", "ink"]; // --flame-… of the theme: darker to hotter, then the words
 // The light is a little out of focus, so it is drawn with fewer dots than the screen has, and with fewer
 // still if that is too much. The grain lies over it in the dots of the screen, as in home-flame/scene.js.
 const DOTS = [1.5, 1, 0.7], FINEST = 3;
 const GRAIN = [0.062, 0.092], ON_PHONE = 0.8, COARSE = 0.26;
 const TOO_SLOW = 24; // frames a second
+const READABLE = "4.9"; // to 1, the contrast of the words with the light behind them. A little over 4.5, for the grain
 const phone = window.matchMedia("(max-width: 549px)"); // as in the stylesheet
 const inShader = (part) => `u${part[0].toUpperCase()}${part.slice(1)}`; // room is uRoom
 
@@ -30,10 +32,11 @@ const PICTURE = `#version 300 es
 precision highp float;
 precision highp int; // or a phone keeps 16 bits of them, which is not enough for chance()
 uniform vec2 uSize;
-uniform float uEnd, uTime; // uEnd: where the words end, px
+uniform float uTime;
 uniform vec3 ${parts.map(inShader).join(", ")};
 uniform vec4 uTears[${MOST * 2}]; // see tears() in pull.js
 uniform highp sampler2D uPoints; // see points() there
+uniform sampler2D uWords; // words.js
 in vec2 vUv;
 out vec4 color;
 ${CHANCE}float noise(vec2 p) {
@@ -61,6 +64,25 @@ vec3 tone(vec3 surface, vec3 light) {
 	return mix(c, uWhite, smoothstep(0.84, 1.25, light));
 }
 vec4 point(int one, int i) { return texelFetch(uPoints, ivec2(i, one), 0); }
+// How bright it is to the eye, as contrast is measured.
+vec3 linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 screen(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+float brightness(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+// The same, for behind the words: pale ones keep to the deeper colors of the light, and dark ones to what is
+// bright enough.
+vec3 readable(vec3 surface, vec3 light) {
+	float ink = brightness(linear(uInk)), room = brightness(linear(uRoom));
+	if (ink > room) {
+		vec3 c = linear(tone(surface, 0.62 * (1.0 - exp(-light / 0.62))));
+		float most = (ink + 0.05) / ${READABLE} - 0.05, knee = most * 0.6, much = brightness(c);
+		if (much > knee) c *= (knee + (most - knee) * (1.0 - exp((knee - much) / (most - knee)))) / much;
+		return screen(c);
+	}
+	vec3 c = linear(tone(surface, light));
+	float least = (ink + 0.05) * ${READABLE} - 0.05, much = brightness(c);
+	if (much < least) c = mix(c, linear(uRoom), (least - much) / (room - much));
+	return screen(c);
+}
 float turned(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
 // What comes through the opening at x and goes on for beyond px, for red, green and blue a little apart.
 vec3 shaft(float x, float body, float most, float beyond, float reach, int which) {
@@ -162,17 +184,17 @@ void main() {
 	float shade = 0.0, opened = 0.0;
 	vec2 back = vec2(0.0);
 	for (int i = 0; i < ${MOST}; i++) tear(px, i, light, shade, back, opened);
-	// Behind the words and the year there is only so much of it, however hard it is pulled.
-	vec2 year = (uSize - px) / vec2(170.0, 84.0);
-	float free = smoothstep(uEnd - 16.0, uEnd + 150.0, px.y) * smoothstep(0.45, 1.35, length(year)), most = 0.09 + 36.0 * free * free * free;
-	light = light * most / (light + most);
 	light = 1.5 * (1.0 - exp(-light * 0.95)); // the more there is, the slower it grows
-	shade = clamp(shade, -0.6, 0.6) * mix(0.2, 1.0, free);
-	vec3 surface = shade > 0.0 ? mix(uRoom, vec3(1.0), shade * 0.42) : uRoom * (1.0 + shade * mix(1.1, 0.75, smoothstep(0.2, 0.7, dot(uRoom, vec3(0.3, 0.59, 0.11)))));
-	// Its back is paler.
+	shade = clamp(shade, -0.6, 0.6);
 	float bright = dot(uRoom, vec3(0.3, 0.59, 0.11));
-	surface = mix(surface, clamp(mix(uRoom, vec3(1.0), mix(0.17, 0.46, smoothstep(0.2, 0.7, bright))) * back.y, 0.0, 1.0), back.x * mix(0.06, 1.0, free));
-	color = vec4(tone(surface, light), 1.0);
+	vec3 surface = shade > 0.0 ? mix(uRoom, vec3(1.0), shade * 0.42) : uRoom * (1.0 + shade * mix(1.1, 0.75, smoothstep(0.2, 0.7, bright)));
+	// Its back is paler.
+	surface = mix(surface, clamp(mix(uRoom, vec3(1.0), mix(0.17, 0.46, smoothstep(0.2, 0.7, bright))) * back.y, 0.0, 1.0), back.x);
+	vec3 c = tone(surface, light);
+	// It comes out behind the words as well, but close to the letters not so bright that they can't be read.
+	float near = texture(uWords, px / uSize).r;
+	if (near > 0.0) c = mix(c, readable(surface, light), smoothstep(0.0, 1.0, near));
+	color = vec4(c, 1.0);
 }`;
 
 // The grain by itself, from -1 to 1, drawn once for each size.
@@ -230,11 +252,12 @@ function put(gl, { made, at }, values) {
 }
 
 // colors: one for each of the parts, "#rrggbb".
-export function mountStreaks({ canvas, words, colors }) {
+// boxes: what else is to stay readable besides the words, a selector.
+export function mountStreaks({ canvas, boxes, colors }) {
 	const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
 	if (!gl) return null;
-	const panel = canvas.parentElement, pull = createPull();
-	// Each texture stays in a place of its own: the picture in 0, the grain in 1, the points of the tears in 2.
+	const panel = canvas.parentElement, pull = createPull(), words = createWords({ panel, boxes });
+	// Each texture stays in a place of its own: the picture in 0, the grain in 1, the points of the tears in 2, the words in 3.
 	const texture = (place) => {
 		const made = gl.createTexture();
 		gl.activeTexture(gl.TEXTURE0 + place);
@@ -242,10 +265,10 @@ export function mountStreaks({ canvas, words, colors }) {
 		for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
 		return made;
 	};
-	let glow, finish, specks, picture, grains, places, frame;
+	let glow, finish, specks, picture, grains, places, letters, frame;
 	function build() {
 		gl.bindVertexArray(gl.createVertexArray());
-		[picture, grains, places] = [0, 1, 2].map(texture);
+		[picture, grains, letters, places] = [0, 1, 3, 2].map(texture);
 		for (const one of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, one, gl.NEAREST); // or it can't be read
 		frame = gl.createFramebuffer();
 		glow = program(gl, QUAD, PICTURE);
@@ -275,10 +298,11 @@ export function mountStreaks({ canvas, words, colors }) {
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 		}
 		Object.assign(canvas.style, { width: `${w / dots}px`, height: `${h / dots}px` }); // up to a dot past the panel's edge, to stay in step
-		size = { width, height, end: words.offsetTop + words.offsetHeight };
+		size = { width, height };
 		size.picture = [width, height].map((one) => Math.ceil(one * Math.min(dots, DOTS[step])));
 		gl.activeTexture(gl.TEXTURE0);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB10_A2, ...size.picture, 0, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV, null); // ten bits, or slow fades show steps
+		if (!pull.isIdle()) read();
 		draw();
 	}
 	function draw() {
@@ -296,13 +320,17 @@ export function mountStreaks({ canvas, words, colors }) {
 		const [left, top, right, bottom] = pull.box(), dots = size.picture[0] / size.width;
 		gl.enable(gl.SCISSOR_TEST);
 		gl.scissor(Math.floor(left * dots), Math.floor((size.height - bottom) * dots), Math.ceil((right - left) * dots), Math.ceil((bottom - top) * dots));
-		const values = { uSize: [size.width, size.height], uEnd: size.end, uTime: clock, "uTears[0]": pull.tears(), uPoints: 2 };
+		const values = { uSize: [size.width, size.height], uTime: clock, "uTears[0]": pull.tears(), uPoints: 2, uWords: 3 };
 		parts.forEach((part, i) => { values[inShader(part)] = tones[i]; });
 		gl.activeTexture(gl.TEXTURE2);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, POINTS, MOST * 2, 0, gl.RGBA, gl.FLOAT, pull.points());
 		put(gl, glow, values);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		gl.disable(gl.SCISSOR_TEST);
+	}
+	function read() {
+		gl.activeTexture(gl.TEXTURE3);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, words());
 	}
 	// Every second: does it keep up? If not, it is drawn with fewer dots.
 	function keepUp(now) {
@@ -344,14 +372,13 @@ export function mountStreaks({ canvas, words, colors }) {
 	}
 	const resized = new ResizeObserver(measure);
 	resized.observe(panel);
-	resized.observe(words); // which can wrap anew in a panel that stays as tall, when the font comes in late
 	document.addEventListener("visibilitychange", () => { cancelAnimationFrame(raf); raf = 0; if (!pull.isIdle()) wake(); });
 	// A phone can take the graphics away while the page is in the background. It gives them back if asked.
 	canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); cancelAnimationFrame(raf); raf = 0; });
 	canvas.addEventListener("webglcontextrestored", () => { build(); size = null; measure(); });
 	measure();
 	return {
-		press(at) { pull.press(at); wake(); },
+		press(at) { read(); pull.press(at); wake(); },
 		drag(at) { pull.drag(at); wake(); },
 		// stays: the seconds until it closes
 		release(stays = STAYS) {
