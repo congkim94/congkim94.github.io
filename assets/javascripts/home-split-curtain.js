@@ -1,5 +1,5 @@
-// The panel of curtain.html: rings of light that pour down under the words.
-import { mountCurtain } from "./home-curtain/scene.js?v=1";
+// The panel of curtain.html: rings of light with light streaming up from them.
+import { mountCurtain } from "./home-curtain/scene.js?v=2";
 
 const panel = document.querySelector(".home-split__panel");
 const color = getComputedStyle(document.documentElement).getPropertyValue("--flame-room").trim();

@@ -1,23 +1,21 @@
-// The rings of light, and the hand in what falls from them. All of it is the same across a row of the picture, so
+// The rings of light, and the hand in what rises from them. All of it is the same across a row of the picture, so
 // it is worked out here once for each row: what the rings were like when the light that is there now left them.
-export const RINGS = 3, DROPS = 3; // that breathe by themselves, and that a press leaves
+export const RINGS = 5, DROPS = 3; // that open by themselves, as many as can be seen at once, and that a press leaves
 export const ROWS = 256, LINES = (RINGS + DROPS) * 2 + 1; // of the table: two lines for each ring, and one for the hand
-const FALLS = 3.6; // seconds from the rings to the end of the panel
-const PACE = [1.24, 1.0, 0.8]; // how much of that red, green and blue take
-const LASTS = 9; // seconds after which nothing of a drop is left
+const RISES = 3.2; // seconds from the rings to the words
+const LIFTS = 0.56; // below 1 it sets out slowly and gets faster on its way
+const PACE = [1.13, 1.0, 0.89]; // how much of that red, green and blue take
+const EVERY = 3.2, UNEVEN = 1.9; // seconds between two rings, and by how much that differs
+const LASTS = 12; // seconds after which nothing of a drop is left
 const OFTEN = 0.07, TRAIL = 38; // seconds between the places that are kept of the hand, and how many
 
-const { sin, exp, min, max } = Math;
+const { exp, min, max, floor, sin } = Math;
 const smooth = (low, high, x) => { const t = min(max((x - low) / (high - low), 0), 1); return t * t * (3 - 2 * t); };
+const chance = (i, k) => { const x = sin(i * 127.1 + k * 311.7) * 43758.5453; return x - floor(x); };
 
-// How wide each ring is at a time, in halves of the panel, and how bright.
-const WIDE = [
-	(t) => 0.6 + 0.34 * sin(t * 0.47) + 0.07 * sin(t * 1.03 + 1),
-	(t) => 0.94 + 0.24 * sin(t * 0.33 + 2.4) + 0.05 * sin(t * 0.91),
-	(t) => 0.34 + 0.28 * sin(t * 0.39 + 4.4),
-];
-const BRIGHT = [[0.55, 0.75, 0.61], [0.3, 0.7, 0.43], [0.16, 0.6, 0.52]]; // at least, how much more, and how fast that changes
-const bright = (ring, t) => { const [least, more, fast] = BRIGHT[ring]; return least + more * (0.5 + 0.5 * sin(t * fast + ring * 2.3)) ** 2; };
+// A ring opens from the middle, fast at first and then slower and slower, and dies down as it gets wide. age: seconds
+const wide = (age, most) => (age <= 0 ? 0 : most * (1 - exp(-age / 2.0)) + 0.03 * age);
+const bright = (age) => smooth(0.05, 1.4, age) * (1 - smooth(2.2, 8.2, age));
 
 export function createRings() {
 	const table = new Float32Array(ROWS * LINES * 4);
@@ -25,7 +23,7 @@ export function createRings() {
 
 	return {
 		hold(at) { hand = at; }, // px, or null
-		drop(x) { drops = [{ x, age: 0 }, ...drops].slice(0, DROPS); }, // across, from -1 to 1
+		drop(x) { drops = [{ x, age: 0, own: chance(performance.now(), 1) * 60 }, ...drops].slice(0, DROPS); }, // across, from -1 to 1
 		step(elapsed) {
 			much += ((hand ? 1 : 0) - much) * (1 - exp(-elapsed / 0.18));
 			for (const one of trail) one.age += elapsed;
@@ -39,33 +37,37 @@ export function createRings() {
 			drops = drops.filter((one) => (one.age += elapsed) < LASTS);
 		},
 		// For each ring and row a line with how wide it was for red, green and blue, and where its middle is, and one with
-		// how bright. The last line: where across the hand was when this light went by, and how much it was there.
-		table(clock, { width, height, top, fall }) {
+		// how bright, and a number of its own. The last line: where across the hand was when this light went by, and how
+		// much it was there.
+		table(clock, { width, height, base, rise }) {
 			table.fill(0);
-			const speed = fall / FALLS;
+			const latest = floor(clock / EVERY);
+			const all = Array.from({ length: RINGS }, (_, k) => {
+				const i = latest - k;
+				return { age: clock - (i + chance(i, 1) * UNEVEN / EVERY) * EVERY, most: 0.58 + 0.62 * chance(i, 2), strong: 0.55 + 0.6 * chance(i, 3), x: 0, own: ((i % 60) + 60) % 60 };
+			}).concat(drops.map((one) => ({ ...one, most: 0.66, strong: 1.5 })));
+
 			for (let row = 0; row < ROWS; row++) {
-				const y = ((row + 0.5) / ROWS) * height, drift = max(y - top, 0) / fall;
+				const y = ((row + 0.5) / ROWS) * height, up = max(base - y, 0) / rise, since = RISES * up ** LIFTS;
 				const put = (line, k, value) => { table[(line * ROWS + row) * 4 + k] = value; };
-				for (let k = 0; k < 3; k++) {
-					const late = drift * FALLS * PACE[k], left = clock - late;
-					for (let ring = 0; ring < RINGS; ring++) {
-						const wide = WIDE[ring](left);
-						put(ring * 2, k, wide);
-						put(ring * 2 + 1, k, bright(ring, left) * smooth(0.08, 0.34, wide)); // a small one is still faint
+				all.forEach(({ age, most, strong, x, own }, i) => {
+					for (let k = 0; k < 3; k++) {
+						const then = age - since * PACE[k], was = wide(then, most);
+						put(i * 2, k, was);
+						put(i * 2 + 1, k, strong * bright(then) * smooth(0.04, 0.3, was)); // a small one is still faint
 					}
-					drops.forEach(({ x, age }, i) => {
-						const old = max(age - late, 0), line = (RINGS + i) * 2;
-						put(line, k, 0.62 * (1 - exp(-old / 1.1)));
-						put(line, 3, x);
-						put(line + 1, k, 2.6 * smooth(0, 1.1, old) * exp(-old / 1.5));
-					});
-				}
+					put(i * 2, 3, x);
+					put(i * 2 + 1, 3, own);
+				});
 				let there = 0, across = 0, holds = 0;
 				trail.forEach((one, i) => {
-					const off = y - speed * one.age - one.at[1], near = one.much * exp(-((off / (i === 0 && off < 0 ? 62 : 20)) ** 2)); // it begins to close in a little above
+					const before = since - one.age;
+					if (before < 0) return; // it had not set out yet
+					const off = rise * (before / RISES) ** (1 / LIFTS) - (base - one.at[1]);
+					const near = one.much * exp(-((off / (i === 0 && off < 0 ? 62 : 20)) ** 2)); // it begins to close in a little below
 					there += near;
 					across += near * one.at[0];
-					holds += near * exp(-one.age / 1.7);
+					holds += near * exp(-one.age / 1.5);
 				});
 				if (there > 0.0001) {
 					put(LINES - 1, 0, (across / there / width) * 2 - 1);

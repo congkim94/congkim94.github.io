@@ -1,18 +1,19 @@
-// Rings of light under the words, seen almost from their side. They breathe, and light pours down from them in
-// fine threads. It takes seconds to fall, so further down it still has the shape a ring had before. Red falls
-// slowest and blue fastest, which parts the colors. A hand in it draws the threads together, and where they are
-// close they are bright. That goes down along with the light and loosens again. A press opens one more ring above
-// that place.
+// Rings of light at the foot of the panel, seen almost from their side. They open from the middle one after the
+// other, and light streams up from them in fine threads. It takes seconds to rise, so further up it still has the
+// shape a ring had before. Red rises slowest and blue fastest, which parts the colors. A hand in it draws the
+// threads together, and where they are close they are bright. That goes up along with the light and loosens again.
+// A press opens one more ring under that place.
 import { keepPicture } from "./picture.js?v=1";
-import { createRings, RINGS, DROPS, ROWS, LINES } from "./rings.js?v=1";
+import { createRings, RINGS, DROPS, ROWS, LINES } from "./rings.js?v=2";
 
 const LOW = -4, HIGH = 28, STEPS = 512; // of the table for through()
 const ACROSS = 1024, ALONG = 80; // of the one for the threads
+const YEAR = 46; // px at the foot of the panel that are for the year
 
 const LIGHT = `#version 300 es
 precision highp float;
 uniform vec2 uSize;
-uniform float uTop, uFall, uFlat, uShown; // px: where the rings are, how far it is from there to the end, and how far their near side is below the middle
+uniform float uBase, uRise, uFlat, uShown; // px: where the rings are, how far it is from there to the words, and how far their near side is below the middle
 uniform highp sampler2D uRows, uThrough, uThreads; // see table() in rings.js, and THROUGH and THREADS
 in vec2 vUv;
 out vec4 color;
@@ -21,33 +22,33 @@ const float AROUND = 30.0; // px, to the sides of a hand
 vec4 row(int line) { return texture(uRows, vec2(1.0 - vUv.y, (float(line) + 0.5) / ${LINES}.0)); }
 // How much of a ring is in the way when it is looked through from the side, inside its edge by u of its thickness.
 float through(float u) { return texture(uThrough, vec2((u - ${LOW.toFixed(1)}) / ${(HIGH - LOW).toFixed(1)}, 0.5)).r; }
-// Threads: across they are apart, and on their way down they change as the ring does. x: of its far side, y: of its near one.
-vec2 threads(float across, float along, int which) {
-	float own = floor(across) + 0.5 + smoothstep(0.15, 0.85, fract(across));
-	return texture(uThreads, vec2(fract(own / ${ACROSS}.0), fract((along + float(which) * 13.0 + 1.0) / ${ALONG}.0))).xy;
+// Threads: across they are apart, and on their way up they change as the ring does. own: the number of the ring. x: of its far side, y: of its near one.
+vec2 threads(float across, float along, float own) {
+	float place = floor(across) + 0.5 + smoothstep(0.15, 0.85, fract(across));
+	return texture(uThreads, vec2(fract((place + own * 37.0) / ${ACROSS}.0), (along + mod(own, 6.0) * 13.0 + 1.0) / ${ALONG}.0)).xy; // a ring keeps to 13 rows of its own
 }
-// How bright light is that has fallen this far, px: most where it leaves the ring, on its rim.
-float faded(float fallen, float rim) {
-	float far = max(fallen, 0.0);
-	return smoothstep(-4.0, 5.0, fallen) * (0.7 * rim * exp(-far / 10.0) + 0.80 * exp(-far / (uFall * 0.16)) + 0.36 * exp(-far / (uFall * 0.52)));
+// How bright light is that has risen this far, px: most where it leaves the ring, on its rim.
+float faded(float risen, float rim) {
+	float far = max(risen, 0.0);
+	return smoothstep(-4.0, 5.0, risen) * (0.7 * rim * exp(-far / 10.0) + 0.80 * exp(-far / (uRise * 0.16)) + 0.36 * exp(-far / (uRise * 0.52)));
 }
 
 void main() {
 	vec2 px = vec2(vUv.x, 1.0 - vUv.y) * uSize;
-	float down = px.y - uTop, middle = uSize.x * 0.5;
+	float up = uBase - px.y, middle = uSize.x * 0.5;
 	color = vec4(0.0, 0.0, 0.0, 1.0);
-	if (down < -uFlat * 1.4 - 4.0) return;
+	if (up < -uFlat * 1.5 - 4.0 || up > uRise) return;
 
 	// The hand: what is here was further to the side before.
 	vec2 hand = row(${LINES - 1}).xy;
-	float far = px.x - (hand.x + 1.0) * middle, near = 1.45 * hand.y * exp(-far * far / (2.0 * AROUND * AROUND));
+	float far = px.x - (hand.x + 1.0) * middle, near = 1.65 * hand.y * exp(-far * far / (2.0 * AROUND * AROUND));
 	float dense = 1.0 + near - near * far * far / (AROUND * AROUND);
 	px.x += far * near;
 
-	float x = (px.x - middle) / middle, drift = max(down, 0.0) / uFall, thick = 0.062 + 0.10 * drift;
+	float x = (px.x - middle) / middle, drift = max(up, 0.0) / uRise, thick = 0.062 + 0.10 * drift;
 	vec3 light = vec3(0.0);
 	for (int k = 0; k < ${RINGS + DROPS}; k++) {
-		vec3 much = row(k * 2 + 1).rgb;
+		vec4 much = row(k * 2 + 1);
 		if (much.r + much.g + much.b < 0.004) continue;
 		vec4 ring = row(k * 2);
 		float beside = abs(x - ring.w);
@@ -56,14 +57,14 @@ void main() {
 		vec3 wall = sqrt(2.0 * wide * thick) * vec3(through(inside.r), through(inside.g), through(inside.b)) * sqrt(2.0 * wide / (wide + min(vec3(beside), wide)));
 		// Its far side and its near side: that one hangs a little lower.
 		float deep = sqrt(max(wide.g * wide.g - beside * beside, 0.0)), across = px.x * 0.85, along = wide.g * 9.0, rim = smoothstep(-0.6, 1.1, inside.g);
-		vec2 both = vec2(faded(down + deep * uFlat, rim), faded(down - deep * uFlat, rim)) * (0.45 + 1.1 * threads(across, along, k));
-		light += much * wall * 0.5 * (both.x + both.y);
+		vec2 both = vec2(faded(up - deep * uFlat, rim), faded(up + deep * uFlat, rim)) * (0.45 + 1.1 * threads(across, along, floor(texelFetch(uRows, ivec2(0, k * 2 + 1), 0).a + 0.5)));
+		light += much.rgb * wall * 0.5 * (both.x + both.y);
 	}
 	light *= 0.154 / thick * dense;
 	light = light * light / (light + 0.09) * 1.05; // what is faint gets fainter, so the dark stays dark
-	light *= 1.0 - 0.75 * smoothstep(0.45, 1.0, drift);
+	light *= 1.0 - smoothstep(0.35, 1.0, drift);
 	// Not quite white: warm, and the colors not too far apart.
-	light = mix(vec3(dot(light, vec3(0.3, 0.55, 0.15))), light, 0.82) * vec3(1.04, 0.99, 0.94);
+	light = mix(vec3(dot(light, vec3(0.3, 0.55, 0.15))), light, 0.78) * vec3(1.05, 0.99, 0.93);
 	color = vec4(light * uShown, 1.0);
 }`;
 
@@ -83,15 +84,15 @@ export function mountCurtain({ canvas, words, room }) {
 	let clock = 11, since = 0, size = null;
 
 	function fit(width, height) {
-		const end = words.offsetTop + words.offsetHeight, top = end + Math.min(Math.max((height - end) * 0.15, 38), 76);
-		size = { width, height, top, fall: height - top, flat: Math.min(width * 0.05, 24) };
+		const end = words.offsetTop + words.offsetHeight, flat = Math.min(width * 0.05, 24), base = height - YEAR - flat * 1.3;
+		size = { width, height, base, rise: base - end, flat };
 	}
 	// The values for the picture, elapsed seconds later.
 	function step(elapsed) {
 		clock += elapsed;
 		since += elapsed;
 		rings.step(elapsed);
-		return { uTop: size.top, uFall: size.fall, uFlat: size.flat, uShown: 1 - (1 - Math.min(since / 2.4, 1)) ** 3 };
+		return { uBase: size.base, uRise: size.rise, uFlat: size.flat, uShown: 1 - (1 - Math.min(since / 2.4, 1)) ** 3 };
 	}
 	const picture = keepPicture({
 		canvas, shader: LIGHT, room, fit, step, watch: words, still: 9,
