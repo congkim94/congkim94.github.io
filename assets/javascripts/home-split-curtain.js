@@ -1,5 +1,5 @@
 // The panel of curtain.html: rings of light with light pouring down from them.
-import { mountCurtain } from "./home-curtain/scene.js?v=5";
+import { mountCurtain } from "./home-curtain/scene.js?v=6";
 
 const panel = document.querySelector(".home-split__panel");
 const style = getComputedStyle(document.documentElement);

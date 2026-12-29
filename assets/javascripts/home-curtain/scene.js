@@ -10,7 +10,7 @@ import { createWords } from "../home-streaks/words.js?v=3";
 const LOW = -4, HIGH = 28, STEPS = 512; // of the table for through()
 const ACROSS = 1024, ALONG = 80; // of the one for the threads
 const WAY = 1; // 1: down from the top of the panel, -1: up from its foot
-const BESIDE = 5; // px between the rings and that edge
+const BESIDE = 40; // px between the rings and that edge, where the name is
 
 const LIGHT = `#version 300 es
 precision highp float;
@@ -32,7 +32,7 @@ vec2 threads(float across, float along, float own) {
 // How bright light is that has come this far, px: most where it leaves the ring, on its rim.
 float faded(float came, float rim) {
 	float far = max(came, 0.0);
-	return smoothstep(-4.0, 5.0, came) * (0.7 * rim * exp(-far / 10.0) + 0.85 * exp(-far / 34.0) + 0.50 * exp(-far / (uReach * 2.2)));
+	return smoothstep(-4.0, 5.0, came) * (0.7 * rim * exp(-far / 10.0) + 0.55 * exp(-far / (uReach * 0.09)) + 0.72 * exp(-far / (uReach * 0.50)));
 }
 
 void main() {
@@ -64,7 +64,7 @@ void main() {
 	}
 	light *= 0.154 / thick * dense;
 	light = light * light / (light + 0.17) * 1.18; // what is faint gets fainter, so the dark stays dark
-	light *= 1.0 - smoothstep(0.66, 1.0, drift);
+	light *= 1.0 - smoothstep(0.30, 0.96, drift); // weaker and weaker towards the end
 	// Not quite white: warm, and the colors not too far apart.
 	light = mix(vec3(dot(light, vec3(0.3, 0.55, 0.15))), light, 0.78) * vec3(1.05, 0.99, 0.93);
 	color = vec4(light * uShown, 1.0);
