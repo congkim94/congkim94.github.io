@@ -30,6 +30,7 @@ body.home-split {
 	.home-split__panel.home-split__panel--plain {
 		background: var(--flame-room);
 		touch-action: auto;
+		cursor: default; // over the words too: they tear like the rest
 
 		@media (pointer: coarse) {
 			-webkit-touch-callout: none;

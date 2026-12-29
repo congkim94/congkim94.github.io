@@ -17,7 +17,8 @@ if (streaks) {
 	window.__streaks = streaks;
 
 	const place = ({ clientX, clientY }) => { const edge = canvas.getBoundingClientRect(); return [clientX - edge.left, clientY - edge.top]; };
-	const isTaken = (target) => target.closest("a, button, input, label, p"); // links, the switch, and words that can be selected
+	// Links and the switch keep their press. So does everything when the panel isn't drawn, as in a contrast mode.
+	const isTaken = (target) => target.closest("a, button, input, label") || !canvas.offsetWidth;
 
 	// The hint: a small tear is drawn in the empty part of the panel, a little uphill, and closes again. It waits
 	// until the page holds still and that part can be seen. Someone who presses first doesn't need it.
