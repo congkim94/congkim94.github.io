@@ -1,29 +1,32 @@
 // The panel of streaks.html: plain, until someone presses it and tears it open. In the colors of the theme.
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done.
-import { mountStreaks, parts } from "./home-streaks/scene.js?v=9";
-import { createThings } from "./home-streaks/things.js?v=11";
+import { mountStreaks, parts } from "./home-streaks/scene.js?v=10";
+import { createThings } from "./home-streaks/things.js?v=12";
 
-const panel = document.querySelector(".home-split__panel"), canvas = panel.querySelector(".home-split__shader"), words = panel.querySelector(".home-split__copy");
-// The flame of Cocoa grows darker where it is hotter, which would look like a burn here.
-const LIGHT = { cocoa: { smoke: "#ee9f55", haze: "#e2863c", hot: "#d9652a", gold: "#ffc06c", white: "#fff7e6" } };
-const colors = () => {
-	const style = getComputedStyle(document.documentElement), own = LIGHT[document.documentElement.dataset.theme] || {};
-	return parts.map((part) => own[part] || style.getPropertyValue(`--flame-${part}`).trim());
-};
-const WORDS = {
-	blocks: ".home-split__name a, .home-split__copy p, .home-split__contact-icon, .home-split__year",
-	icons: ".home-split__contact-icon",
-	still: ".theme-switch",
-};
-const streaks = mountStreaks({ canvas, words: WORDS, colors: colors() });
+// signal: ends it, when another experience takes its place (experiences.js).
+export function enter({ panel, canvas, signal }) {
+	const words = panel.querySelector(".home-split__copy");
+	// The flame of Cocoa grows darker where it is hotter, which would look like a burn here.
+	const LIGHT = { cocoa: { smoke: "#ee9f55", haze: "#e2863c", hot: "#d9652a", gold: "#ffc06c", white: "#fff7e6" } };
+	const colors = () => {
+		const style = getComputedStyle(document.documentElement), own = LIGHT[document.documentElement.dataset.theme] || {};
+		return parts.map((part) => own[part] || style.getPropertyValue(`--flame-${part}`).trim());
+	};
+	const WORDS = {
+		blocks: ".home-split__name a, .home-split__copy p, .home-split__contact-icon, .home-split__year",
+		icons: ".home-split__contact-icon",
+		still: ".theme-switch",
+	};
+	const streaks = mountStreaks({ canvas, words: WORDS, colors: colors(), signal });
 
-if (streaks) {
+	if (!streaks) return;
+
 	panel.classList.add("is-lit");
-	window.addEventListener("theme", () => streaks.wear(colors()));
+	window.addEventListener("theme", () => streaks.wear(colors()), { signal });
 	const things = createThings({
 		panel, after: canvas, under: words, ledge: panel.querySelector(".home-split__year"),
 		light: () => colors()[parts.indexOf("white")],
-		motionOk: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+		motionOk: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, signal,
 	});
 	const loaded = things.load();
 	Object.assign(window, { __streaks: streaks, __things: things });
@@ -44,7 +47,7 @@ if (streaks) {
 
 	const place = ({ clientX, clientY }) => { const edge = canvas.getBoundingClientRect(); return [clientX - edge.left, clientY - edge.top]; };
 	// Links and the switch keep their press. So does everything when the panel isn't drawn, as in a contrast mode.
-	const isTaken = (target) => target.closest("a, button, input, label") || !canvas.offsetWidth;
+	const isTaken = (target) => target.closest("a, button, input, label, .experiences") || !canvas.offsetWidth;
 
 	// The hint: a small tear is drawn in the empty part of the panel, a little uphill, and closes again. It waits
 	// until the page holds still and that part can be seen. Someone who presses first doesn't need it.
@@ -81,7 +84,8 @@ if (streaks) {
 		};
 		drawing = requestAnimationFrame(draw);
 	}
-	window.addEventListener("scroll", () => { if (waiting) { clearTimeout(waiting); hintSoon(); } }, { passive: true });
+	window.addEventListener("scroll", () => { if (waiting) { clearTimeout(waiting); hintSoon(); } }, { passive: true, signal });
+	signal?.addEventListener("abort", () => { known = true; clearTimeout(waiting); cancelAnimationFrame(drawing); waiting = 0; });
 	hintSoon();
 
 	let pulling = false;
@@ -102,11 +106,11 @@ if (streaks) {
 	panel.addEventListener("pointerdown", (event) => {
 		if (event.pointerType === "touch" || event.button || isTaken(event.target)) return;
 		press(event);
-	});
-	panel.addEventListener("mousedown", (event) => { if (!isTaken(event.target)) event.preventDefault(); }); // or it would select the words it passes
-	window.addEventListener("pointermove", (event) => { if (pulling && event.pointerType !== "touch") tearOn(place(event)); });
-	window.addEventListener("pointerup", (event) => { if (event.pointerType !== "touch") release(); });
-	window.addEventListener("pointercancel", (event) => { if (event.pointerType !== "touch") undo(); });
+	}, { signal });
+	panel.addEventListener("mousedown", (event) => { if (!isTaken(event.target)) event.preventDefault(); }, { signal }); // or it would select the words it passes
+	window.addEventListener("pointermove", (event) => { if (pulling && event.pointerType !== "touch") tearOn(place(event)); }, { signal });
+	window.addEventListener("pointerup", (event) => { if (event.pointerType !== "touch") release(); }, { signal });
+	window.addEventListener("pointercancel", (event) => { if (event.pointerType !== "touch") undo(); }, { signal });
 
 	// A finger can also be there to scroll. It pulls when it goes across, or when it was held for a moment first.
 	const HELD = 170, MOVED = 7; // ms and px
@@ -116,7 +120,7 @@ if (streaks) {
 		start = { x: touches[0].clientX, y: touches[0].clientY, when: timeStamp };
 		grips = false;
 		press(touches[0]);
-	}, { passive: true });
+	}, { passive: true, signal });
 	panel.addEventListener("touchmove", (event) => {
 		if (!pulling) return;
 		if (!grips) {
@@ -127,7 +131,10 @@ if (streaks) {
 		}
 		if (event.cancelable) event.preventDefault();
 		tearOn(place(event.touches[0]));
-	}, { passive: false });
-	panel.addEventListener("touchend", () => release());
-	panel.addEventListener("touchcancel", undo);
+	}, { passive: false, signal });
+	panel.addEventListener("touchend", () => release(), { signal });
+	panel.addEventListener("touchcancel", undo, { signal });
 }
+
+// On a page where it is the only one it starts by itself.
+if (!document.documentElement.dataset.experience) enter({ panel: document.querySelector(".home-split__panel"), canvas: document.querySelector(".home-split__shader") });

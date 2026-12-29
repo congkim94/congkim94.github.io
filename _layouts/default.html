@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en"{% if page.split %} data-theme="{{ site.data.themes.first }}"{% endif %}>
+<html lang="en"{% if page.split %} data-theme="{{ site.data.themes.first }}"{% endif %}{% if page.experiences %} data-experience="{{ site.data.experiences.first.id }}"{% endif %}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>Cong Kim</title>
-    <link href="/assets/stylesheets/main.css?v=542" rel="stylesheet">
+    <link href="/assets/stylesheets/main.css?v=558" rel="stylesheet">
     {% if page.oval or page.gate or page.day or page.split %}
     {% if page.split %}
     <script>
@@ -14,10 +14,22 @@
         var chosen = new URLSearchParams(location.search).get("theme"), known = function () { return themes.indexOf(chosen) >= 0; };
         try { if (!known()) chosen = localStorage.getItem("theme"); } catch (e) {}
         if (known()) document.documentElement.dataset.theme = chosen;
-      })({{ site.data.themes | jsonify }});
+      })({{ site.data.themes | jsonify }});{% if page.experiences %}
+      // And the same for the experience (?experience=tear).
+      (function (experiences) {
+        var chosen = new URLSearchParams(location.search).get("experience"), known = function () { return experiences.some(function (one) { return one.id === chosen; }); };
+        try { if (!known()) chosen = localStorage.getItem("experience"); } catch (e) {}
+        if (known()) document.documentElement.dataset.experience = chosen;
+        var here = document.documentElement.dataset, one = experiences.filter(function (one) { return one.id === here.experience; })[0];
+        if (one.wears) here.theme = one.wears;
+        if (one.control !== "day") return;
+        // The time of day has to color the page before it is painted. The others do without the script.
+        delete here.theme;
+        document.write('<script src="/assets/javascripts/home-day.js?v=76"><\/script>');
+      })({{ site.data.experiences | jsonify }});{% endif %}
     </script>
     {% else %}
-    <script src="/assets/javascripts/home-day.js?v=75"></script>
+    <script src="/assets/javascripts/home-day.js?v=76"></script>
     {% endif %}
     <style>
       /* Theme color from the first paint, before the script reaches body. */

@@ -114,8 +114,8 @@ function put(gl, { made, at }, values) {
 // words: gives a picture of the letters with a soft edge around them, in red. calm: the longer text among them.
 // fit(width, height): the sizes it needs, whenever the panel has a new one. step(elapsed): the values of its
 // uniforms. tables: numbers for it, by the name of the uniform, one or four in each place. watch: what else can
-// change those sizes. still: the second it stands at where nothing should move.
-export function keepPicture({ canvas, shader, room, ink, words, fit, step, tables, watch, calm, still }) {
+// change those sizes. still: the second it stands at where nothing should move. signal: ends it.
+export function keepPicture({ canvas, shader, room, ink, words, fit, step, tables, watch, calm, still, signal }) {
 	const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
 	if (!gl || !gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) return null;
 	const root = document.documentElement, panel = canvas.parentElement;
@@ -231,16 +231,22 @@ export function keepPicture({ canvas, shader, room, ink, words, fit, step, table
 	resized.observe(panel);
 	resized.observe(watch);
 	// The letters slide into place when the page opens, and change when their font comes in.
-	const again = () => { if (size) { read(); if (!raf) draw(0); } };
-	panel.addEventListener("transitionend", again);
+	const again = () => { if (size && !signal?.aborted) { read(); if (!raf) draw(0); } };
+	panel.addEventListener("transitionend", again, { signal });
 	document.fonts?.ready.then(again);
-	new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); }).observe(canvas);
-	document.addEventListener("visibilitychange", run);
+	const inView = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); });
+	inView.observe(canvas);
+	document.addEventListener("visibilitychange", run, { signal });
 	let was = covered();
-	new MutationObserver(() => { if (covered() !== was) { was = !was; run(); } }).observe(root, { attributeFilter: ["class"] });
+	const behind = new MutationObserver(() => { if (covered() !== was) { was = !was; run(); } });
+	behind.observe(root, { attributeFilter: ["class"] });
 	// A phone can take the graphics away while the page is in the background. It gives them back if asked.
-	canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); cancelAnimationFrame(raf); raf = 0; });
-	canvas.addEventListener("webglcontextrestored", () => { build(); size = null; measure(); run(); });
+	canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); cancelAnimationFrame(raf); raf = 0; }, { signal });
+	canvas.addEventListener("webglcontextrestored", () => { build(); size = null; measure(); run(); }, { signal });
+	signal?.addEventListener("abort", () => {
+		cancelAnimationFrame(raf);
+		for (const one of [resized, inView, behind]) one.disconnect();
+	});
 	measure();
 	if (!moving) draw(still);
 	run();

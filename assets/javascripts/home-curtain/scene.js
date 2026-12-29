@@ -2,7 +2,7 @@
 // They open from the middle and draw together again, and light pours down from them in fine threads. It takes seconds
 // on its way, so further on it still has the shape a ring had before. Red is slowest and blue fastest, which parts
 // the colors. It plays by itself and answers to nothing.
-import { keepPicture } from "./picture.js?v=4";
+import { keepPicture } from "./picture.js?v=5";
 import { table, RINGS, ROWS, LINES, BAND } from "./rings.js?v=7";
 import { createWords } from "./words.js?v=4";
 
@@ -77,7 +77,8 @@ const THROUGH = Float32Array.from({ length: STEPS }, (_, i) => {
 const THREADS = Float32Array.from({ length: ACROSS * ALONG * 4 }, ((seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(94));
 
 // words: which of the panel's words and icons there are, see words.js.
-export function mountCurtain({ canvas, words, room, ink }) {
+// signal: ends it, when something else takes its place.
+export function mountCurtain({ canvas, words, room, ink, signal }) {
 	const panel = canvas.parentElement, letters = createWords({ panel, ...words });
 	let clock = START, since = 0, size = null;
 
@@ -91,7 +92,7 @@ export function mountCurtain({ canvas, words, room, ink }) {
 		return { uBase: size.base, uReach: size.reach, uFlat: size.flat, uShown: 1 - (1 - Math.min(since / 2.4, 1)) ** 3 };
 	}
 	const picture = keepPicture({
-		canvas, shader: LIGHT, room, ink, words: letters.edges, fit, step, watch: panel.querySelector(words.blocks), calm: panel.querySelector(words.calm), still: 5.4,
+		canvas, shader: LIGHT, room, ink, words: letters.edges, fit, step, watch: panel.querySelector(words.blocks), calm: panel.querySelector(words.calm), still: 5.4, signal,
 		tables: {
 			uRows: { width: ROWS, height: LINES, values: () => table(clock, size) },
 			uThrough: { width: STEPS, height: 1, values: () => THROUGH, once: true },

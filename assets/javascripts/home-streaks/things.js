@@ -33,7 +33,7 @@ const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
 const slow = (t) => 1 - (1 - clamp(t, 0, 1)) ** 3;
 
 // ledge: what they come to rest on besides the floor. under: what they don't pile up over.
-export function createThings({ panel, after, ledge, under, light, motionOk }) {
+export function createThings({ panel, after, ledge, under, light, motionOk, signal }) {
 	const canvas = Object.assign(document.createElement("canvas"), { className: "home-split__things" });
 	canvas.setAttribute("aria-hidden", "true");
 	after.after(canvas);
@@ -279,8 +279,10 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 		left = 0;
 		raf = requestAnimationFrame(tick);
 	}
-	new ResizeObserver(measure).observe(panel);
-	document.addEventListener("visibilitychange", () => { cancelAnimationFrame(raf); raf = 0; wake(); });
+	const resized = new ResizeObserver(measure);
+	resized.observe(panel);
+	document.addEventListener("visibilitychange", () => { cancelAnimationFrame(raf); raf = 0; wake(); }, { signal });
+	signal?.addEventListener("abort", () => { cancelAnimationFrame(raf); resized.disconnect(); });
 	measure();
 
 	return {

@@ -3,21 +3,23 @@
 // Whatever draws with the colors itself hears of a new one by the event "theme" on window.
 const root = document.documentElement, box = document.querySelector(".theme-switch"), button = box.querySelector(".theme-switch__button"), inputs = [...box.querySelectorAll(".theme-switch__input")];
 
-// It stays open while themes are tried, and closes with the button, Escape, or a turn to something else.
-const isOpen = () => box.classList.contains("is-open");
-const open = (yes) => {
-	box.classList.toggle("is-open", yes);
-	button.setAttribute("aria-expanded", String(yes));
-};
-button.addEventListener("click", () => open(!isOpen()));
-document.addEventListener("pointerdown", (event) => { if (!box.contains(event.target)) open(false); });
-box.addEventListener("focusout", ({ relatedTarget }) => { if (relatedTarget && !box.contains(relatedTarget)) open(false); });
-// On the document, since Safari gives a button that is clicked no focus.
-document.addEventListener("keydown", (event) => {
-	if (event.key !== "Escape" || !isOpen()) return;
-	open(false);
-	button.focus();
-});
+if (button) {
+	// It stays open while themes are tried, and closes with the button, Escape, or a turn to something else.
+	const isOpen = () => box.classList.contains("is-open");
+	const open = (yes) => {
+		box.classList.toggle("is-open", yes);
+		button.setAttribute("aria-expanded", String(yes));
+	};
+	button.addEventListener("click", () => open(!isOpen()));
+	document.addEventListener("pointerdown", (event) => { if (!box.contains(event.target)) open(false); });
+	box.addEventListener("focusout", ({ relatedTarget }) => { if (relatedTarget && !box.contains(relatedTarget)) open(false); });
+	// On the document, since Safari gives a button that is clicked no focus.
+	document.addEventListener("keydown", (event) => {
+		if (event.key !== "Escape" || !isOpen()) return;
+		open(false);
+		button.focus();
+	});
+}
 
 // The page changes along with the flame, not at once.
 if (window.CSS?.registerProperty && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
