@@ -1,14 +1,15 @@
 // The panel of streaks.html: plain, until someone presses it and tears it open. In the colors of the theme.
+// When the page opens a small tear shows that it can be done.
 import { mountStreaks, parts } from "./home-streaks/scene.js?v=6";
 
-const panel = document.querySelector(".home-split__panel"), canvas = panel.querySelector(".home-split__shader");
+const panel = document.querySelector(".home-split__panel"), canvas = panel.querySelector(".home-split__shader"), words = panel.querySelector(".home-split__copy");
 // The flame of Cocoa grows darker where it is hotter, which would look like a burn here.
 const LIGHT = { cocoa: { smoke: "#ee9f55", haze: "#e2863c", hot: "#d9652a", gold: "#ffc06c", white: "#fff7e6" } };
 const colors = () => {
 	const style = getComputedStyle(document.documentElement), own = LIGHT[document.documentElement.dataset.theme] || {};
 	return parts.map((part) => own[part] || style.getPropertyValue(`--flame-${part}`).trim());
 };
-const streaks = mountStreaks({ canvas, words: panel.querySelector(".home-split__copy"), colors: colors() });
+const streaks = mountStreaks({ canvas, words, colors: colors() });
 
 if (streaks) {
 	panel.classList.add("is-lit");
@@ -17,14 +18,63 @@ if (streaks) {
 
 	const place = ({ clientX, clientY }) => { const edge = canvas.getBoundingClientRect(); return [clientX - edge.left, clientY - edge.top]; };
 	const isTaken = (target) => target.closest("a, button, input, label, p"); // links, the switch, and words that can be selected
+
+	// The hint: a small tear is drawn in the empty part of the panel, a little uphill, and closes again. It waits
+	// until the page holds still and that part can be seen. Someone who presses first doesn't need it.
+	const LONG = 112, DRAWN = 0.95, STAYS = 0.9, WAIT = 700; // px, seconds, seconds and ms
+	let known = window.matchMedia("(prefers-reduced-motion: reduce)").matches, waiting = 0, drawing = 0;
+	const hintSoon = () => { if (!known) waiting = setTimeout(hint, WAIT); };
+	const stopHint = () => {
+		clearTimeout(waiting);
+		cancelAnimationFrame(drawing);
+		if (drawing) streaks.release(0);
+		waiting = drawing = 0;
+	};
+	function hint() {
+		waiting = 0;
+		const { left, top, width, height } = canvas.getBoundingClientRect(), end = words.offsetTop + words.offsetHeight;
+		const from = [(width - LONG) / 2, end + (height - end) * 0.56];
+		// Not scrolled away, light and all, and not under a case study.
+		const seen = [from[1] - 90, from[1] + 10].every((y) => panel.contains(document.elementFromPoint(left + width / 2, top + y)));
+		if (document.hidden || !seen || !document.body.classList.contains("is-landed")) return hintSoon();
+		const at = (t) => [from[0] + LONG * t, from[1] - 26 * t - 13 * Math.sin(t * Math.PI)];
+		let gone = 0, last = performance.now();
+		streaks.press(at(0));
+		const draw = (now) => {
+			gone += Math.min(Math.max(now - last, 0) / 1000, 0.05);
+			last = now;
+			const t = Math.min(gone / DRAWN, 1);
+			streaks.drag(at(t * t * (3 - 2 * t))); // as a hand does, slower at both ends
+			if (t < 1) drawing = requestAnimationFrame(draw);
+			else {
+				known = true;
+				drawing = 0;
+				streaks.release(STAYS);
+			}
+		};
+		drawing = requestAnimationFrame(draw);
+	}
+	window.addEventListener("scroll", () => { if (waiting) { clearTimeout(waiting); hintSoon(); } }, { passive: true });
+	hintSoon();
+
 	let pulling = false;
-	const release = (stays) => { if (pulling) streaks.release(stays); pulling = false; };
+	const press = (event) => {
+		stopHint();
+		pulling = true;
+		streaks.press(place(event));
+	};
+	const release = (stays) => {
+		if (!pulling) return;
+		pulling = false;
+		streaks.release(stays);
+		if (stays === 0) hintSoon();
+		else known = true;
+	};
 	const undo = () => release(0); // it wasn't meant, so it doesn't stay open
 
 	panel.addEventListener("pointerdown", (event) => {
 		if (event.pointerType === "touch" || event.button || isTaken(event.target)) return;
-		pulling = true;
-		streaks.press(place(event));
+		press(event);
 	});
 	panel.addEventListener("mousedown", (event) => { if (!isTaken(event.target)) event.preventDefault(); }); // or it would select the words it passes
 	window.addEventListener("pointermove", (event) => { if (pulling && event.pointerType !== "touch") streaks.drag(place(event)); });
@@ -38,8 +88,7 @@ if (streaks) {
 		if (touches.length > 1 || isTaken(target)) return undo();
 		start = { x: touches[0].clientX, y: touches[0].clientY, when: timeStamp };
 		grips = false;
-		pulling = true;
-		streaks.press(place(touches[0]));
+		press(touches[0]);
 	}, { passive: true });
 	panel.addEventListener("touchmove", (event) => {
 		if (!pulling) return;
