@@ -32,6 +32,19 @@ body.home-split {
 		touch-action: auto;
 		cursor: default; // over the words too: they tear like the rest
 
+		// While they are torn the letters are in the picture (home-streaks/scene.js), and these only keep their place.
+		&.is-torn {
+			.home-split__name a,
+			.home-split__copy p,
+			.home-split__year {
+				-webkit-text-fill-color: transparent;
+			}
+
+			.home-split__contact-icon {
+				clip-path: inset(50%);
+			}
+		}
+
 		@media (pointer: coarse) {
 			-webkit-touch-callout: none;
 			user-select: none; // a finger that is held would select the words

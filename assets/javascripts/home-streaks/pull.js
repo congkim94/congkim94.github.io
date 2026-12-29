@@ -133,6 +133,8 @@ export function createPull() {
 			tears = tears.filter((tear) => tear.held || tear.gone < 1);
 		},
 		isIdle: () => !tears.length,
+		// Does a tear come within near px of any of the boxes?
+		touches: (boxes, near) => tears.some(({ points }) => points.some(({ at: [x, y] }) => boxes.some((one) => x > one.x - near && x < one.x + one.width + near && y > one.y - near && y < one.y + one.height + near))),
 		// The part of the panel that is touched by it: left, top, right and bottom, px.
 		box() {
 			const all = tears.flatMap(({ points }) => {

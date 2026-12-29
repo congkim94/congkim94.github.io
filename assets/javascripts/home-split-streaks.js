@@ -1,6 +1,6 @@
 // The panel of streaks.html: plain, until someone presses it and tears it open. In the colors of the theme.
 // When the page opens a small tear shows that it can be done.
-import { mountStreaks, parts } from "./home-streaks/scene.js?v=7";
+import { mountStreaks, parts } from "./home-streaks/scene.js?v=8";
 
 const panel = document.querySelector(".home-split__panel"), canvas = panel.querySelector(".home-split__shader"), words = panel.querySelector(".home-split__copy");
 // The flame of Cocoa grows darker where it is hotter, which would look like a burn here.
@@ -9,7 +9,12 @@ const colors = () => {
 	const style = getComputedStyle(document.documentElement), own = LIGHT[document.documentElement.dataset.theme] || {};
 	return parts.map((part) => own[part] || style.getPropertyValue(`--flame-${part}`).trim());
 };
-const streaks = mountStreaks({ canvas, boxes: ".home-split__contact-icon, .theme-switch", colors: colors() });
+const WORDS = {
+	blocks: ".home-split__name a, .home-split__copy p, .home-split__contact-icon, .home-split__year",
+	icons: ".home-split__contact-icon",
+	still: ".theme-switch",
+};
+const streaks = mountStreaks({ canvas, words: WORDS, colors: colors() });
 
 if (streaks) {
 	panel.classList.add("is-lit");
