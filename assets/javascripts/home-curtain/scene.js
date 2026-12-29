@@ -1,10 +1,9 @@
-// Rings of light around the top edge of the panel, seen almost from their side, so only their near half shows. They open from the middle one after the
-// other, and light pours down from them in fine threads. It takes seconds on its way, so further on it still has
-// the shape a ring had before. Red is slowest and blue fastest, which parts the colors. A hand in it draws the
-// threads together, and where they are close they are bright. That goes on along with the light and loosens again.
-// A press opens one more ring in line with that place.
-import { keepPicture } from "./picture.js?v=3";
-import { createRings, RINGS, DROPS, ROWS, LINES } from "./rings.js?v=4";
+// Rings of light around the top edge of the panel, seen almost from their side, so only their near half shows.
+// They open from the middle one after the other, and light pours down from them in fine threads. It takes seconds
+// on its way, so further on it still has the shape a ring had before. Red is slowest and blue fastest, which parts
+// the colors. It plays by itself and answers to nothing.
+import { keepPicture } from "./picture.js?v=4";
+import { table, RINGS, ROWS, LINES } from "./rings.js?v=5";
 import { createWords } from "../home-streaks/words.js?v=3";
 
 const LOW = -4, HIGH = 28, STEPS = 512; // of the table for through()
@@ -18,7 +17,6 @@ uniform float uBase, uReach, uFlat, uShown; // px: where the rings are, how far 
 uniform highp sampler2D uRows, uThrough, uThreads; // see table() in rings.js, and THROUGH and THREADS
 in vec2 vUv;
 out vec4 color;
-const float AROUND = 30.0; // px, to the sides of a hand
 
 vec4 row(int line) { return texture(uRows, vec2(1.0 - vUv.y, (float(line) + 0.5) / ${LINES}.0)); }
 // How much of a ring is in the way when it is looked through from the side, inside its edge by u of its thickness.
@@ -40,20 +38,13 @@ void main() {
 	color = vec4(0.0, 0.0, 0.0, 1.0);
 	if (gone < -uFlat * 1.5 - 4.0 || gone > uReach) return;
 
-	// The hand: what is here was further to the side before.
-	vec2 hand = row(${LINES - 1}).xy;
-	float far = px.x - (hand.x + 1.0) * middle, near = 1.65 * hand.y * exp(-far * far / (2.0 * AROUND * AROUND));
-	float dense = 1.0 + near - near * far * far / (AROUND * AROUND);
-	px.x += far * near;
-
 	float x = (px.x - middle) / middle, drift = max(gone, 0.0) / uReach, thick = 0.062 + 0.10 * drift;
 	vec3 light = vec3(0.0);
-	for (int k = 0; k < ${RINGS + DROPS}; k++) {
+	for (int k = 0; k < ${RINGS}; k++) {
 		vec4 much = row(k * 2 + 1);
 		if (much.r + much.g + much.b < 0.004) continue;
-		vec4 ring = row(k * 2);
-		float beside = abs(x - ring.w);
-		vec3 wide = max(ring.rgb, 0.02), inside = (wide - beside) / thick;
+		float beside = abs(x);
+		vec3 wide = max(row(k * 2).rgb, 0.02), inside = (wide - beside) / thick;
 		if (max(inside.r, max(inside.g, inside.b)) < -3.9) continue;
 		vec3 wall = sqrt(2.0 * wide * thick) * vec3(through(inside.r), through(inside.g), through(inside.b)) * sqrt(2.0 * wide / (wide + min(vec3(beside), wide)));
 		// Its far side and its near side: that one hangs a little lower.
@@ -61,7 +52,7 @@ void main() {
 		vec2 both = vec2(faded(gone - deep * uFlat, rim), faded(gone + deep * uFlat, rim)) * (0.45 + 1.1 * threads(across, along, floor(texelFetch(uRows, ivec2(0, k * 2 + 1), 0).a + 0.5)));
 		light += much.rgb * wall * 0.5 * (both.x + both.y);
 	}
-	light *= 0.154 / thick * dense;
+	light *= 0.154 / thick;
 	light = light * light / (light + 0.17) * 1.18; // what is faint gets fainter, so the dark stays dark
 	light *= 1.0 - smoothstep(0.30, 0.96, drift); // weaker and weaker towards the end
 	// Not quite white: warm, and the colors not too far apart.
@@ -82,7 +73,7 @@ const THREADS = Float32Array.from({ length: ACROSS * ALONG * 4 }, ((seed) => () 
 
 // words: which of the panel's words and icons there are, see home-streaks/words.js.
 export function mountCurtain({ canvas, words, room, ink }) {
-	const panel = canvas.parentElement, rings = createRings(), letters = createWords({ panel, ...words });
+	const panel = canvas.parentElement, letters = createWords({ panel, ...words });
 	let clock = 11, since = 0, size = null;
 
 	function fit(width, height) {
@@ -92,35 +83,21 @@ export function mountCurtain({ canvas, words, room, ink }) {
 	function step(elapsed) {
 		clock += elapsed;
 		since += elapsed;
-		rings.step(elapsed);
 		return { uBase: size.base, uReach: size.reach, uFlat: size.flat, uShown: 1 - (1 - Math.min(since / 2.4, 1)) ** 3 };
 	}
 	const picture = keepPicture({
 		canvas, shader: LIGHT, room, ink, words: letters.edges, fit, step, watch: panel.querySelector(words.blocks), calm: panel.querySelector(words.calm), still: 9,
 		tables: {
-			uRows: { width: ROWS, height: LINES, values: () => rings.table(clock, size) },
+			uRows: { width: ROWS, height: LINES, values: () => table(clock, size) },
 			uThrough: { width: STEPS, height: 1, values: () => THROUGH, once: true },
 			uThreads: { width: ACROSS, height: ALONG, values: () => THREADS, once: true },
 		},
 	});
 	if (!picture) return null;
 
-	const place = ({ clientX, clientY }) => { const edge = canvas.getBoundingClientRect(); return [clientX - edge.left, clientY - edge.top]; };
-	const drop = ([x]) => rings.drop((x / size.width) * 2 - 1);
-	if (picture.moves()) {
-		panel.addEventListener("pointermove", (event) => rings.hold(place(event)), { passive: true });
-		panel.addEventListener("pointerdown", (event) => {
-			rings.hold(place(event));
-			if (!event.button && !event.target.closest("a, button, p")) drop(place(event));
-		}, { passive: true });
-		for (const type of ["pointerleave", "pointercancel"]) panel.addEventListener(type, () => rings.hold(null));
-		panel.addEventListener("pointerup", ({ pointerType }) => { if (pointerType !== "mouse") rings.hold(null); });
-	}
 	return {
 		// for the tests
 		pass: picture.pass,
 		at(time) { clock = time; since = 9; },
-		hold: rings.hold,
-		drop,
 	};
 }

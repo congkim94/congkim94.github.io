@@ -245,7 +245,6 @@ export function keepPicture({ canvas, shader, room, ink, words, fit, step, table
 	if (!moving) draw(still);
 	run();
 	return {
-		moves: () => moving,
 		// for the tests: seconds that go by, whatever the clock says
 		pass(seconds) { cancelAnimationFrame(raf); raf = 0; for (let t = 0.016; t < seconds; t += 0.016) step(0.016); draw(0.016); },
 	};
