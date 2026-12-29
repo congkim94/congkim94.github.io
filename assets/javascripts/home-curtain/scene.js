@@ -4,7 +4,7 @@
 // the colors. It plays by itself and answers to nothing.
 import { keepPicture } from "./picture.js?v=4";
 import { table, RINGS, ROWS, LINES, BAND } from "./rings.js?v=6";
-import { createWords } from "../home-streaks/words.js?v=3";
+import { createWords } from "./words.js?v=4";
 
 const LOW = -4, HIGH = 28, STEPS = 512; // of the table for through()
 const ACROSS = 1024, ALONG = 80; // of the one for the threads
@@ -76,7 +76,7 @@ const THROUGH = Float32Array.from({ length: STEPS }, (_, i) => {
 // How bright each thread is, by chance, but the same on every visit.
 const THREADS = Float32Array.from({ length: ACROSS * ALONG * 4 }, ((seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(94));
 
-// words: which of the panel's words and icons there are, see home-streaks/words.js.
+// words: which of the panel's words and icons there are, see words.js.
 export function mountCurtain({ canvas, words, room, ink }) {
 	const panel = canvas.parentElement, letters = createWords({ panel, ...words });
 	let clock = START, since = 0, size = null;

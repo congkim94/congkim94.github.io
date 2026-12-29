@@ -13,7 +13,7 @@
 </style>
 <div class="home-split">
 	<aside class="home-split__rail">
-		<div class="home-split__panel{% if include.streaks %} home-split__panel--plain{% elsif include.curtain %} home-split__panel--curtain{% endif %}">
+		<div class="home-split__panel{% if include.curtain %} home-split__panel--curtain{% endif %}">
 		<canvas class="home-split__shader" aria-hidden="true"></canvas>
 		{% if include.curtain %}<h1 class="screen-reader-text">Cong Kim</h1>{% else %}<div class="home-split__bar">
 			<h1 class="type-cta home-split__name">
@@ -67,7 +67,7 @@
 			});
 		})();
 	</script>
-	{% if include.streaks %}<script type="module" src="/assets/javascripts/home-split-streaks.js?v=11"></script>{% elsif include.curtain %}<script type="module" src="/assets/javascripts/home-split-curtain.js?v=10"></script>{% else %}<script type="module" src="/assets/javascripts/home-split-flame.js?v=3"></script>{% endif %}
+	{% if include.curtain %}<script type="module" src="/assets/javascripts/home-split-curtain.js?v=11"></script>{% else %}<script type="module" src="/assets/javascripts/home-split-flame.js?v=3"></script>{% endif %}
 	<div class="home-split__work">
 		<section id="my-work" class="work-v2" aria-label="Selected work">
 			{% include home-v2/grid.html %}
