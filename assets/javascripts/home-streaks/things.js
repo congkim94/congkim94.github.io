@@ -5,10 +5,11 @@ import { createCloth } from "./cloth.js?v=4";
 
 // How long the longer side is, px, and how much each jumps. The first is what the hint lets out. The last number
 // is how much the air holds it up, for what is light and soft (cloth.js).
+// The shirt is put aside for now. This brings it back: ["shirt", 196, 0.02, false, 5]
 const THINGS = [
 	["ball", 29, 0.66], ["passport", 54, 0.16], ["racket", 204, 0.22], ["cap", 86, 0.1, false, 2.4], ["macbook", 128, 0.1], ["ball", 29, 0.66],
 	["boot", 98, 0.12], ["roller", 98, 0.3], ["manta", 88, 0.1, false, 2.4], ["bike", 204, 0.18], ["tabi", 100, 0.14], ["pixel", 60, 0.14], ["aer", 122, 0.08],
-	["boot", 98, 0.12, true], ["sony", 108, 0.12], ["suitcase", 152, 0.12], ["tabi", 100, 0.14, true], ["shirt", 196, 0.02, false, 5], ["ball", 29, 0.66],
+	["boot", 98, 0.12, true], ["sony", 108, 0.12], ["suitcase", 152, 0.12], ["tabi", 100, 0.14, true], ["ball", 29, 0.66],
 ];
 // How far each gives way when it hits something, before it springs back. What isn't here is hard, or soft all through:
 const GIVES = { ball: 0.14, aer: 0.085, tabi: 0.06, boot: 0.055, roller: 0.03 };
@@ -38,8 +39,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 	const paint = canvas.getContext("2d"), pictures = {};
 	let things = [], next = 0, room = null, raf = 0, last = 0, left = 0;
 
-	const load = () => Promise.all(Object.keys(shapes).map((name) => {
-		if (pictures[name]) return null;
+	const load = () => Promise.all([...new Set(THINGS.map(([name]) => name))].map((name) => {
 		const picture = new Image();
 		picture.src = `/assets/images/streaks/${name}.webp?v=6`;
 		return picture.decode().then(() => { pictures[name] = { picture, shade: soft(picture), lit: {} }; }, () => {});
