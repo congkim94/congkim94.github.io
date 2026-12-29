@@ -1,9 +1,9 @@
-// The panel of streaks.html: plain, until someone presses it and pulls light out. In the colors of the theme.
-import { mountStreaks, parts } from "./home-streaks/scene.js?v=1";
+// The panel of streaks.html: plain, until someone presses it and tears it open. In the colors of the theme.
+import { mountStreaks, parts } from "./home-streaks/scene.js?v=2";
 
 const panel = document.querySelector(".home-split__panel"), canvas = panel.querySelector(".home-split__shader");
 // The flame of Cocoa grows darker where it is hotter, which would look like a burn here.
-const LIGHT = { cocoa: { smoke: "#e39c58", haze: "#c06f33", hot: "#a34a1e", gold: "#ffb45e", white: "#fff6e2" } };
+const LIGHT = { cocoa: { smoke: "#ee9f55", haze: "#e2863c", hot: "#d9652a", gold: "#ffc06c", white: "#fff7e6" } };
 const colors = () => {
 	const style = getComputedStyle(document.documentElement), own = LIGHT[document.documentElement.dataset.theme] || {};
 	return parts.map((part) => own[part] || style.getPropertyValue(`--flame-${part}`).trim());
