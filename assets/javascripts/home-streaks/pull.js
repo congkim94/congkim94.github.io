@@ -1,6 +1,6 @@
 // The panel's surface, which tears where it is pulled. A press opens a small slit. Dragging tears it on,
 // along the way the hand goes: what is torn stays where it is. When it is let go it closes from its ends,
-// and a crease stays for a moment.
+// and the surface is whole again.
 
 export const MOST = 3; // tears at once: the one that is held, and those that close
 export const POINTS = 48; // on each, one every APART px, and the last one under the hand
@@ -22,7 +22,7 @@ export function createPull() {
 			at[k] += speed[k] * s;
 		}
 	}
-	const point = (at, x) => ({ at: [...at], x, open: [0], speed: [0], body: 0, crease: 1 }); // x is how far along it is, px
+	const point = (at, x) => ({ at: [...at], x, open: [0], speed: [0], body: 0 }); // x is how far along it is, px
 	const last = (tear) => tear.points[tear.points.length - 1];
 
 	// Until the hand has gone somewhere there is only the slit, which turns to where it is going.
@@ -89,9 +89,8 @@ export function createPull() {
 					if (tear.gone === 0) spring(one.open, one.speed, [1], 150, 17, elapsed); // it gives way with a little snap
 					const room = Math.min(one.x - tear.tail, head - one.x) - shut;
 					one.body = Math.max(one.open[0], 0) * Math.sin(clamp(room / taper, 0, 1) * Math.PI / 2) ** 1.15 * Math.exp(-tear.gone * 0.9);
-					if (one.x < tear.tail || tear.gone > 0) if (one.body < 0.02) one.crease *= Math.exp(-elapsed / 0.55);
 				}
-				while (points.length > 2 && (points[0].crease < 0.03 || points.length > POINTS)) points.shift();
+				while (points.length > 2 && (points[1].x <= tear.tail || points.length > POINTS)) points.shift();
 
 				// The light behind it is on one side, whichever is nearer to where it was, and goes out to the other.
 				const [a, b] = [points[0].at, last(tear).at], wide = far(a, b), turn = (1 - Math.exp(-elapsed / 0.3)) * Math.min(wide / 60, 1);
@@ -103,7 +102,7 @@ export function createPull() {
 				const lamp = [middle[0] - tear.aim[0] * deep - tear.aim[1] * sway, middle[1] - tear.aim[1] * deep + tear.aim[0] * sway];
 				tear.lamp = tear.lamp ? tear.lamp.map((v, k) => v + (lamp[k] - v) * (1 - Math.exp(-elapsed / 0.25))) : lamp;
 			}
-			tears = tears.filter((tear) => tear.held || tear.points.some((one) => one.crease > 0.03));
+			tears = tears.filter((tear) => tear.held || tear.gone < 1);
 		},
 		isIdle: () => !tears.length,
 		// The part of the panel that is touched by it: left, top, right and bottom, px.
@@ -114,18 +113,18 @@ export function createPull() {
 			});
 			return [0, 1, 2, 3].map((i) => Math[i < 2 ? "min" : "max"](...all.map((one) => one[i])));
 		},
-		// For each point: where it is, how far open, and how much of a crease there is.
+		// For each point: where it is, and how far open.
 		points: () => Array.from({ length: MOST }, (_, i) => Array.from({ length: POINTS }, (_, k) => {
 			const one = tears[i]?.points[k];
-			return one ? [...one.at, one.body, one.crease] : [0, 0, 0, 0];
+			return one ? [...one.at, one.body, 0] : [0, 0, 0, 0];
 		})).flat(2),
 		// For each tear: where its light is, its chance, and its number of points; then how far along it begins,
-		// how long its last part is, how long it is, and how far it has closed.
+		// how long its last part is, and how long it is.
 		tears: () => Array.from({ length: MOST }, (_, i) => {
 			const tear = tears[i];
 			if (!tear) return Array(8).fill(0);
-			const { points, lamp, chance, gone, tail } = tear, end = last(tear);
-			return [...lamp, chance, points.length, points[0].x, end.x - points[points.length - 2].x, end.x - tail, Math.min(gone, 1)];
+			const { points, lamp, chance, tail } = tear, end = last(tear);
+			return [...lamp, chance, points.length, points[0].x, end.x - points[points.length - 2].x, end.x - tail, 0];
 		}).flat(),
 	};
 }

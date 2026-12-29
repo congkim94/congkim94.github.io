@@ -1,6 +1,6 @@
 // Draws the panel of the home page as a plain surface with light behind it. Where it is pulled it tears
 // (pull.js), and the light comes out. Nothing is drawn while it is whole.
-import { createPull, MOST, POINTS, APART } from "./pull.js?v=3";
+import { createPull, MOST, POINTS, APART } from "./pull.js?v=4";
 
 export const parts = ["room", "smoke", "haze", "hot", "gold", "white"]; // --flame-… of the theme, darker to hotter
 // The light is a little out of focus, so it is drawn with fewer dots than the screen has, and with fewer
@@ -78,7 +78,7 @@ void tear(vec2 px, int one, inout vec3 light, inout float shade, inout vec2 back
 	vec4 about = uTears[one * 2], sizes = uTears[one * 2 + 1];
 	int which = int(about.z), count = int(about.w), first = one * ${POINTS}, nearest = 1;
 	if (count < 2) return;
-	float most = clamp(1.2 + sizes.z * 0.010, 1.6, 4.2), reach = min(sizes.z, 300.0), gone = sizes.w;
+	float most = clamp(1.2 + sizes.z * 0.010, 1.6, 4.2), reach = min(sizes.z, 300.0);
 
 	// Along all of it: the nearest place, and where the light goes through on its way here. The lamp behind the
 	// surface is at about.xy.
@@ -115,7 +115,7 @@ void tear(vec2 px, int one, inout vec3 light, inout float shade, inout vec2 back
 	vec2 way = normalize(b.xy - a.xy + vec2(0.001, 0.0));
 	vec2 wayA = nearest > 1 ? normalize(b.xy - uPoints[first + nearest - 2].xy + vec2(0.001, 0.0)) : way, wayB = nearest < count - 1 ? normalize(uPoints[first + nearest + 1].xy - a.xy + vec2(0.001, 0.0)) : way;
 	vec2 along = normalize(mix(wayA, wayB, t) + vec2(0.001, 0.0)), across = vec2(-along.y, along.x);
-	float body = mix(a.z, b.z, t), crease = mix(a.w, b.w, t), open = min(body * 2.0, 1.0), wide = most * min(body * 1.5, 1.0), grain = float(which % 173);
+	float body = mix(a.z, b.z, t), open = min(body * 2.0, 1.0), wide = most * min(body * 1.5, 1.0), grain = float(which % 173);
 	// It doesn't run straight: the surface gives way to one side and then the other.
 	float astray = min(body * 2.5, 1.0) * (most + 1.5) * (1.8 * (noise(vec2(x / 38.0, grain)) - 0.5) + 0.8 * (noise(vec2(x / 11.0, grain + 5.0)) - 0.5) + 0.4 * (noise(vec2(x / 4.0, grain + 11.0)) - 0.5));
 	off -= across * astray;
@@ -128,9 +128,6 @@ void tear(vec2 px, int one, inout vec3 light, inout float shade, inout vec2 back
 	float v = clamp(d / max(fold, 0.5), 0.0, 1.0), pale = smoothstep(-2.6, -0.4, past) * (0.35 + 0.65 * noise(vec2(x / 1.6, d * 0.8)));
 	back = mix(back, vec2(1.0, 0.80 + 0.36 * sin(v * 2.6) + 0.30 * lamp * (0.4 + v) + 0.70 * pale + 0.14 * (noise(vec2(x / 7.0, d / 3.0)) - 0.5)), folded);
 	shade -= (1.0 - hole) * (1.0 - folded) * (0.56 * min(shadow, 1.0) + 0.26 * lifted * exp(-max(past, 0.0) / 2.4));
-	// The crease that is left when it has closed.
-	float ends = min(x - sizes.x, at - x), healed = crease * (1.0 - smoothstep(0.0, 0.10, body)) * max(smoothstep(0.1, 0.5, gone), step(0.5, sizes.x)) * smoothstep(0.0, 26.0, ends), m = n + 1.6 * (noise(vec2(x / 14.0, seed)) - 0.5);
-	shade += healed * 0.60 * m / 1.9 * exp(-m * m / 5.0) * (0.6 + 0.8 * noise(vec2(x / 11.0, 3.0)));
 
 	// The light in the opening is too much for the eye, and spills over its edges.
 	float depth = smoothstep(0.0, -max(gap * 0.75, 1.4), d);
