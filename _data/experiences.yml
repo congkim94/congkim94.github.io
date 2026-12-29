@@ -10,15 +10,16 @@
 - id: tear
   name: Tear
   panel: plain
-  control: themes
-  script: /assets/javascripts/home-split-streaks.js?v=23
+  control: none
+  wears: pearl
+  script: /assets/javascripts/home-split-streaks.js?v=26
 - id: rings
   name: Rings
   panel: curtain
   control: none
   wears: pearl
   intro: I'm Cong, product designer
-  script: /assets/javascripts/home-split-curtain.js?v=13
+  script: /assets/javascripts/home-split-curtain.js?v=14
 - id: glass
   name: Glass
   panel: glass

@@ -7,7 +7,7 @@ export function enter({ panel, canvas, signal }) {
 	const color = (part) => { const hex = style.getPropertyValue(`--flame-${part}`).trim(); return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255); };
 	const curtain = mountCurtain({
 		canvas,
-		words: { blocks: ".home-split__copy p", icons: ".home-split__contact-icon", still: ".theme-switch", calm: ".home-split__copy" },
+		words: { blocks: ".home-split__copy p", icons: ".home-split__contact-icon", still: ".experiences__button", calm: ".home-split__copy" },
 		room: color("room"),
 		ink: color("ink"),
 		signal,

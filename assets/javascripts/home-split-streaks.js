@@ -1,31 +1,25 @@
-// The panel of streaks.html: plain, until someone presses it and tears it open. In the colors of the theme.
+// The panel of streaks.html: plain, until someone presses it and tears it open. In the colors of the page's theme (_themes.scss).
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done.
-import { mountStreaks, parts } from "./home-streaks/scene.js?v=10";
-import { createThings } from "./home-streaks/things.js?v=12";
+import { mountStreaks, parts } from "./home-streaks/scene.js?v=12";
+import { createThings } from "./home-streaks/things.js?v=15";
 
 // signal: ends it, when another experience takes its place (experiences.js).
 export function enter({ panel, canvas, signal }) {
 	const words = panel.querySelector(".home-split__copy");
-	// The flame of Cocoa grows darker where it is hotter, which would look like a burn here.
-	const LIGHT = { cocoa: { smoke: "#ee9f55", haze: "#e2863c", hot: "#d9652a", gold: "#ffc06c", white: "#fff7e6" } };
-	const colors = () => {
-		const style = getComputedStyle(document.documentElement), own = LIGHT[document.documentElement.dataset.theme] || {};
-		return parts.map((part) => own[part] || style.getPropertyValue(`--flame-${part}`).trim());
-	};
+	const style = getComputedStyle(document.documentElement), colors = parts.map((part) => style.getPropertyValue(`--flame-${part}`).trim());
 	const WORDS = {
 		blocks: ".home-split__name a, .home-split__copy p, .home-split__contact-icon, .home-split__year",
 		icons: ".home-split__contact-icon",
-		still: ".theme-switch",
+		still: ".experiences__button",
 	};
-	const streaks = mountStreaks({ canvas, words: WORDS, colors: colors(), signal });
+	const streaks = mountStreaks({ canvas, words: WORDS, colors, signal });
 
 	if (!streaks) return;
 
 	panel.classList.add("is-lit");
-	window.addEventListener("theme", () => streaks.wear(colors()), { signal });
 	const things = createThings({
 		panel, after: canvas, under: words, ledge: panel.querySelector(".home-split__year"),
-		light: () => colors()[parts.indexOf("white")],
+		light: colors[parts.indexOf("white")],
 		motionOk: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, signal,
 	});
 	const loaded = things.load();
@@ -46,7 +40,7 @@ export function enter({ panel, canvas, signal }) {
 	};
 
 	const place = ({ clientX, clientY }) => { const edge = canvas.getBoundingClientRect(); return [clientX - edge.left, clientY - edge.top]; };
-	// Links and the switch keep their press. So does everything when the panel isn't drawn, as in a contrast mode.
+	// Links keep their press. So does everything when the panel isn't drawn, as in a contrast mode.
 	const isTaken = (target) => target.closest("a, button, input, label, .experiences") || !canvas.offsetWidth;
 
 	// The hint: a small tear is drawn in the empty part of the panel, a little uphill, and closes again. It waits
@@ -85,17 +79,28 @@ export function enter({ panel, canvas, signal }) {
 		drawing = requestAnimationFrame(draw);
 	}
 	window.addEventListener("scroll", () => { if (waiting) { clearTimeout(waiting); hintSoon(); } }, { passive: true, signal });
-	signal?.addEventListener("abort", () => { known = true; clearTimeout(waiting); cancelAnimationFrame(drawing); waiting = 0; });
+	signal?.addEventListener("abort", () => { known = true; clearTimeout(waiting); cancelAnimationFrame(drawing); waiting = 0; cursor(""); });
 	hintSoon();
 
-	let pulling = false;
-	const press = (event) => {
+	// A press on a thing takes it, and then it can be carried and thrown. Anywhere else the surface tears.
+	let pulling = false, carrying = false;
+	const cursor = (name) => { panel.classList.toggle("is-carrying", name === "carrying"); panel.classList.toggle("is-over", name === "over"); };
+	const press = (event, isFinger = false) => {
 		stopHint();
 		pulling = true;
-		tear(place(event));
+		carrying = things.take(place(event), isFinger);
+		if (carrying) cursor("carrying");
+		else tear(place(event));
 	};
+	const pull = (event) => (carrying ? things.carry(place(event)) : tearOn(place(event)));
 	const release = (stays) => {
 		if (!pulling) return;
+		if (carrying) {
+			things.letGo();
+			cursor("");
+			pulling = carrying = false;
+			return hintSoon();
+		}
 		pulling = false;
 		streaks.release(stays);
 		if (stays === 0) hintSoon();
@@ -108,18 +113,20 @@ export function enter({ panel, canvas, signal }) {
 		press(event);
 	}, { signal });
 	panel.addEventListener("mousedown", (event) => { if (!isTaken(event.target)) event.preventDefault(); }, { signal }); // or it would select the words it passes
-	window.addEventListener("pointermove", (event) => { if (pulling && event.pointerType !== "touch") tearOn(place(event)); }, { signal });
+	window.addEventListener("pointermove", (event) => { if (pulling && event.pointerType !== "touch") pull(event); }, { signal });
+	panel.addEventListener("pointermove", (event) => { if (!pulling && event.pointerType !== "touch") cursor(!isTaken(event.target) && things.find(place(event)) ? "over" : ""); }, { signal });
+	panel.addEventListener("pointerleave", () => { if (!pulling) cursor(""); }, { signal });
 	window.addEventListener("pointerup", (event) => { if (event.pointerType !== "touch") release(); }, { signal });
 	window.addEventListener("pointercancel", (event) => { if (event.pointerType !== "touch") undo(); }, { signal });
 
-	// A finger can also be there to scroll. It pulls when it goes across, or when it was held for a moment first.
+	// A finger can also be there to scroll. It tears or carries when it goes across, or when it was held for a moment first.
 	const HELD = 170, MOVED = 7; // ms and px
 	let start = null, grips = false;
 	panel.addEventListener("touchstart", ({ touches, target, timeStamp }) => {
 		if (touches.length > 1 || isTaken(target)) return undo();
 		start = { x: touches[0].clientX, y: touches[0].clientY, when: timeStamp };
 		grips = false;
-		press(touches[0]);
+		press(touches[0], true);
 	}, { passive: true, signal });
 	panel.addEventListener("touchmove", (event) => {
 		if (!pulling) return;
@@ -130,7 +137,7 @@ export function enter({ panel, canvas, signal }) {
 			grips = true;
 		}
 		if (event.cancelable) event.preventDefault();
-		tearOn(place(event.touches[0]));
+		pull(event.touches[0]);
 	}, { passive: false, signal });
 	panel.addEventListener("touchend", () => release(), { signal });
 	panel.addEventListener("touchcancel", undo, { signal });

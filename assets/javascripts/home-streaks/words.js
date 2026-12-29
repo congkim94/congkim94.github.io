@@ -59,7 +59,7 @@ export function createWords({ panel, blocks, icons, still }) {
 		// The soft edges, one dot to a px, in red.
 		edges() {
 			const { width, height } = panel.getBoundingClientRect(), edge = start(soft, Math.ceil(width), Math.ceil(height));
-			const all = lines(edge), boxes = find(`${icons}, ${still}`).map((one) => box(one, edge));
+			const all = lines(edge), boxes = find(still ? `${icons}, ${still}` : icons).map((one) => box(one, edge));
 			soft.lineJoin = "round";
 			// From far to near and faint to full, for all of them at once: where they meet, the nearest counts.
 			for (let wide = EDGE; wide >= FULL; wide -= 1) {
