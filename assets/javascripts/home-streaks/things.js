@@ -1,7 +1,7 @@
 // The things that fall out of a tear. Each comes out as light, takes its own colors, and drops to the foot of
 // the panel, where they pile up. They are pictures (models/streaks), and circles when they bump into each other.
 import { shapes } from "./shapes.js?v=7";
-import { createCloth } from "./cloth.js?v=5";
+import { createCloth } from "./cloth.js?v=6";
 
 // How long the longer side is, px, and how much each jumps. The first is what the hint lets out. The last number
 // is how much the air holds it up, for what is light and soft (cloth.js).
@@ -13,13 +13,16 @@ const THINGS = [
 ];
 // How far each gives way when it hits something, before it springs back. What isn't here is hard, or soft all through:
 const GIVES = { ball: 0.14, aer: 0.085, tabi: 0.06, boot: 0.055, roller: 0.03 };
-// see cloth.js. What is large enough is only worked out every other step. The sleeves of the shirt come off its sides, and the brim of the cap is stiffer than the rest.
+// see cloth.js. core: which of its circles are its body, by where they are in the picture, and how large they are,
+// as the rest is soft. A jacket has its body in the middle, and its hood and sleeves hang from that.
 const SOFT = {
-	shirt: { cells: [14, 20], flat: 0.76, limp: 1, every: 2, spans: 110, seams: [[0.146, 0.105, 0.47], [0.872, 0.9, 0.43]] },
-	bomber: { cells: [13, 10], flat: 0.82, limp: 0.25, spans: 110, every: 2, firm: () => 0.055 },
-	cap: { cells: [10, 7], flat: 0.84, limp: 0.1, firm: (u, v) => (u > 0.5 && v > 0.55 ? 0.24 : 0.075) },
-	manta: { cells: [12, 7], flat: 0.8, limp: 0.15, firm: () => 0.055 },
+	bomber: { cells: [14, 11], flat: 0.8, limp: 0.5, core: [(u, v) => v > 0.36 && u > 0.2 && u < 0.8, 0.94], firm: (u, v) => (v < 0.32 ? 0.09 : u < 0.22 || u > 0.78 ? 0.05 : 0.5) },
+	shirt: { cells: [14, 20], flat: 0.76, limp: 1, core: [(u, v) => v > 0.2 && u > 0.2 && u < 0.8, 0.7], firm: (u, v) => (u < 0.2 || u > 0.8 ? 0.01 : 0.05), seams: [[0.146, 0.105, 0.47], [0.872, 0.9, 0.43]] },
+	cap: { cells: [10, 7], flat: 0.8, limp: 0.1, core: [() => true, 0.84], firm: (u, v) => (u > 0.5 && v > 0.55 ? 0.6 : 0.22) },
+	manta: { cells: [12, 7], flat: 0.86, limp: 0.1, core: [() => true, 0.86], firm: () => 0.24 },
 };
+const PULL = 16, HARDEST = 2600, STRONG = 90; // how fast the hand draws a thing to it, per second and px/s at most, and how hard, in times its weight
+const REACH = 9; // px around a thing that still count as on it, for a finger
 const SPRING = 520, CALMS = 19;
 const FULL = 0.42; // how much of the room under the words they fill, at most
 const SMALLEST = 0.5; // of their size, where there is little room
@@ -38,7 +41,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 	canvas.setAttribute("aria-hidden", "true");
 	after.after(canvas);
 	const paint = canvas.getContext("2d"), pictures = {};
-	let things = [], next = 0, room = null, raf = 0, last = 0, left = 0, waits = 0, tried = false;
+	let things = [], next = 0, room = null, raf = 0, last = 0, left = 0, waits = 0, tried = false, hand = null;
 
 	const load = () => Promise.all([...new Set(THINGS.map(([name]) => name))].map((name) => {
 		const picture = new Image();
@@ -79,12 +82,13 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 	}
 	function fit(thing) {
 		const { shape, long } = thing, size = long * room.scale;
-		if (thing.cloth) Object.assign(thing, { cloth: null, lay: false }); // it comes down once more, in its new size
+		thing.cloth = null; // made anew in its new size
 		thing.size = size;
 		// One over its mass, and over how hard it is to turn. When it rests it can't be moved.
 		thing.light = 1 / (shape.body * size * size);
 		thing.loose = thing.light / (shape.turn * size * size);
-		thing.circles = shape.circles.map(([x, y, r]) => [(thing.flip ? -x : x) * size, y * size, r * size]);
+		const [isCore, large] = SOFT[thing.name]?.core || [() => true, 1], [wide, high] = shape.box, [mx, my] = shape.middle;
+		thing.circles = shape.circles.filter(([x, y]) => isCore((x + mx) / wide, (y + my) / high)).map(([x, y, r]) => [(thing.flip ? -x : x) * size, y * size, r * size * large]);
 		thing.reach = Math.max(...thing.circles.map(([x, y, r]) => Math.hypot(x, y) + r));
 	}
 
@@ -95,9 +99,9 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 	}
 	// Those that lie still aren't worked out, nor is cloth drawn anew, until something near them moves.
 	const rouse = (some = things) => { for (const thing of some) if (thing.rests) Object.assign(thing, { rests: false, since: 0, awake: thing.slept > 1 ? 0 : thing.awake, slept: 0, from: [thing.x, thing.y, thing.angle] }); };
-	const beside = (one) => things.filter((other) => other !== one && other.rests && Math.abs(one.x - other.x) < one.reach + other.reach && Math.abs(one.y - other.y) < one.reach + other.reach
-		&& one.at.some(([px, py, pr]) => other.at.some(([qx, qy, qr]) => (one.x + px - other.x - qx) ** 2 + (one.y + py - other.y - qy) ** 2 < (pr + qr + 4) ** 2)));
-	const fixed = (thing) => !thing || thing.rests || thing.cloth;
+	const beside = (one) => things.filter((other) => other !== one && other.rests && Math.abs(one.x - other.x) < one.reach + other.reach + 16 && Math.abs(one.y - other.y) < one.reach + other.reach + 16
+		&& one.at.some(([px, py, pr]) => other.at.some(([qx, qy, qr]) => (one.x + px - other.x - qx) ** 2 + (one.y + py - other.y - qy) ** 2 < (pr + qr + (SOFT[one.name] || SOFT[other.name] ? 16 : 4)) ** 2)));
+	const fixed = (thing) => !thing || thing.rests;
 	const eases = (thing) => (fixed(thing) ? 0 : thing.light), turns = (thing) => (fixed(thing) ? 0 : thing.loose);
 	const solid = (thing) => thing.age > COMES * 0.5 && !thing.leaving;
 	function give(thing, x, y, speed) {
@@ -122,20 +126,21 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 		const { width, height, ledge: { left: from, top } } = room;
 		things.forEach((a, i) => {
 			if (a.leaving) return;
-			if (!a.cloth) for (const [cx, cy, r] of a.at) {
+			for (const [cx, cy, r] of a.at) {
 				const x = a.x + cx, y = a.y + cy;
 				add(a, null, 1, 0, x - r, y, r - x);
 				add(a, null, -1, 0, x + r, y, x + r - width);
 				add(a, null, 0, -1, x, y + r, y + r - height);
+				if (a.wasHeld) add(a, null, 0, 1, x, y - r, r - y); // it can be thrown, but not out at the top
 				// The year, which is a box in the corner.
 				const nx = Math.max(from - x, 0), ny = Math.max(top - y, 0), far = Math.hypot(nx, ny);
 				if (far > 0 && far < r) add(a, null, -nx / far, -ny / far, x + nx, y + ny, r - far);
 				else if (far === 0) add(a, null, x - from < y - top ? -1 : 0, x - from < y - top ? 0 : -1, x, y, r + Math.min(x - from, y - top));
 			}
-			if (!solid(a) || (a.cloth && !a.lay)) return;
+			if (!solid(a)) return;
 			for (let k = i + 1; k < things.length; k++) {
-				const b = things[k]; // it came later. Cloth holds what falls on it, but doesn't press on what it lies on
-				if (!solid(b) || b.cloth || Math.hypot(a.x - b.x, a.y - b.y) > a.reach + b.reach) continue;
+				const b = things[k];
+				if (!solid(b) || Math.hypot(a.x - b.x, a.y - b.y) > a.reach + b.reach) continue;
 				for (const [px, py, pr] of a.at) for (const [qx, qy, qr] of b.at) {
 					const dx = a.x + px - b.x - qx, dy = a.y + py - b.y - qy, far = Math.hypot(dx, dy) || 1e-6;
 					if (far < pr + qr) add(a, b, dx / far, dy / far, b.x + qx + (dx / far) * qr, b.y + qy + (dy / far) * qr, pr + qr - far);
@@ -151,6 +156,29 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 		a.vx += x * eases(a); a.vy += y * eases(a); a.spin += (ax * y - ay * x) * turns(a);
 		if (b) { b.vx -= x * eases(b); b.vy -= y * eases(b); b.spin -= (bx * y - by * x) * turns(b); }
 	}
+	// Keeps two that touch apart, and rubs them against each other.
+	function rub(touch) {
+		const { nx, ny, hard, rough } = touch, before = touch.pushed, rubbed = touch.rubbed;
+		touch.pushed = Math.max(before + (touch.wants - along(touch, nx, ny)) * hard, 0);
+		push(touch, nx * (touch.pushed - before), ny * (touch.pushed - before));
+		touch.rubbed = clamp(rubbed - along(touch, -ny, nx) * rough, -GRIP * touch.pushed, GRIP * touch.pushed);
+		push(touch, -ny * (touch.rubbed - rubbed), nx * (touch.rubbed - rubbed));
+	}
+	// The hand draws a thing by the point where it was taken, no harder than it can.
+	function grip() {
+		const { thing, to } = hand, cos = Math.cos(thing.angle), sin = Math.sin(thing.angle), ax = hand.at[0] * cos - hand.at[1] * sin, ay = hand.at[0] * sin + hand.at[1] * cos;
+		const dx = (to[0] - thing.x - ax) * PULL, dy = (to[1] - thing.y - ay) * PULL, less = Math.min(HARDEST / (Math.hypot(dx, dy) || 1), 1), most = (STRONG * FALLS * STEP) / thing.light;
+		const { light, loose } = thing, a = light + ay * ay * loose, b = -ax * ay * loose, d = light + ax * ax * loose, whole = a * d - b * b;
+		let sx = 0, sy = 0;
+		return () => {
+			const ex = dx * less - (thing.vx - thing.spin * ay), ey = dy * less - (thing.vy + thing.spin * ax);
+			let x = sx + (d * ex - b * ey) / whole, y = sy + (a * ey - b * ex) / whole;
+			const size = Math.hypot(x, y);
+			if (size > most) { x *= most / size; y *= most / size; }
+			push({ a: thing, ax, ay }, x - sx, y - sy);
+			[sx, sy] = [x, y];
+		};
+	}
 	function step() {
 		for (const thing of things) {
 			thing.age += STEP;
@@ -158,49 +186,38 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 			thing.pressing += (-thing.pressed * SPRING - thing.pressing * CALMS) * STEP;
 			thing.pressed += thing.pressing * STEP;
 			if (Math.abs(thing.pressed) < 0.002 && Math.abs(thing.pressing) < 0.05) thing.pressed = thing.pressing = 0;
-			if (thing.rests || thing.cloth) continue;
+			if (thing.rests) continue;
 			thing.grown = 0.24 + 0.76 * slow(thing.age / COMES);
 			thing.vy += FALLS * STEP * clamp(thing.age / COMES - 0.2, 0, 1); // it hangs in the opening for a moment
 			if (thing.air) thing.vy *= Math.exp(-thing.air * STEP);
 			place(thing);
 		}
 		const found = touches();
-		things.forEach((thing, i) => {
-			if (SOFT[thing.name] && !thing.cloth && thing.age > COMES) loosen(thing);
-			if (!thing.cloth || thing.rests) return;
-			const { every = 1 } = SOFT[thing.name];
-			if (every === 2 && (thing.turn = !thing.turn)) return;
-			const solids = things.flatMap((other, k) => (k === i || other.leaving || (other.cloth && !other.lay) || !solid(other) ? [] : [{ thing: other, under: k < i }]));
-			thing.cloth.step(STEP * every, solids, room, FALLS, thing.air);
-			lie(thing);
-		});
-		for (let i = 0; i < TIMES; i++) for (const touch of found) {
-			const { nx, ny, hard, rough } = touch, before = touch.pushed, rubbed = touch.rubbed;
-			touch.pushed = Math.max(before + (touch.wants - along(touch, nx, ny)) * hard, 0);
-			push(touch, nx * (touch.pushed - before), ny * (touch.pushed - before));
-			touch.rubbed = clamp(rubbed - along(touch, -ny, nx) * rough, -GRIP * touch.pushed, GRIP * touch.pushed);
-			push(touch, -ny * (touch.rubbed - rubbed), nx * (touch.rubbed - rubbed));
+		if (hand?.thing.leaving) hand = null;
+		const pulls = hand && grip();
+		for (let i = 0; i < TIMES; i++) {
+			if (pulls) pulls();
+			for (const touch of found) rub(touch);
 		}
 		for (const thing of things) {
 			if (thing.rests) { // two that wake each other over and over count as awake all along
 				thing.slept += STEP;
 				continue;
 			}
-			if (!thing.cloth) {
-				const slowed = thing.age > COMES && Math.max(Math.hypot(thing.vx, thing.vy), Math.abs(thing.spin) * thing.reach) < 26 ? 0.9 : 0.9985;
-				thing.vx *= slowed; thing.vy *= slowed; thing.spin *= slowed * 0.9985;
-				thing.x += thing.vx * STEP; thing.y += thing.vy * STEP; thing.angle += thing.spin * STEP;
-			}
+			const slowed = thing.age > COMES && Math.max(Math.hypot(thing.vx, thing.vy), Math.abs(thing.spin) * thing.reach) < 26 ? 0.9 : 0.9985;
+			thing.vx *= slowed; thing.vy *= slowed; thing.spin *= slowed * 0.9985;
+			thing.x += thing.vx * STEP; thing.y += thing.vy * STEP; thing.angle += thing.spin * STEP;
+			if (hand?.thing === thing) thing.spin *= 0.97; // it doesn't swing for long
+			if (SOFT[thing.name] && thing.age > COMES && (thing.turn = !thing.turn)) follow(thing); // every other step is enough
 			const { x, y, angle, from } = thing;
 			thing.since += STEP;
 			thing.awake += STEP;
-			// The soft ones could go on settling for ever, so the longer it takes the sooner it is enough.
-			const near = thing.cloth ? STAYS * (2.5 + thing.awake * 2) : STAYS * Math.max(thing.awake / 3, 1);
+			const near = STAYS * Math.max(thing.awake / 3, 1); // the longer it takes, the sooner it is enough
 			if (!from || Math.hypot(x - from[0], y - from[1]) + Math.abs(angle - from[2]) * thing.reach > near) {
 				if (from && thing.age > COMES && thing.since < 0.2) rouse(beside(thing)); // it really goes somewhere, and may have held them
 				Object.assign(thing, { from: [x, y, angle], since: 0 });
 			}
-			else if (thing.since > RESTS && thing.age > COMES) Object.assign(thing, { rests: true, lay: true, vx: 0, vy: 0, spin: 0 });
+			else if (thing.since > RESTS && thing.age > COMES && hand?.thing !== thing && (!thing.cloth || thing.cloth.isCalm() || thing.since > 1.5)) Object.assign(thing, { rests: true, vx: 0, vy: 0, spin: 0 });
 		}
 		if (things.some((thing) => thing.leaving >= 1)) {
 			for (const thing of things) if (thing.leaving >= 1) rouse(beside(thing)); // what lay on it comes down
@@ -210,31 +227,29 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 		waits = things.some((thing) => thing.leaving || !(thing.rests || thing.age < COMES)) ? 0.25 : waits - STEP;
 		if (waits <= 0) leave();
 	}
-	// It has come out, and is cloth from now on.
-	function loosen(thing) {
-		const { name, x, y, angle, flip, size, shape, vx, vy, spin } = thing, { picture } = pictures[name], part = size / Math.max(picture.width, picture.height);
-		const cos = Math.cos(angle), sin = Math.sin(angle), at = (px, py) => { const dx = (px - shape.middle[0] * size) * (flip ? -1 : 1), dy = py - shape.middle[1] * size; return [x + dx * cos - dy * sin, y + dx * sin + dy * cos]; };
-		thing.cloth = createCloth({ picture, width: picture.width * part, height: picture.height * part, ...SOFT[name], place: at });
-		const each = STEP * (SOFT[name].every || 1);
-		for (const one of thing.cloth.nodes) { one.px = one.x - (vx - spin * (one.y - y)) * each; one.py = one.y - (vy + spin * (one.x - x)) * each; }
-		Object.assign(thing, { vx: 0, vy: 0, spin: 0, angle: 0 });
-		lie(thing);
-	}
-	function lie(thing) {
-		[thing.x, thing.y] = thing.cloth.middle();
-		thing.at = thing.cloth.holds().map(([x, y, r]) => [x - thing.x, y - thing.y, r]);
-		thing.reach = Math.max(...thing.at.map(([x, y, r]) => Math.hypot(x, y) + r));
+	// The soft outside goes where the body went, as far as what is around it lets it.
+	function follow(thing) {
+		const { name, x, y, vx, vy, size, shape, flip, reach } = thing, { picture } = pictures[name], part = size / Math.max(picture.width, picture.height), pose = { x, y, cos: Math.cos(thing.angle), sin: Math.sin(thing.angle), speed: Math.hypot(vx, vy) };
+		thing.cloth ||= createCloth({ picture, width: picture.width * part, height: picture.height * part, middle: shape.middle.map((one) => one * size), flip, ...SOFT[name], pose });
+		const far = reach + size * 0.4, others = [];
+		for (const other of things) if (other !== thing && solid(other)) for (const [cx, cy, r] of other.at) if (Math.hypot(other.x + cx - x, other.y + cy - y) < far + r) others.push([other.x + cx, other.y + cy, r]);
+		thing.cloth.step(STEP * 2, pose, others, room, FALLS);
 		thing.moved = true;
 	}
 	function leave() {
-		const out = things.find(isTooHigh), goes = tried ? out : out && things[0];
+		const out = things.find((thing) => isTooHigh(thing)), goes = tried ? out : out && things.find((thing) => thing !== hand?.thing);
 		tried = Boolean(goes) && !tried;
 		if (goes) goes.leaving = 0.001;
 	}
 
+	// By what can be seen of it. The spokes and strings count too.
+	function isOn(thing, x, y, near) {
+		if (thing.cloth) return thing.cloth.isAt(x, y, near);
+		return thing.at.some(([cx, cy, r]) => (x - thing.x - cx) ** 2 + (y - thing.y - cy) ** 2 < (r + near + 1) ** 2);
+	}
 	const top = (thing) => (thing.cloth ? thing.cloth.top() : thing.y + Math.min(...thing.at.map(([, y, r]) => y - r)));
 	const isTooHigh = (thing) => thing.rests && top(thing) < room.top;
-	const isStill = () => things.every((thing) => thing.rests && !thing.leaving && !thing.pressed) && !things.some(isTooHigh);
+	const isStill = () => things.every((thing) => thing.rests && !thing.leaving && !thing.pressed) && !things.some(isTooHigh) && !hand;
 
 	function draw() {
 		const { width, height, dots } = room;
@@ -278,7 +293,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 	}
 	function wake() {
 		if (!things.length || !room) return;
-		if (!motionOk) { // they are there at once, and lie still
+		if (!motionOk && !hand) { // they are there at once, and lie still
 			for (let i = 0; i < 6 / STEP && !isStill(); i++) step();
 			return draw();
 		}
@@ -303,11 +318,41 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 			const thing = {
 				which, name, long, jumps, flip, air, shape: shapes[name], color: light(), x, y, angle: (Math.random() - 0.5) * (air > 3 ? 0.7 : 1.5),
 				vx: way * 60 + (Math.random() - 0.5) * 90, vy: -40, spin: (Math.random() - 0.5) * (air > 3 ? 0.8 : air ? 2.5 : 5), age: 0, grown: 0.24, leaving: 0, pressed: 0, pressing: 0, pressedBy: [0, -1],
-				lay: false, cloth: null, rests: false, since: 0, awake: 0, slept: 0, from: null,
+				cloth: null, wasHeld: false, rests: false, since: 0, awake: 0, slept: 0, from: null,
 			};
 			fit(thing);
 			place(thing);
 			things.push(thing);
+			wake();
+		},
+		// Is there a thing at this point? The one in front counts.
+		find([x, y], near = 0) {
+			for (let i = things.length - 1; i >= 0; i--) {
+				const thing = things[i];
+				if (solid(thing) && thing.age > COMES && Math.hypot(x - thing.x, y - thing.y) < thing.reach + near + (SOFT[thing.name] ? thing.size * 0.3 : 0) && isOn(thing, x, y, near)) return thing;
+			}
+			return null;
+		},
+		// Takes the thing at this point into the hand. False when there is none.
+		take(at, isFinger = false) {
+			const thing = this.find(at) || (isFinger ? this.find(at, REACH) : null);
+			if (!thing) return false;
+			const dx = at[0] - thing.x, dy = at[1] - thing.y, cos = Math.cos(thing.angle), sin = Math.sin(thing.angle);
+			hand = { thing, at: [dx * cos + dy * sin, dy * cos - dx * sin], to: at };
+			things = [...things.filter((one) => one !== thing), thing]; // to the front
+			thing.wasHeld = true;
+			rouse([thing]);
+			rouse(beside(thing));
+			wake();
+			return true;
+		},
+		carry(to) { if (hand) { hand.to = to; wake(); } },
+		letGo() {
+			if (!hand) return;
+			Object.assign(hand.thing, { from: null, since: 0, awake: 0 }); // it falls from here
+			hand = null;
+			cancelAnimationFrame(raf);
+			raf = 0;
 			wake();
 		},
 		// for the tests: seconds that go by, and what there is

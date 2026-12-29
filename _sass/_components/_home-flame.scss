@@ -43,6 +43,16 @@ body.home-split {
 		touch-action: auto;
 		cursor: default; // over the words too: they tear like the rest
 
+		// Over a thing that can be picked up, and with it in the hand.
+		&.is-over {
+			cursor: grab;
+		}
+
+		&.is-carrying,
+		&.is-carrying * {
+			cursor: grabbing;
+		}
+
 		// While they are torn the letters are in the picture (home-streaks/scene.js), and these only keep their place.
 		&.is-torn {
 			.home-split__name a,
