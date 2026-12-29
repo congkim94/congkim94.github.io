@@ -54,7 +54,7 @@ body.home-split {
 	// Of curtain.html: light that streams up from a ring at the foot of the panel. This one stands still, for where
 	// it can't be drawn.
 	.home-split__panel.home-split__panel--curtain {
-		--ring: calc(100% - 76px);
+		--ring: calc(100% - 30px);
 		background:
 			radial-gradient(46% 14px at 50% var(--ring), color-mix(in srgb, var(--flame-gold) 70%, transparent), transparent),
 			radial-gradient(52% 88% at 50% 100%, color-mix(in srgb, var(--flame-hot) 55%, transparent), color-mix(in srgb, var(--flame-smoke) 45%, transparent) 45%, transparent) 0 0 / 100% var(--ring) no-repeat,

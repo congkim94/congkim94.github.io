@@ -44,7 +44,7 @@
 			</nav>
 		</div>
 		<div class="home-split__foot">
-			{% include home-v2/year.html class="home-split__year" %}
+			{% unless include.curtain %}{% include home-v2/year.html class="home-split__year" %}{% endunless %}
 		</div>
 		</div>
 	</aside>
@@ -67,7 +67,7 @@
 			});
 		})();
 	</script>
-	{% if include.streaks %}<script type="module" src="/assets/javascripts/home-split-streaks.js?v=11"></script>{% elsif include.curtain %}<script type="module" src="/assets/javascripts/home-split-curtain.js?v=3"></script>{% else %}<script type="module" src="/assets/javascripts/home-split-flame.js?v=3"></script>{% endif %}
+	{% if include.streaks %}<script type="module" src="/assets/javascripts/home-split-streaks.js?v=11"></script>{% elsif include.curtain %}<script type="module" src="/assets/javascripts/home-split-curtain.js?v=4"></script>{% else %}<script type="module" src="/assets/javascripts/home-split-flame.js?v=3"></script>{% endif %}
 	<div class="home-split__work">
 		<section id="my-work" class="work-v2" aria-label="Selected work">
 			{% include home-v2/grid.html %}

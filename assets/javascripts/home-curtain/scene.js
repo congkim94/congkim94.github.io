@@ -9,7 +9,7 @@ import { createWords } from "../home-streaks/words.js?v=3";
 
 const LOW = -4, HIGH = 28, STEPS = 512; // of the table for through()
 const ACROSS = 1024, ALONG = 80; // of the one for the threads
-const YEAR = 46; // px at the foot of the panel that are for the year
+const UNDER = 5; // px between the rings and the foot of the panel
 
 const LIGHT = `#version 300 es
 precision highp float;
@@ -86,7 +86,7 @@ export function mountCurtain({ canvas, words, room, ink }) {
 	let clock = 11, since = 0, size = null;
 
 	function fit(width, height) {
-		const flat = Math.min(width * 0.05, 24), base = height - YEAR - flat * 1.3;
+		const flat = Math.min(width * 0.05, 24), base = height - UNDER - flat * 1.25;
 		size = { width, height, base, rise: base, flat };
 	}
 	// The values for the picture, elapsed seconds later.
