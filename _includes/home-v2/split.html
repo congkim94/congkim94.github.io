@@ -13,16 +13,16 @@
 </style>
 <div class="home-split">
 	<aside class="home-split__rail">
-		<div class="home-split__panel{% if include.streaks %} home-split__panel--plain{% elsif include.curtain %} home-split__panel--curtain{% endif %}">
+		<div class="home-split__panel{% if include.streaks %} home-split__panel--plain{% endif %}">
 		<canvas class="home-split__shader" aria-hidden="true"></canvas>
-		{% if include.curtain %}<h1 class="screen-reader-text">Cong Kim</h1>{% else %}<div class="home-split__bar">
+		<div class="home-split__bar">
 			<h1 class="type-cta home-split__name">
 				<a href="{{ site.baseurl }}/" aria-label="Cong Kim"><span class="site-nav__label" aria-hidden="true"><span class="site-nav__char" style="--i:0">C</span><span class="site-nav__char" style="--i:1">o</span><span class="site-nav__char" style="--i:2">n</span><span class="site-nav__char" style="--i:3">g</span> <span class="site-nav__char" style="--i:4">K</span><span class="site-nav__char" style="--i:5">i</span><span class="site-nav__char" style="--i:6">m</span></span></a>
 			</h1>
-			{% unless page.theme %}{% include home-v2/theme-switch.html %}{% endunless %}
-		</div>{% endif %}
+			{% include home-v2/theme-switch.html %}
+		</div>
 		<div class="home-split__copy">
-			<p class="type-body-lg">{% if include.curtain %}I'm Cong, product designer{% else %}I'm a product designer{% endif %} with experience turning new concepts into delightful experiences in customer growth space.</p>
+			<p class="type-body-lg">I'm a product designer with experience turning new concepts into delightful experiences in customer growth space.</p>
 			<p class="type-body-lg">I think in systems while ensuring every touchpoint is intuitive and helpful. I value discernment and intentionality, cutting through the noise to bring experiences that are truly meaningful.</p>
 			<nav class="home-split__contact" aria-label="Contact">
 				<a
@@ -44,7 +44,7 @@
 			</nav>
 		</div>
 		<div class="home-split__foot">
-			{% unless include.curtain %}{% include home-v2/year.html class="home-split__year" %}{% endunless %}
+			{% include home-v2/year.html class="home-split__year" %}
 		</div>
 		</div>
 	</aside>
@@ -67,7 +67,7 @@
 			});
 		})();
 	</script>
-	{% if include.streaks %}<script type="module" src="/assets/javascripts/home-split-streaks.js?v=11"></script>{% elsif include.curtain %}<script type="module" src="/assets/javascripts/home-split-curtain.js?v=10"></script>{% else %}<script type="module" src="/assets/javascripts/home-split-flame.js?v=3"></script>{% endif %}
+	{% if include.streaks %}<script type="module" src="/assets/javascripts/home-split-streaks.js?v=11"></script>{% else %}<script type="module" src="/assets/javascripts/home-split-flame.js?v=3"></script>{% endif %}
 	<div class="home-split__work">
 		<section id="my-work" class="work-v2" aria-label="Selected work">
 			{% include home-v2/grid.html %}
