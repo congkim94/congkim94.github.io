@@ -1,13 +1,14 @@
 // Rings of light around the top edge of the panel, seen almost from their side, so only their near half shows.
-// They open from the middle one after the other, and light pours down from them in fine threads. It takes seconds
+// They open from the middle and draw together again, and light pours down from them in fine threads. It takes seconds
 // on its way, so further on it still has the shape a ring had before. Red is slowest and blue fastest, which parts
 // the colors. It plays by itself and answers to nothing.
 import { keepPicture } from "./picture.js?v=4";
-import { table, RINGS, ROWS, LINES } from "./rings.js?v=5";
+import { table, RINGS, ROWS, LINES, BAND } from "./rings.js?v=6";
 import { createWords } from "../home-streaks/words.js?v=3";
 
 const LOW = -4, HIGH = 28, STEPS = 512; // of the table for through()
 const ACROSS = 1024, ALONG = 80; // of the one for the threads
+const START = 360.9; // seconds. After a pause, just before a wide and bright ring opens
 const WAY = 1; // 1: down from the top of the panel, -1: up from its foot
 
 const LIGHT = `#version 300 es
@@ -21,10 +22,13 @@ out vec4 color;
 vec4 row(int line) { return texture(uRows, vec2(1.0 - vUv.y, (float(line) + 0.5) / ${LINES}.0)); }
 // How much of a ring is in the way when it is looked through from the side, inside its edge by u of its thickness.
 float through(float u) { return texture(uThrough, vec2((u - ${LOW.toFixed(1)}) / ${(HIGH - LOW).toFixed(1)}, 0.5)).r; }
-// Threads: across they are apart, and on their way they change as the ring does. own: the number of the ring. x: of its far side, y: of its near one.
-vec2 threads(float across, float along, float own) {
-	float place = floor(across) + 0.5 + smoothstep(0.15, 0.85, fract(across));
-	return texture(uThreads, vec2(fract((place + own * 37.0) / ${ACROSS}.0), (along + mod(own, 6.0) * 13.0 + 1.0) / ${ALONG}.0)).xy; // a ring keeps to 13 rows of its own
+// Threads: each is brighter and darker by turns, which goes down along with the light. So do wider folds, a few of
+// them side by side. along: the row they are at, see rings.js. x: of the far side of the ring, y: of its near one.
+vec2 threads(float across, float along) {
+	float ring = floor(along / ${BAND}.0), place = floor(across) + 0.5 + smoothstep(0.15, 0.85, fract(across));
+	vec2 thin = texture(uThreads, vec2(fract((place + ring * 137.0) / ${ACROSS}.0), along / ${ALONG}.0)).xy;
+	vec2 folds = texture(uThreads, vec2(fract((across / 34.0 + ring * 61.0) / ${ACROSS}.0), along / ${ALONG}.0)).zw;
+	return (0.45 + 1.1 * thin) * (0.55 + 0.9 * folds);
 }
 // How bright light is that has come this far, px: most where it leaves the ring, on its rim.
 float faded(float came, float rim) {
@@ -43,13 +47,14 @@ void main() {
 	for (int k = 0; k < ${RINGS}; k++) {
 		vec4 much = row(k * 2 + 1);
 		if (much.r + much.g + much.b < 0.004) continue;
-		float beside = abs(x);
-		vec3 wide = max(row(k * 2).rgb, 0.02), inside = (wide - beside) / thick;
+		vec4 ring = row(k * 2);
+		float beside = abs(x - ring.a);
+		vec3 wide = max(ring.rgb, 0.02), inside = (wide - beside) / thick;
 		if (max(inside.r, max(inside.g, inside.b)) < -3.9) continue;
 		vec3 wall = sqrt(2.0 * wide * thick) * vec3(through(inside.r), through(inside.g), through(inside.b)) * sqrt(2.0 * wide / (wide + min(vec3(beside), wide)));
 		// Its far side and its near side: that one hangs a little lower.
-		float deep = sqrt(max(wide.g * wide.g - beside * beside, 0.0)), across = px.x * 0.85, along = wide.g * 9.0, rim = smoothstep(-0.6, 1.1, inside.g);
-		vec2 both = vec2(faded(gone - deep * uFlat, rim), faded(gone + deep * uFlat, rim)) * (0.45 + 1.1 * threads(across, along, floor(texelFetch(uRows, ivec2(0, k * 2 + 1), 0).a + 0.5)));
+		float deep = sqrt(max(wide.g * wide.g - beside * beside, 0.0)), across = px.x * 0.85, rim = smoothstep(-0.6, 1.1, inside.g);
+		vec2 both = vec2(faded(gone - deep * uFlat, rim), faded(gone + deep * uFlat, rim)) * threads(across, much.a);
 		light += much.rgb * wall * 0.5 * (both.x + both.y);
 	}
 	light *= 0.154 / thick;
@@ -74,7 +79,7 @@ const THREADS = Float32Array.from({ length: ACROSS * ALONG * 4 }, ((seed) => () 
 // words: which of the panel's words and icons there are, see home-streaks/words.js.
 export function mountCurtain({ canvas, words, room, ink }) {
 	const panel = canvas.parentElement, letters = createWords({ panel, ...words });
-	let clock = 11, since = 0, size = null;
+	let clock = START, since = 0, size = null;
 
 	function fit(width, height) {
 		size = { width, height, base: WAY > 0 ? 0 : height, reach: height, flat: Math.min(width * 0.05, 24), way: WAY };
@@ -86,7 +91,7 @@ export function mountCurtain({ canvas, words, room, ink }) {
 		return { uBase: size.base, uReach: size.reach, uFlat: size.flat, uShown: 1 - (1 - Math.min(since / 2.4, 1)) ** 3 };
 	}
 	const picture = keepPicture({
-		canvas, shader: LIGHT, room, ink, words: letters.edges, fit, step, watch: panel.querySelector(words.blocks), calm: panel.querySelector(words.calm), still: 9,
+		canvas, shader: LIGHT, room, ink, words: letters.edges, fit, step, watch: panel.querySelector(words.blocks), calm: panel.querySelector(words.calm), still: 5.4,
 		tables: {
 			uRows: { width: ROWS, height: LINES, values: () => table(clock, size) },
 			uThrough: { width: STEPS, height: 1, values: () => THROUGH, once: true },
