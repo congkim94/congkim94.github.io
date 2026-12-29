@@ -57,7 +57,7 @@ body.home-split {
 		--ring: calc(100% - 76px);
 		background:
 			radial-gradient(46% 14px at 50% var(--ring), color-mix(in srgb, var(--flame-gold) 70%, transparent), transparent),
-			radial-gradient(48% 340px at 50% 100%, color-mix(in srgb, var(--flame-hot) 55%, transparent), color-mix(in srgb, var(--flame-smoke) 45%, transparent) 45%, transparent) 0 0 / 100% var(--ring) no-repeat,
+			radial-gradient(52% 88% at 50% 100%, color-mix(in srgb, var(--flame-hot) 55%, transparent), color-mix(in srgb, var(--flame-smoke) 45%, transparent) 45%, transparent) 0 0 / 100% var(--ring) no-repeat,
 			var(--flame-room);
 	}
 

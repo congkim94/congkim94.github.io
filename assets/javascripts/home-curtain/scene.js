@@ -3,8 +3,9 @@
 // shape a ring had before. Red rises slowest and blue fastest, which parts the colors. A hand in it draws the
 // threads together, and where they are close they are bright. That goes up along with the light and loosens again.
 // A press opens one more ring under that place.
-import { keepPicture } from "./picture.js?v=1";
-import { createRings, RINGS, DROPS, ROWS, LINES } from "./rings.js?v=2";
+import { keepPicture } from "./picture.js?v=2";
+import { createRings, RINGS, DROPS, ROWS, LINES } from "./rings.js?v=3";
+import { createWords } from "../home-streaks/words.js?v=3";
 
 const LOW = -4, HIGH = 28, STEPS = 512; // of the table for through()
 const ACROSS = 1024, ALONG = 80; // of the one for the threads
@@ -13,7 +14,7 @@ const YEAR = 46; // px at the foot of the panel that are for the year
 const LIGHT = `#version 300 es
 precision highp float;
 uniform vec2 uSize;
-uniform float uBase, uRise, uFlat, uShown; // px: where the rings are, how far it is from there to the words, and how far their near side is below the middle
+uniform float uBase, uRise, uFlat, uShown; // px: where the rings are, how far it is from there to the top, and how far their near side is below the middle
 uniform highp sampler2D uRows, uThrough, uThreads; // see table() in rings.js, and THROUGH and THREADS
 in vec2 vUv;
 out vec4 color;
@@ -30,7 +31,7 @@ vec2 threads(float across, float along, float own) {
 // How bright light is that has risen this far, px: most where it leaves the ring, on its rim.
 float faded(float risen, float rim) {
 	float far = max(risen, 0.0);
-	return smoothstep(-4.0, 5.0, risen) * (0.7 * rim * exp(-far / 10.0) + 0.80 * exp(-far / (uRise * 0.16)) + 0.36 * exp(-far / (uRise * 0.52)));
+	return smoothstep(-4.0, 5.0, risen) * (0.7 * rim * exp(-far / 10.0) + 0.60 * exp(-far / (uRise * 0.12)) + 0.66 * exp(-far / (uRise * 1.9)));
 }
 
 void main() {
@@ -61,8 +62,8 @@ void main() {
 		light += much.rgb * wall * 0.5 * (both.x + both.y);
 	}
 	light *= 0.154 / thick * dense;
-	light = light * light / (light + 0.09) * 1.05; // what is faint gets fainter, so the dark stays dark
-	light *= 1.0 - smoothstep(0.35, 1.0, drift);
+	light = light * light / (light + 0.17) * 1.18; // what is faint gets fainter, so the dark stays dark
+	light *= 1.0 - smoothstep(0.66, 1.0, drift);
 	// Not quite white: warm, and the colors not too far apart.
 	light = mix(vec3(dot(light, vec3(0.3, 0.55, 0.15))), light, 0.78) * vec3(1.05, 0.99, 0.93);
 	color = vec4(light * uShown, 1.0);
@@ -79,13 +80,14 @@ const THROUGH = Float32Array.from({ length: STEPS }, (_, i) => {
 // How bright each thread is, by chance, but the same on every visit.
 const THREADS = Float32Array.from({ length: ACROSS * ALONG * 4 }, ((seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(94));
 
-export function mountCurtain({ canvas, words, room }) {
-	const panel = canvas.parentElement, rings = createRings();
+// words: which of the panel's words and icons there are, see home-streaks/words.js.
+export function mountCurtain({ canvas, words, room, ink }) {
+	const panel = canvas.parentElement, rings = createRings(), letters = createWords({ panel, ...words });
 	let clock = 11, since = 0, size = null;
 
 	function fit(width, height) {
-		const end = words.offsetTop + words.offsetHeight, flat = Math.min(width * 0.05, 24), base = height - YEAR - flat * 1.3;
-		size = { width, height, base, rise: base - end, flat };
+		const flat = Math.min(width * 0.05, 24), base = height - YEAR - flat * 1.3;
+		size = { width, height, base, rise: base, flat };
 	}
 	// The values for the picture, elapsed seconds later.
 	function step(elapsed) {
@@ -95,7 +97,7 @@ export function mountCurtain({ canvas, words, room }) {
 		return { uBase: size.base, uRise: size.rise, uFlat: size.flat, uShown: 1 - (1 - Math.min(since / 2.4, 1)) ** 3 };
 	}
 	const picture = keepPicture({
-		canvas, shader: LIGHT, room, fit, step, watch: words, still: 9,
+		canvas, shader: LIGHT, room, ink, words: letters.edges, fit, step, watch: panel.querySelector(words.blocks), still: 9,
 		tables: {
 			uRows: { width: ROWS, height: LINES, values: () => rings.table(clock, size) },
 			uThrough: { width: STEPS, height: 1, values: () => THROUGH, once: true },

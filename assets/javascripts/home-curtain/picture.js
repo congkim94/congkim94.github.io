@@ -6,6 +6,7 @@
 const DOTS = [1.1, 0.8, 0.55], FINEST = 3;
 const GRAIN = [0.062, 0.092], ON_PHONE = 0.8, COARSE = 0.26; // as strong and as coarse as in home-flame/scene.js
 const TOO_SLOW = 24; // frames a second
+const READABLE = "4.9"; // to 1, the contrast of the words with the light behind them. A little over 4.5, for the grain
 const phone = window.matchMedia("(max-width: 549px)"); // as in the stylesheet
 const motionOk = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -36,18 +37,41 @@ ${CHANCE}void main() {
 	color = vec4(0.5 + 0.5 * 0.60 * grain / (1.0 + 2.0 * near * near), 0.0, 0.0, 1.0);
 }`;
 
-// The light on the panel, with the glow that bright light has around it, and the grain.
-const FINISH = `#version 300 es
+// The light on the panel, with the glow that bright light has around it. It also comes out behind the words, but
+// close to the letters only as bright as lets them be read.
+const MIX = `#version 300 es
 precision highp float;
-uniform highp sampler2D uPicture, uGrains;
-uniform vec2 uGrain; // GRAIN
-uniform vec3 uRoom;
+uniform highp sampler2D uPicture;
+uniform sampler2D uWords; // the letters with a soft edge around them, in red
+uniform vec3 uRoom, uInk;
 in vec2 vUv;
 out vec4 color;
+vec3 linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 screen(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+float brightness(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); } // to the eye, as contrast is measured
 void main() {
 	vec3 light = texture(uPicture, vUv).rgb;
 	light += 0.22 * textureLod(uPicture, vUv, 3.0).rgb + 0.20 * textureLod(uPicture, vUv, 5.0).rgb;
 	vec3 c = 1.0 - (1.0 - uRoom) * exp(-light * 1.15);
+	float near = texture(uWords, vec2(vUv.x, 1.0 - vUv.y)).r;
+	if (near > 0.0) {
+		vec3 calm = linear(c);
+		float most = (brightness(linear(uInk)) + 0.05) / ${READABLE} - 0.05, knee = most * 0.6, much = brightness(calm);
+		if (much > knee) calm *= (knee + (most - knee) * (1.0 - exp((knee - much) / (most - knee)))) / much;
+		c = mix(c, screen(calm), smoothstep(0.0, 1.0, near));
+	}
+	color = vec4(c, 1.0);
+}`;
+
+// The grain on top. It is strongest in the middle tones.
+const FINISH = `#version 300 es
+precision highp float;
+uniform highp sampler2D uMixed, uGrains;
+uniform vec2 uGrain; // GRAIN
+in vec2 vUv;
+out vec4 color;
+void main() {
+	vec3 c = texture(uMixed, vUv).rgb;
 	float grain = texelFetch(uGrains, ivec2(gl_FragCoord.xy), 0).r * 2.0 - 1.0, tone = dot(c, vec3(0.3, 0.59, 0.11));
 	c += grain * mix(uGrain.x, uGrain.y, smoothstep(0.02, 0.35, tone) * smoothstep(1.15, 0.45, tone));
 	color = vec4(clamp(c, 0.0, 1.0), 1.0);
@@ -77,21 +101,23 @@ function put(gl, { made, at }, values) {
 	for (const [name, value] of Object.entries(values)) if (at[name]) gl[how[at[name][1]]](at[name][0], value);
 }
 
-// shader: gives the light at each place, above 0. room: the color of the panel, from 0 to 1.
+// shader: gives the light at each place, above 0. room and ink: the colors of the panel and its words, from 0 to 1.
+// words: gives a picture of the letters with a soft edge around them, in red.
 // fit(width, height): the sizes it needs, whenever the panel has a new one. step(elapsed): the values of its
 // uniforms. tables: numbers for it, by the name of the uniform, one or four in each place. watch: what else can
 // change those sizes. still: the second it stands at where nothing should move.
-export function keepPicture({ canvas, shader, room, fit, step, tables, watch, still }) {
+export function keepPicture({ canvas, shader, room, ink, words, fit, step, tables, watch, still }) {
 	const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
 	if (!gl || !gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) return null;
 	const root = document.documentElement, panel = canvas.parentElement;
-	let glow, finish, specks, picture, grains, frame;
-	// Each texture stays in a place of its own: the picture in 0, the grain in 1, and the tables from 2 on.
+	let glow, blend, finish, specks, picture, grains, mixed, frame;
+	// Each texture stays in a place of its own: the picture in 0, the grain in 1, the light on the panel in 2, the
+	// letters in 3, and the tables from 4 on.
 	function build() {
 		gl.getExtension("EXT_color_buffer_float");
 		gl.getExtension("EXT_color_buffer_half_float");
 		gl.bindVertexArray(gl.createVertexArray());
-		[picture, grains] = [gl.LINEAR_MIPMAP_NEAREST, gl.LINEAR, ...Object.keys(tables).map(() => gl.LINEAR)].map((smooth, place) => {
+		[picture, grains, mixed] = [gl.LINEAR_MIPMAP_NEAREST, ...Array(3 + Object.keys(tables).length).fill(gl.LINEAR)].map((smooth, place) => {
 			const made = gl.createTexture();
 			gl.activeTexture(gl.TEXTURE0 + place);
 			gl.bindTexture(gl.TEXTURE_2D, made);
@@ -99,14 +125,14 @@ export function keepPicture({ canvas, shader, room, fit, step, tables, watch, st
 			return made;
 		});
 		frame = gl.createFramebuffer();
-		[glow, finish, specks] = [shader, FINISH, SPECKS].map((one) => program(gl, one));
+		[glow, blend, finish, specks] = [shader, MIX, FINISH, SPECKS].map((one) => program(gl, one));
 		fill(true);
 	}
 	function fill(all) {
 		Object.values(tables).forEach(({ width, height, values, once }, i) => {
 			if (!!once !== all) return;
 			const four = height > 1;
-			gl.activeTexture(gl.TEXTURE2 + i);
+			gl.activeTexture(gl.TEXTURE4 + i);
 			gl.texImage2D(gl.TEXTURE_2D, 0, four ? gl.RGBA16F : gl.R16F, width, height, 0, four ? gl.RGBA : gl.RED, gl.FLOAT, values());
 		});
 	}
@@ -135,20 +161,30 @@ export function keepPicture({ canvas, shader, room, fit, step, tables, watch, st
 		size = { width, height, picture: [width, height].map((one) => Math.ceil(one * Math.min(dots, DOTS[less]))) };
 		gl.activeTexture(gl.TEXTURE0);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, ...size.picture, 0, gl.RGBA, gl.HALF_FLOAT, null);
+		gl.activeTexture(gl.TEXTURE2);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB10_A2, ...size.picture, 0, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV, null); // ten bits, or slow fades show steps
+		read();
 		fit(width, height);
 		draw(0);
+	}
+	function read() {
+		gl.activeTexture(gl.TEXTURE3);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, words());
 	}
 	function draw(elapsed) {
 		if (!size) return;
 		const values = step(elapsed);
 		fill(false);
 		drawOn(picture, ...size.picture);
-		put(gl, glow, { uSize: [size.width, size.height], ...values, ...Object.fromEntries(Object.keys(tables).map((name, i) => [name, 2 + i])) });
+		put(gl, glow, { uSize: [size.width, size.height], ...values, ...Object.fromEntries(Object.keys(tables).map((name, i) => [name, 4 + i])) });
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		gl.activeTexture(gl.TEXTURE0);
 		gl.generateMipmap(gl.TEXTURE_2D);
+		drawOn(mixed, ...size.picture);
+		put(gl, blend, { uPicture: 0, uWords: 3, uRoom: room, uInk: ink });
+		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		drawOn(null, canvas.width, canvas.height);
-		put(gl, finish, { uPicture: 0, uGrains: 1, uRoom: room, uGrain: GRAIN.map((one) => one * (phone.matches ? ON_PHONE : 1)) });
+		put(gl, finish, { uMixed: 2, uGrains: 1, uGrain: GRAIN.map((one) => one * (phone.matches ? ON_PHONE : 1)) });
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 	}
 	// Does it keep up? If not twice in a row it is drawn with fewer dots, and at last it stands still.
@@ -184,6 +220,10 @@ export function keepPicture({ canvas, shader, room, fit, step, tables, watch, st
 	const resized = new ResizeObserver(measure);
 	resized.observe(panel);
 	resized.observe(watch);
+	// The letters slide into place when the page opens, and change when their font comes in.
+	const again = () => { if (size) { read(); if (!raf) draw(0); } };
+	panel.addEventListener("transitionend", again);
+	document.fonts?.ready.then(again);
 	new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); }).observe(canvas);
 	document.addEventListener("visibilitychange", run);
 	let was = covered();

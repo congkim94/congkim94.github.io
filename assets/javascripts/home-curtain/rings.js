@@ -1,11 +1,11 @@
 // The rings of light, and the hand in what rises from them. All of it is the same across a row of the picture, so
 // it is worked out here once for each row: what the rings were like when the light that is there now left them.
-export const RINGS = 5, DROPS = 3; // that open by themselves, as many as can be seen at once, and that a press leaves
+export const RINGS = 6, DROPS = 3; // that open by themselves, as many as can be seen at once, and that a press leaves
 export const ROWS = 256, LINES = (RINGS + DROPS) * 2 + 1; // of the table: two lines for each ring, and one for the hand
-const RISES = 3.2; // seconds from the rings to the words
+const RISES = 4.4; // seconds from the rings to the top of the panel
 const LIFTS = 0.56; // below 1 it sets out slowly and gets faster on its way
-const PACE = [1.13, 1.0, 0.89]; // how much of that red, green and blue take
-const EVERY = 3.2, UNEVEN = 1.9; // seconds between two rings, and by how much that differs
+const PACE = [1.08, 1.0, 0.93]; // how much of that red, green and blue take
+const EVERY = 3.5, UNEVEN = 2.0; // seconds between two rings, and by how much that differs
 const LASTS = 12; // seconds after which nothing of a drop is left
 const OFTEN = 0.07, TRAIL = 38; // seconds between the places that are kept of the hand, and how many
 
@@ -15,7 +15,7 @@ const chance = (i, k) => { const x = sin(i * 127.1 + k * 311.7) * 43758.5453; re
 
 // A ring opens from the middle, fast at first and then slower and slower, and dies down as it gets wide. age: seconds
 const wide = (age, most) => (age <= 0 ? 0 : most * (1 - exp(-age / 2.0)) + 0.03 * age);
-const bright = (age) => smooth(0.05, 1.4, age) * (1 - smooth(2.2, 8.2, age));
+const bright = (age) => smooth(0.05, 1.4, age) * (1 - smooth(1.6, 6.6, age));
 
 export function createRings() {
 	const table = new Float32Array(ROWS * LINES * 4);
@@ -45,7 +45,7 @@ export function createRings() {
 			const all = Array.from({ length: RINGS }, (_, k) => {
 				const i = latest - k;
 				return { age: clock - (i + chance(i, 1) * UNEVEN / EVERY) * EVERY, most: 0.58 + 0.62 * chance(i, 2), strong: 0.55 + 0.6 * chance(i, 3), x: 0, own: ((i % 60) + 60) % 60 };
-			}).concat(drops.map((one) => ({ ...one, most: 0.66, strong: 1.5 })));
+			}).concat(drops.map((one) => ({ ...one, most: 0.66, strong: 1.15 })));
 
 			for (let row = 0; row < ROWS; row++) {
 				const y = ((row + 0.5) / ROWS) * height, up = max(base - y, 0) / rise, since = RISES * up ** LIFTS;
