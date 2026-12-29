@@ -3,7 +3,7 @@ import sys, json, numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 src, out, js = sys.argv[1:4]
-NAMES = "ball racket macbook pixel boot passport aer suitcase cap roller bike manta tabi sony shirt".split()
+NAMES = "ball racket macbook pixel boot passport aer suitcase cap roller bike manta tabi sony shirt bomber".split()
 rows = []
 for name in NAMES:
     im = Image.open(f"{src}/{name}.png").convert("RGBA"); im = im.crop(im.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox())

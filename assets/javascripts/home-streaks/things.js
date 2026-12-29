@@ -1,6 +1,6 @@
 // The things that fall out of a tear. Each comes out as light, takes its own colors, and drops to the foot of
 // the panel, where they pile up. They are pictures (models/streaks), and circles when they bump into each other.
-import { shapes } from "./shapes.js?v=6";
+import { shapes } from "./shapes.js?v=7";
 import { createCloth } from "./cloth.js?v=4";
 
 // How long the longer side is, px, and how much each jumps. The first is what the hint lets out. The last number
@@ -9,13 +9,14 @@ import { createCloth } from "./cloth.js?v=4";
 const THINGS = [
 	["ball", 29, 0.66], ["passport", 54, 0.16], ["racket", 204, 0.22], ["cap", 86, 0.1, false, 2.4], ["macbook", 128, 0.1], ["ball", 29, 0.66],
 	["boot", 98, 0.12], ["roller", 98, 0.3], ["manta", 88, 0.1, false, 2.4], ["bike", 204, 0.18], ["tabi", 100, 0.14], ["pixel", 60, 0.14], ["aer", 122, 0.08],
-	["boot", 98, 0.12, true], ["sony", 108, 0.12], ["suitcase", 152, 0.12], ["tabi", 100, 0.14, true], ["ball", 29, 0.66],
+	["boot", 98, 0.12, true], ["bomber", 188, 0.05, false, 2.4], ["sony", 108, 0.12], ["suitcase", 152, 0.12], ["tabi", 100, 0.14, true], ["ball", 29, 0.66],
 ];
 // How far each gives way when it hits something, before it springs back. What isn't here is hard, or soft all through:
 const GIVES = { ball: 0.14, aer: 0.085, tabi: 0.06, boot: 0.055, roller: 0.03 };
 // see cloth.js. The sleeves of the shirt come off its sides, and the brim of the cap is stiffer than the rest.
 const SOFT = {
 	shirt: { cells: [14, 20], flat: 0.76, limp: 1, spans: 110, seams: [[0.146, 0.105, 0.47], [0.872, 0.9, 0.43]] },
+	bomber: { cells: [16, 13], flat: 0.82, limp: 0.25, spans: 110, firm: () => 0.03 },
 	cap: { cells: [10, 7], flat: 0.84, limp: 0.1, firm: (u, v) => (u > 0.5 && v > 0.55 ? 0.24 : 0.075) },
 	manta: { cells: [12, 7], flat: 0.8, limp: 0.15, firm: () => 0.055 },
 };
@@ -41,7 +42,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 
 	const load = () => Promise.all([...new Set(THINGS.map(([name]) => name))].map((name) => {
 		const picture = new Image();
-		picture.src = `/assets/images/streaks/${name}.webp?v=6`;
+		picture.src = `/assets/images/streaks/${name}.webp?v=7`;
 		return picture.decode().then(() => { pictures[name] = { picture, shade: soft(picture), lit: {} }; }, () => {});
 	}));
 	// Only its outline, in one color. And a soft one, for the shadow: that of the picture, which itself is out of sight.
