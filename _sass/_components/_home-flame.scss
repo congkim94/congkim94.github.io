@@ -51,10 +51,10 @@ body.home-split {
 		}
 	}
 
-	// Of curtain.html: light that pours down from the top edge of the panel, and gets weaker on its way to the name
-	// and the words at its foot. This one stands still, for where it can't be drawn.
+	// Of curtain.html: light that pours down from the top edge of the panel, and gets weaker on its way to the
+	// words at its foot. This one stands still, for where it can't be drawn.
 	.home-split__panel.home-split__panel--curtain {
-		gap: 14px;
+		gap: 0;
 		padding-bottom: 20px;
 		background:
 			radial-gradient(46% 14px at 50% 0, color-mix(in srgb, var(--flame-gold) 70%, transparent), transparent),
@@ -72,12 +72,8 @@ body.home-split {
 			padding-bottom: 12px;
 		}
 
-		.home-split__bar {
-			margin-top: auto;
-		}
-
 		.home-split__copy {
-			margin-top: 0;
+			margin-top: auto;
 		}
 
 		.home-split__foot {
