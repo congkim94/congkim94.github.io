@@ -11,6 +11,9 @@
 		opacity: 0;
 	}
 </style>
+{% unless include.streaks %}<link rel="modulepreload" href="/assets/javascripts/home-split-flame.js?v=4">
+<link rel="modulepreload" href="/assets/javascripts/home-flame/scene.js?v=4">
+<link rel="modulepreload" href="/assets/javascripts/home-flame/flame.js?v=4">{% endunless %}
 <div class="home-split">
 	<aside class="home-split__rail">
 		<div class="home-split__panel{% if include.streaks %} home-split__panel--plain{% endif %}">
@@ -67,7 +70,7 @@
 			});
 		})();
 	</script>
-	{% if include.streaks %}<script type="module" src="/assets/javascripts/home-split-streaks.js?v=13"></script>{% else %}<script type="module" src="/assets/javascripts/home-split-flame.js?v=3"></script>{% endif %}
+	{% if include.streaks %}<script type="module" src="/assets/javascripts/home-split-streaks.js?v=13"></script>{% else %}<script type="module" src="/assets/javascripts/home-split-flame.js?v=4" onerror="document.querySelector('.home-split__panel').classList.add('is-still')"></script>{% endif %}
 	<div class="home-split__work">
 		<section id="my-work" class="work-v2" aria-label="Selected work">
 			{% include home-v2/grid.html %}

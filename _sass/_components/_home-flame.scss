@@ -1,11 +1,19 @@
-// The flame in the panel of the home page (home-split-flame.js). The panel has a still one of its own for
-// where it can't be drawn. The colors are in _themes.scss.
+// The flame in the panel of the home page (home-split-flame.js). The panel is plain until
+// it is there, and has a still one of its own for where it can't be drawn. The colors are in _themes.scss.
 body.home-split {
 	.home-split__panel {
 		--day-ink: var(--flame-ink);
 		border: 0;
-		background: radial-gradient(95% 48% at -6% 92%, var(--flame-white) 4%, var(--flame-gold) 26%, var(--flame-hot) 56%, var(--flame-smoke) 82%, transparent), var(--flame-room);
+		background: var(--flame-room);
 		touch-action: pan-y pinch-zoom; // a finger that goes across leads the flame
+
+		&.is-still::before {
+			content: "";
+			position: absolute;
+			inset: 0;
+			background: radial-gradient(95% 48% at -6% 92%, var(--flame-white) 4%, var(--flame-gold) 26%, var(--flame-hot) 56%, var(--flame-smoke) 82%, transparent);
+			animation: home-flame-still 820ms ease-out both;
+		}
 	}
 
 	// On a phone the panel fills the screen but for the first project, which shows 68px of its card
@@ -14,7 +22,10 @@ body.home-split {
 		.home-split__panel {
 			min-height: #{"min(100vh - 112px, 740px)"};
 			min-height: #{"min(100svh - 112px, 740px)"};
-			background: radial-gradient(64% 45% at -8% 98%, var(--flame-white) 4%, var(--flame-gold) 26%, var(--flame-hot) 56%, var(--flame-smoke) 82%, transparent), var(--flame-room);
+
+			&.is-still::before {
+				background: radial-gradient(64% 45% at -8% 98%, var(--flame-white) 4%, var(--flame-gold) 26%, var(--flame-hot) 56%, var(--flame-smoke) 82%, transparent);
+			}
 		}
 
 		.home-split__copy {
@@ -68,10 +79,17 @@ body.home-split {
 			background: none;
 		}
 
+		.home-split__panel.is-still::before,
 		.home-split__shader,
 		.home-split__things,
 		.theme-switch {
 			display: none;
 		}
+	}
+}
+
+@keyframes home-flame-still {
+	from {
+		opacity: 0;
 	}
 }
