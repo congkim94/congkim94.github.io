@@ -1,6 +1,6 @@
 // The panel of streaks.html: plain, until someone presses it and tears it open. In the colors of the theme.
 // When the page opens a small tear shows that it can be done.
-import { mountStreaks, parts } from "./home-streaks/scene.js?v=8";
+import { mountStreaks, parts } from "./home-streaks/scene.js?v=9";
 
 const panel = document.querySelector(".home-split__panel"), canvas = panel.querySelector(".home-split__shader"), words = panel.querySelector(".home-split__copy");
 // The flame of Cocoa grows darker where it is hotter, which would look like a burn here.

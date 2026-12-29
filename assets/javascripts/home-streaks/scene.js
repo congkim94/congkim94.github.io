@@ -1,7 +1,7 @@
 // Draws the panel of the home page as a plain surface with light behind it. Where it is pulled it tears
 // (pull.js), and the light comes out. Nothing is drawn while it is whole.
 import { createPull, MOST, POINTS, APART, PART, STAYS } from "./pull.js?v=6";
-import { createWords } from "./words.js?v=2";
+import { createWords } from "./words.js?v=3";
 
 export const parts = ["room", "smoke", "haze", "hot", "gold", "white", "ink"]; // --flame-… of the theme: darker to hotter, then the words
 // The light is a little out of focus, so it is drawn with fewer dots than the screen has, and with fewer
@@ -9,7 +9,7 @@ export const parts = ["room", "smoke", "haze", "hot", "gold", "white", "ink"]; /
 const DOTS = [1.5, 1, 0.7], FINEST = 3;
 const GRAIN = [0.062, 0.092], ON_PHONE = 0.8, COARSE = 0.26;
 const TOO_SLOW = 24; // frames a second
-const NEAR = 45; // px from the letters, where a tear begins to push them aside
+const NEAR = 66; // px from the letters, where a tear begins to push them aside
 const PUSH = 12; // px that the surface is pushed aside, at most
 const READABLE = "4.9"; // to 1, the contrast of the words with the light behind them. A little over 4.5, for the grain
 const phone = window.matchMedia("(max-width: 549px)"); // as in the stylesheet
@@ -123,8 +123,8 @@ void place(vec2 off, int one, int near, float t, float x, float most, int count,
 	shade -= (1.0 - hole) * (1.0 - folded) * (1.0 - opened) * 0.26 * lifted * exp(-max(past, 0.0) / 2.4);
 	opened = max(opened, hole);
 	// Its two sides come apart by as much as it opens, and less and less further away.
-	float yields = max(1.0 - max(d, 0.0) / 34.0, 0.0);
-	push += off / max(away, 0.001) * gap * yields * yields;
+	float yields = max(1.0 - max(d, 0.0) / 60.0, 0.0);
+	push += off / max(away, 0.001) * gap * 0.8 * yields * yields;
 	gone = max(gone, smoothstep(0.6, -0.6, past) * smoothstep(0.0, 0.06, body)); // in the opening, and under the lip
 
 	// The light in the opening is too much for the eye, and spills over its edges.
@@ -140,7 +140,7 @@ void tear(vec2 px, int one, inout vec3 light, inout float shade, inout vec2 back
 	vec4 about = uTears[one * 2], sizes = uTears[one * 2 + 1];
 	int which = int(about.z), count = int(about.w), nearest = 1, other = 1;
 	if (count < 2) return;
-	float most = clamp(1.2 + sizes.z * 0.010, 1.6, 4.2), reach = min(sizes.z, 300.0), furthest = max(reach * 0.36 + 44.0, 60.0); // as far as shaft() goes
+	float most = clamp(1.2 + sizes.z * 0.010, 1.6, 4.2), reach = min(sizes.z, 300.0), furthest = max(reach * 0.36 + 44.0, 64.0); // as far as shaft() goes
 
 	// Along all of it: the nearest place, the nearest one on another stretch of it, which may cross here, and where the light goes through on its way here. The lamp behind the
 	// surface is at about.xy.
@@ -155,7 +155,7 @@ void tear(vec2 px, int one, inout vec3 light, inout float shade, inout vec2 back
 		vec4 circle = point(one + ${MOST}, part), a = point(one, part * ${PART}), b;
 		// Nothing of it comes this far, or only its light does, and that goes by.
 		float apart = distance(px, circle.xy) - circle.z;
-		if (apart > furthest || (apart > 40.0 && abs(turned(view, circle.xy - about.xy)) > circle.z)) continue;
+		if (apart > furthest || (apart > 64.0 && abs(turned(view, circle.xy - about.xy)) > circle.z)) continue;
 		float at = sizes.x + float(part) * ${PART * APART}.0, before = turned(view, a.xy - about.xy);
 		for (int i = part * ${PART} + 1; i <= min((part + 1) * ${PART}, count - 1); i++) {
 			b = point(one, i);
@@ -181,8 +181,8 @@ void tear(vec2 px, int one, inout vec3 light, inout float shade, inout vec2 back
 		}
 	}
 	light += shafts;
-	if (best < 1600.0) place(off, one, nearest, t, x, most, count, which, light, shade, back, opened, gone, push);
-	if (bestOther < 1600.0) place(offOther, one, other, tOther, xOther, most, count, which, light, shade, back, opened, gone, push);
+	if (best < 4096.0) place(off, one, nearest, t, x, most, count, which, light, shade, back, opened, gone, push);
+	if (bestOther < 4096.0) place(offOther, one, other, tOther, xOther, most, count, which, light, shade, back, opened, gone, push);
 	shade -= (1.0 - opened) * (1.0 - back.x) * 0.56 * min(shadow, 1.0);
 }
 void main() {

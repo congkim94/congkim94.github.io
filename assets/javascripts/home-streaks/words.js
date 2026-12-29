@@ -13,21 +13,43 @@ export function createWords({ panel, blocks, icons, still }) {
 		return [one, picture];
 	}));
 
-	// Every word where it is on the page, with its font.
-	function words(edge) {
+	// Every line of the words where it is on the page, with its font. A whole line at once, so the spaces in it are
+	// those of the font: Safari only tells to the px where a word is, which would eat into them.
+	function lines(edge) {
 		const all = [], range = document.createRange();
 		for (const block of find(blocks)) for (const texts = document.createTreeWalker(block, NodeFilter.SHOW_TEXT); texts.nextNode();) {
-			const text = texts.currentNode, { fontStyle, fontWeight, fontSize, fontFamily, color } = getComputedStyle(text.parentElement);
+			const text = texts.currentNode, parent = text.parentElement;
+			const { fontStyle, fontWeight, fontSize, fontFamily, color } = getComputedStyle(parent);
 			soft.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
 			const { font } = soft, { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = soft.measureText("x");
+			const place = (from, to) => { range.setStart(text, from); range.setEnd(text, to); return box(range, edge); };
+			const found = [];
 			for (const { index, 0: word } of text.data.matchAll(/\S+/g)) {
-				range.setStart(text, index);
-				range.setEnd(text, index + word.length);
-				const { x, y, width, height } = box(range, edge);
-				if (width) all.push({ word, font, color, x, y: y + (height + up - down) / 2 });
+				const { y, height } = place(index, index + word.length), last = found[found.length - 1];
+				if (last && Math.abs(last.y - y) < height / 2) last.to = index + word.length;
+				else found.push({ y, from: index, to: index + word.length });
+			}
+			const own = box(parent, edge);
+			for (const { from, to } of found) {
+				const { x, y, width, height } = place(from, to), line = text.data.slice(from, to).replace(/\s+/g, " ");
+				if (!width) continue;
+				const drawn = soft.measureText(line).width;
+				all.push({
+					line, font, color, y: y + (height + up - down) / 2,
+					x: Math.abs(x - own.x) < 1.5 ? own.x : x, // the element's own edge is exact
+					fit: Math.abs(drawn - width) > 2 ? width / drawn : 1, // where the letters come out wider or narrower than on the page
+				});
 			}
 		}
 		return all;
+	}
+	// Draws it with how: fillText or strokeText.
+	function write(pen, how, { line, x, y, fit }) {
+		pen.save();
+		pen.translate(x, y);
+		pen.scale(fit, 1);
+		pen[how](line, 0, 0);
+		pen.restore();
 	}
 	function start(pen, width, height) {
 		Object.assign(pen.canvas, { width, height }); // which also wipes it
@@ -37,16 +59,16 @@ export function createWords({ panel, blocks, icons, still }) {
 		// The soft edges, one dot to a px, in red.
 		edges() {
 			const { width, height } = panel.getBoundingClientRect(), edge = start(soft, Math.ceil(width), Math.ceil(height));
-			const all = words(edge), boxes = find(`${icons}, ${still}`).map((one) => box(one, edge));
+			const all = lines(edge), boxes = find(`${icons}, ${still}`).map((one) => box(one, edge));
 			soft.lineJoin = "round";
 			// From far to near and faint to full, for all of them at once: where they meet, the nearest counts.
 			for (let wide = EDGE; wide >= FULL; wide -= 1) {
 				soft.fillStyle = soft.strokeStyle = `rgb(${Math.round((255 * (EDGE + 1 - wide)) / (EDGE + 1 - FULL))} 0 0)`;
 				for (const { x, y, width: w, height: h } of boxes) soft.fillRect(x - wide, y - wide, w + wide * 2, h + wide * 2);
 				soft.lineWidth = wide * 2;
-				for (const { word, font, x, y } of all) {
-					if (soft.font !== font) soft.font = font;
-					soft.strokeText(word, x, y);
+				for (const one of all) {
+					if (soft.font !== one.font) soft.font = one.font;
+					write(soft, "strokeText", one);
 				}
 			}
 			return soft.canvas;
@@ -55,9 +77,9 @@ export function createWords({ panel, blocks, icons, still }) {
 		letters(width, height, dots) {
 			const edge = start(sharp, width, height);
 			sharp.scale(dots, dots);
-			for (const { word, font, color, x, y } of words(edge)) {
-				Object.assign(sharp, { font, fillStyle: color });
-				sharp.fillText(word, x, Math.round(y)); // as the browser does, or they jump
+			for (const one of lines(edge)) {
+				Object.assign(sharp, { font: one.font, fillStyle: one.color });
+				write(sharp, "fillText", { ...one, y: Math.round(one.y) }); // as the browser does, or they jump
 			}
 			for (const [one, picture] of pictures) {
 				const { x, y, width: w, height: h } = box(one, edge);
