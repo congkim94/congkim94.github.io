@@ -1,4 +1,4 @@
-// Rings of light at the top of the panel, seen almost from their side. They open from the middle one after the
+// Rings of light around the top edge of the panel, seen almost from their side, so only their near half shows. They open from the middle one after the
 // other, and light pours down from them in fine threads. It takes seconds on its way, so further on it still has
 // the shape a ring had before. Red is slowest and blue fastest, which parts the colors. A hand in it draws the
 // threads together, and where they are close they are bright. That goes on along with the light and loosens again.
@@ -10,7 +10,6 @@ import { createWords } from "../home-streaks/words.js?v=3";
 const LOW = -4, HIGH = 28, STEPS = 512; // of the table for through()
 const ACROSS = 1024, ALONG = 80; // of the one for the threads
 const WAY = 1; // 1: down from the top of the panel, -1: up from its foot
-const BESIDE = 40; // px between the rings and that edge, where the name is
 
 const LIGHT = `#version 300 es
 precision highp float;
@@ -87,8 +86,7 @@ export function mountCurtain({ canvas, words, room, ink }) {
 	let clock = 11, since = 0, size = null;
 
 	function fit(width, height) {
-		const flat = Math.min(width * 0.05, 24), edge = BESIDE + flat * 1.25;
-		size = { width, height, base: WAY > 0 ? edge : height - edge, reach: height - edge, flat, way: WAY };
+		size = { width, height, base: WAY > 0 ? 0 : height, reach: height, flat: Math.min(width * 0.05, 24), way: WAY };
 	}
 	// The values for the picture, elapsed seconds later.
 	function step(elapsed) {

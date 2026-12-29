@@ -51,13 +51,14 @@ body.home-split {
 		}
 	}
 
-	// Of curtain.html: light that pours down from a ring under the name, and gets weaker on its way to the words at
-	// the foot of the panel. This one stands still, for where it can't be drawn.
+	// Of curtain.html: light that pours down from the top edge of the panel, and gets weaker on its way to the name
+	// and the words at its foot. This one stands still, for where it can't be drawn.
 	.home-split__panel.home-split__panel--curtain {
-		--ring: 70px;
+		gap: 14px;
+		padding-bottom: 20px;
 		background:
-			radial-gradient(46% 14px at 50% var(--ring), color-mix(in srgb, var(--flame-gold) 70%, transparent), transparent),
-			radial-gradient(50% 66% at 50% 0, color-mix(in srgb, var(--flame-hot) 55%, transparent), color-mix(in srgb, var(--flame-smoke) 45%, transparent) 45%, transparent) 0 100% / 100% calc(100% - var(--ring)) no-repeat,
+			radial-gradient(46% 14px at 50% 0, color-mix(in srgb, var(--flame-gold) 70%, transparent), transparent),
+			radial-gradient(50% 66% at 50% 0, color-mix(in srgb, var(--flame-hot) 55%, transparent), color-mix(in srgb, var(--flame-smoke) 45%, transparent) 45%, transparent),
 			var(--flame-room);
 
 		// Beside the projects the panel is as tall as the window, and the light takes what the words leave. Above
@@ -66,19 +67,17 @@ body.home-split {
 			min-height: 680px;
 		}
 
+		@include phone {
+			padding-top: 180px;
+			padding-bottom: 12px;
+		}
+
 		.home-split__bar {
-			@include phone {
-				margin-bottom: 110px;
-			}
+			margin-top: auto;
 		}
 
 		.home-split__copy {
-			margin-top: auto;
-			margin-bottom: 8px; // as far from the edge below as from the one beside it
-
-			@include phone {
-				margin-bottom: 0;
-			}
+			margin-top: 0;
 		}
 
 		.home-split__foot {
