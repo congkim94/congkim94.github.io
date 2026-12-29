@@ -1,11 +1,12 @@
 // A piece of cloth: a net of points that can't be stretched, but folds as it likes. It ripples on its way down,
 // and where it lands it crumples and hangs over what is under it. The picture is drawn on it, and the folds shaded.
 // What is sewn or padded is made of it too, and remembers its shape: it slumps, and only so far.
+import { drape } from "./drape.js?v=1";
+
 const TIMES = 8; // how often everything is put right in a step
 const DEEP = 20; // px, to the front and back
 const SKIN = 1.5; // px between it and what it lies on
-const SOFT = 5; // px of the light and dark on the folds
-const PAD = 40;
+const PAD = 4; // px around it
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
 
@@ -59,7 +60,7 @@ export function createCloth({ picture, width, height, cells: [ACROSS, DOWN], fla
 	const inner = nodes.filter(({ i, j }) => (seams ? i > 3 && i < ACROSS - 3 && j > 2 && j < DOWN - 3 && i % 2 === 0 && j % 2 === 1 : i > 0 && i < ACROSS && j > 0 && j < DOWN));
 	const beside = height / DOWN;
 
-	const canvas = document.createElement("canvas"), paint = canvas.getContext("2d"), folds = document.createElement("canvas"), shade = folds.getContext("2d");
+	const canvas = document.createElement("canvas");
 	let age = 0, lain = 0, landed = 0, box = null, drawnAt = 0;
 
 	// Only the circles that are anywhere near it, as x, y, radius and whether they are under it.
@@ -99,7 +100,7 @@ export function createCloth({ picture, width, height, cells: [ACROSS, DOWN], fla
 				const dx = one.x - cx, dy = one.y - cy, square = dx * dx + dy * dy;
 				if (square >= r * r) continue;
 				const far = Math.sqrt(square) || 1e-6, deep = r - far;
-				if (!under) { one.y += Math.min(deep, 6) * (firm ? 0.14 : 0.05); continue; } // something on top of it only makes a dent
+				if (!under) { one.y += Math.min(deep, firm ? 2.5 : 6) * 0.05; continue; } // something on top of it only makes a dent
 				one.x += (dx / far) * deep; one.y += (dy / far) * deep;
 				hit = true;
 			}
@@ -154,45 +155,8 @@ export function createCloth({ picture, width, height, cells: [ACROSS, DOWN], fla
 				drawnAt = dots;
 				const xs = nodes.map((one) => one.x), ys = nodes.map((one) => one.y);
 				box = [Math.floor(Math.min(...xs) - PAD), Math.floor(Math.min(...ys) - PAD)];
-				const w = Math.ceil(Math.max(...xs) + PAD - box[0]), h = Math.ceil(Math.max(...ys) + PAD - box[1]);
-				Object.assign(canvas, { width: Math.ceil(w * dots), height: Math.ceil(h * dots) });
-				Object.assign(folds, { width: Math.ceil(w / SOFT) + 1, height: Math.ceil(h / SOFT) + 1 });
-				const pw = picture.width, ph = picture.height;
-				const three = [];
-				for (const [a, b, c, d] of cells) for (const corners of [[a, b, c], [a, c, d]]) three.push(corners.map((one) => nodes[one]));
-				const deep = ([a, b, c]) => a.z + b.z + c.z;
-				three.sort((one, other) => deep(one) - deep(other));
-				for (const [a, b, c] of three) {
-					// A little larger than it is, or there would be gaps between them.
-					const mx = (a.x + b.x + c.x) / 3, my = (a.y + b.y + c.y) / 3;
-					const wide = (one) => { const dx = one.x - mx, dy = one.y - my, far = Math.hypot(dx, dy) || 1; return [one.x + (dx / far) * 0.9 - box[0], one.y + (dy / far) * 0.9 - box[1]]; };
-					const outline = (to) => { to.beginPath(); for (const one of [a, b, c]) to.lineTo(...wide(one)); to.closePath(); };
-					const ux = (b.u - a.u) * pw, uy = (b.v - a.v) * ph, vx = (c.u - a.u) * pw, vy = (c.v - a.v) * ph, det = ux * vy - vx * uy;
-					if (Math.abs(det) < 1e-6) continue;
-					const p = b.x - a.x, q = b.y - a.y, r = c.x - a.x, s = c.y - a.y;
-					const m = [(p * vy - r * uy) / det, (q * vy - s * uy) / det, (r * ux - p * vx) / det, (s * ux - q * vx) / det];
-					paint.save();
-					paint.setTransform(dots, 0, 0, dots, 0, 0);
-					outline(paint);
-					paint.clip();
-					paint.transform(...m, a.x - box[0] - m[0] * a.u * pw - m[2] * a.v * ph, a.y - box[1] - m[1] * a.u * pw - m[3] * a.v * ph);
-					paint.drawImage(picture, 0, 0);
-					paint.restore();
-					// The light comes from above on the left.
-					let nx = q * (c.z - a.z) - (b.z - a.z) * s, ny = (b.z - a.z) * r - p * (c.z - a.z), nz = p * s - q * r;
-					const size = Math.hypot(nx, ny, nz) || 1, way = nz < 0 ? -1 : 1;
-					nx *= way / size; ny *= way / size; nz *= way / size;
-					const light = -0.36 * nx - 0.62 * ny + 0.7 * nz - 0.7;
-					shade.setTransform(1 / SOFT, 0, 0, 1 / SOFT, 0.5, 0.5);
-					shade.globalCompositeOperation = "source-over";
-					shade.fillStyle = light < 0 ? `rgba(38, 30, 22, ${Math.min(-light * 0.46, 0.42)})` : `rgba(255, 252, 244, ${Math.min(light * 0.5, 0.35)})`;
-					outline(shade);
-					shade.fill();
-				}
-				paint.setTransform(1, 0, 0, 1, 0, 0);
-				paint.globalCompositeOperation = "source-atop";
-				paint.drawImage(folds, -0.5 * SOFT * dots, -0.5 * SOFT * dots, folds.width * SOFT * dots, folds.height * SOFT * dots);
-				paint.globalCompositeOperation = "source-over";
+				Object.assign(canvas, { width: Math.ceil((Math.max(...xs) + PAD - box[0]) * dots), height: Math.ceil((Math.max(...ys) + PAD - box[1]) * dots) });
+				drape({ nodes, cells, picture, onto: canvas, left: box[0], top: box[1], dots });
 			}
 			on.setTransform(1, 0, 0, 1, 0, 0);
 			on.globalAlpha = alpha;

@@ -8,7 +8,7 @@ def start():
     s.render.film_transparent=True; s.render.image_settings.file_format='PNG'; s.render.image_settings.color_mode='RGBA'
     s.view_settings.view_transform='AgX'; s.view_settings.look='AgX - Punchy'
     w=bpy.data.worlds.new('w'); s.world=w; w.use_nodes=True
-    w.node_tree.nodes['Background'].inputs[0].default_value=(1,.95,.88,1); w.node_tree.nodes['Background'].inputs[1].default_value=.55
+    w.node_tree.nodes['Background'].inputs[0].default_value=(.98,.985,1,1); w.node_tree.nodes['Background'].inputs[1].default_value=.55
 def srgb(h):
     h=h.lstrip('#'); c=[int(h[i:i+2],16)/255 for i in(0,2,4)]
     return tuple(x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4 for x in c)+(1,)
@@ -115,7 +115,7 @@ def shoot(name,key=1,pad=1.03,rim=1):
     def area(p,size,power,col):
         l=bpy.data.lights.new('l','AREA'); l.shape='RECTANGLE'; l.size=size[0]*R; l.size_y=size[1]*R; l.energy=power*R*R*key; l.color=col
         o=bpy.data.objects.new('l',l); bpy.context.collection.objects.link(o); o.location=c+Vector(p)*R; o.rotation_euler=(c-o.location).to_track_quat('-Z','Y').to_euler()
-    area((-.9,1.3,1.5),(1.3,.9),42,(1,.93,.84)); area((1.5,.1,.7),(.35,1.6),16*rim,(1,.88,.74)); area((-1.6,-.5,.5),(.3,1.4),7*rim,(.95,.96,1)); area((.2,1.5,-.7),(1.5,.4),18*rim,(1,.8,.58))
+    area((-.9,1.3,1.5),(1.3,.9),42,(1,.975,.94)); area((1.5,.1,.7),(.35,1.6),16*rim,(1,.95,.89)); area((-1.6,-.5,.5),(.3,1.4),7*rim,(.95,.96,1)); area((.2,1.5,-.7),(1.5,.4),18*rim,(1,.92,.83))
     s.render.filepath=f"{OUT}/{name}.png"; bpy.ops.render.render(write_still=True); print("DONE",name,s.render.resolution_x,s.render.resolution_y,"size",round(w,3),round(h,3))
 
 def sweep(name,pts,sec,m,closed=False,z=0):

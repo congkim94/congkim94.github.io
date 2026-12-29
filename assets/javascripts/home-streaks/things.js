@@ -1,7 +1,7 @@
 // The things that fall out of a tear. Each comes out as light, takes its own colors, and drops to the foot of
 // the panel, where they pile up. They are pictures (models/streaks), and circles when they bump into each other.
-import { shapes } from "./shapes.js?v=5";
-import { createCloth } from "./cloth.js?v=2";
+import { shapes } from "./shapes.js?v=6";
+import { createCloth } from "./cloth.js?v=3";
 
 // How long the longer side is, px, and how much each jumps. The first is what the hint lets out. The last number
 // is how much the air holds it up, for what is light and soft (cloth.js).
@@ -25,7 +25,7 @@ const FALLS = 1900, STEP = 1 / 120, TIMES = 8; // px/s², seconds, and how often
 const GRIP = 0.45, SINK = 1.2; // friction, and the px that they may lie in each other
 const COMES = 0.5, LEAVES = 0.35; // seconds
 const RESTS = 0.5, STAYS = 3.5; // one that went no further than so many px in so many seconds has come to rest
-const HIT = 80; // px/s. What hits harder than this wakes them all
+const HIT = 80; // px/s. What hits harder than this wakes what it hits
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
 const slow = (t) => 1 - (1 - clamp(t, 0, 1)) ** 3;
@@ -41,7 +41,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 	const load = () => Promise.all(Object.keys(shapes).map((name) => {
 		if (pictures[name]) return null;
 		const picture = new Image();
-		picture.src = `/assets/images/streaks/${name}.webp?v=5`;
+		picture.src = `/assets/images/streaks/${name}.webp?v=6`;
 		return picture.decode().then(() => { pictures[name] = { picture, shade: soft(picture), lit: {} }; }, () => {});
 	}));
 	// Only its outline, in one color. And a soft one, for the shadow: that of the picture, which itself is out of sight.
@@ -92,7 +92,10 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 		const cos = Math.cos(thing.angle), sin = Math.sin(thing.angle), grown = thing.grown;
 		thing.at = thing.circles.map(([x, y, r]) => [(x * cos - y * sin) * grown, (x * sin + y * cos) * grown, r * grown]);
 	}
-	const rouse = () => { for (const thing of things) Object.assign(thing, { rests: false, since: 0, from: [thing.x, thing.y, thing.angle] }); };
+	// Those that lie still aren't worked out, nor is cloth drawn anew, until something near them moves.
+	const rouse = (some = things) => { for (const thing of some) if (thing.rests) Object.assign(thing, { rests: false, since: 0, from: [thing.x, thing.y, thing.angle] }); };
+	const beside = (one) => things.filter((other) => other !== one && other.rests && Math.abs(one.x - other.x) < one.reach + other.reach && Math.abs(one.y - other.y) < one.reach + other.reach
+		&& one.at.some(([px, py, pr]) => other.at.some(([qx, qy, qr]) => (one.x + px - other.x - qx) ** 2 + (one.y + py - other.y - qy) ** 2 < (pr + qr + 4) ** 2)));
 	const fixed = (thing) => !thing || thing.rests || thing.cloth;
 	const eases = (thing) => (fixed(thing) ? 0 : thing.light), turns = (thing) => (fixed(thing) ? 0 : thing.loose);
 	const solid = (thing) => thing.age > COMES * 0.5 && !thing.leaving;
@@ -103,14 +106,14 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 	}
 	function touches() {
 		const found = [];
-		let hit = false;
+		const woken = new Set();
 		const add = (a, b, nx, ny, px, py, deep) => {
 			if (deep <= 0 || (fixed(a) && fixed(b))) return;
 			const ax = px - a.x, ay = py - a.y, bx = b ? px - b.x : 0, by = b ? py - b.y : 0;
 			const per = (x, y) => { const p = ax * y - ay * x, q = bx * y - by * x; return 1 / (eases(a) + eases(b) + p * p * turns(a) + q * q * turns(b)); };
 			const touch = { a, b, nx, ny, ax, ay, bx, by, hard: per(nx, ny), rough: per(-ny, nx), pushed: 0, rubbed: 0 };
 			const speed = along(touch, nx, ny);
-			if (speed < -HIT && (a.rests || b?.rests)) hit = true;
+			if (speed < -HIT) for (const one of [a, b]) if (one?.rests) woken.add(one);
 			if (speed < -HIT) { give(a, nx, ny, -speed); give(b, -nx, -ny, -speed); }
 			touch.wants = Math.max(speed < -90 ? -speed * Math.max(a.jumps, b ? b.jumps : 0) : 0, Math.min(Math.max(deep - SINK, 0) * 14, 160));
 			found.push(touch);
@@ -138,8 +141,8 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 				}
 			}
 		});
-		if (!hit) return found;
-		rouse();
+		if (!woken.size) return found;
+		rouse(woken);
 		return touches();
 	}
 	const along = ({ a, b, ax, ay, bx, by }, x, y) => (a.vx - a.spin * ay - (b ? b.vx - b.spin * by : 0)) * x + (a.vy + a.spin * ax - (b ? b.vy + b.spin * bx : 0)) * y;
@@ -186,12 +189,15 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 			}
 			const { x, y, angle, from } = thing;
 			thing.since += STEP;
-			if (!from || Math.hypot(x - from[0], y - from[1]) + Math.abs(angle - from[2]) * thing.reach > (thing.cloth ? STAYS * 2.5 : STAYS)) Object.assign(thing, { from: [x, y, angle], since: 0 });
+			if (!from || Math.hypot(x - from[0], y - from[1]) + Math.abs(angle - from[2]) * thing.reach > (thing.cloth ? STAYS * 2.5 : STAYS)) {
+				if (from && thing.age > COMES && thing.since < 0.2) rouse(beside(thing)); // it really goes somewhere, and may have held them
+				Object.assign(thing, { from: [x, y, angle], since: 0 });
+			}
 			else if (thing.since > RESTS && thing.age > COMES) Object.assign(thing, { rests: true, lay: true, vx: 0, vy: 0, spin: 0 });
 		}
 		if (things.some((thing) => thing.leaving >= 1)) {
+			for (const thing of things) if (thing.leaving >= 1) rouse(beside(thing)); // what lay on it comes down
 			things = things.filter((thing) => !(thing.leaving >= 1));
-			rouse(); // what lay on it comes down
 		}
 		// Too high: the first one goes, and the rest comes down.
 		if (things.some((thing) => thing.rests && top(thing) < room.top)) leave();
@@ -280,13 +286,15 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 		load,
 		// Lets the next one out at a point, px. way is where the tear goes: it swings a little to that side.
 		drop([x, y], way = 0) {
-			const [name, long, jumps, flip = false, air = 0] = THINGS[next % THINGS.length];
+			const which = next % THINGS.length, [name, long, jumps, flip = false, air = 0] = THINGS[which];
 			if (!pictures[name] || !room) return;
 			next++;
-			if (things.filter((thing) => !thing.leaving).length >= THINGS.length) leave();
+			// There is one of each. When it is still there from before, it goes, and comes out again.
+			for (const thing of things) if (thing.which === which && !thing.leaving) thing.leaving = 0.001;
 			const thing = {
-				name, long, jumps, flip, air, shape: shapes[name], color: light(), x, y, angle: (Math.random() - 0.5) * (air > 3 ? 0.7 : 1.5),
-				vx: way * 60 + (Math.random() - 0.5) * 90, vy: -40, spin: (Math.random() - 0.5) * (air > 3 ? 0.8 : air ? 2.5 : 5), age: 0, grown: 0.24, leaving: 0, pressed: 0, pressing: 0, pressedBy: [0, -1], lay: false, cloth: null, rests: false, since: 0, from: null,
+				which, name, long, jumps, flip, air, shape: shapes[name], color: light(), x, y, angle: (Math.random() - 0.5) * (air > 3 ? 0.7 : 1.5),
+				vx: way * 60 + (Math.random() - 0.5) * 90, vy: -40, spin: (Math.random() - 0.5) * (air > 3 ? 0.8 : air ? 2.5 : 5), age: 0, grown: 0.24, leaving: 0, pressed: 0, pressing: 0, pressedBy: [0, -1],
+				lay: false, cloth: null, rests: false, since: 0, from: null,
 			};
 			fit(thing);
 			place(thing);
