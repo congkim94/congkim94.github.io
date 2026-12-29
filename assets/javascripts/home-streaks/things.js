@@ -1,20 +1,24 @@
 // The things that fall out of a tear. Each comes out as light, takes its own colors, and drops to the foot of
 // the panel, where they pile up. They are pictures (models/streaks), and circles when they bump into each other.
 import { shapes } from "./shapes.js?v=5";
-import { createCloth } from "./cloth.js?v=1";
+import { createCloth } from "./cloth.js?v=2";
 
 // How long the longer side is, px, and how much each jumps. The first is what the hint lets out. The last number
-// is how much the air holds it up, for cloth (cloth.js), which comes down slowly.
+// is how much the air holds it up, for what is light and soft (cloth.js).
 const THINGS = [
-	["ball", 29, 0.66], ["passport", 54, 0.16], ["racket", 204, 0.22], ["cap", 86, 0.1], ["macbook", 128, 0.1], ["ball", 29, 0.66],
-	["boot", 98, 0.12], ["roller", 98, 0.3], ["manta", 88, 0.1], ["bike", 204, 0.18], ["tabi", 100, 0.14], ["pixel", 60, 0.14], ["aer", 122, 0.08],
+	["ball", 29, 0.66], ["passport", 54, 0.16], ["racket", 204, 0.22], ["cap", 86, 0.1, false, 2.4], ["macbook", 128, 0.1], ["ball", 29, 0.66],
+	["boot", 98, 0.12], ["roller", 98, 0.3], ["manta", 88, 0.1, false, 2.4], ["bike", 204, 0.18], ["tabi", 100, 0.14], ["pixel", 60, 0.14], ["aer", 122, 0.08],
 	["boot", 98, 0.12, true], ["sony", 108, 0.12], ["suitcase", 152, 0.12], ["tabi", 100, 0.14, true], ["shirt", 196, 0.02, false, 5], ["ball", 29, 0.66],
 ];
-// How far each gives way when it hits something, before it springs back. What isn't here is hard. SEAMS: where the
-// sleeves of the shirt come off its sides.
-const GIVES = { ball: 0.14, manta: 0.2, cap: 0.15, aer: 0.085, tabi: 0.06, boot: 0.055, roller: 0.03 };
+// How far each gives way when it hits something, before it springs back. What isn't here is hard, or soft all through:
+const GIVES = { ball: 0.14, aer: 0.085, tabi: 0.06, boot: 0.055, roller: 0.03 };
+// see cloth.js. The sleeves of the shirt come off its sides, and the brim of the cap is stiffer than the rest.
+const SOFT = {
+	shirt: { cells: [14, 20], flat: 0.76, limp: 1, seams: [[0.146, 0.105, 0.47], [0.872, 0.9, 0.43]] },
+	cap: { cells: [10, 7], flat: 0.84, limp: 0.1, firm: (u, v) => (u > 0.5 && v > 0.55 ? 0.24 : 0.075) },
+	manta: { cells: [12, 7], flat: 0.8, limp: 0.15, firm: () => 0.055 },
+};
 const SPRING = 520, CALMS = 19;
-const SEAMS = { shirt: [[0.146, 0.105, 0.47], [0.872, 0.9, 0.43]] };
 const FULL = 0.42; // how much of the room under the words they fill, at most
 const SMALLEST = 0.56; // of their size, where there is little room
 const FALLS = 1900, STEP = 1 / 120, TIMES = 8; // px/s², seconds, and how often each touch is looked at in a step
@@ -158,11 +162,12 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 		}
 		const found = touches();
 		things.forEach((thing, i) => {
-			if (SEAMS[thing.name] && !thing.cloth && thing.age > COMES) loosen(thing);
+			if (SOFT[thing.name] && !thing.cloth && thing.age > COMES) loosen(thing);
 			if (!thing.cloth || thing.rests) return;
-			if ((thing.turn = !thing.turn)) return; // it is soft enough for every other step
-			const solids = things.flatMap((other, k) => (k === i || other.leaving || other.cloth || !solid(other) ? [] : [{ thing: other, under: k < i }]));
-			thing.cloth.step(STEP * 2, solids, room, FALLS, thing.air);
+			const often = SOFT[thing.name].firm ? 1 : 2;
+			if (often === 2 && (thing.turn = !thing.turn)) return; // cloth is soft enough for every other step
+			const solids = things.flatMap((other, k) => (k === i || other.leaving || (other.cloth && !other.lay) || !solid(other) ? [] : [{ thing: other, under: k < i }]));
+			thing.cloth.step(STEP * often, solids, room, FALLS, thing.air);
 			lie(thing);
 		});
 		for (let i = 0; i < TIMES; i++) for (const touch of found) {
@@ -195,8 +200,9 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 	function loosen(thing) {
 		const { name, x, y, angle, flip, size, shape, vx, vy, spin } = thing, { picture } = pictures[name], part = size / Math.max(picture.width, picture.height);
 		const cos = Math.cos(angle), sin = Math.sin(angle), at = (px, py) => { const dx = (px - shape.middle[0] * size) * (flip ? -1 : 1), dy = py - shape.middle[1] * size; return [x + dx * cos - dy * sin, y + dx * sin + dy * cos]; };
-		thing.cloth = createCloth({ picture, width: picture.width * part, height: picture.height * part, seams: SEAMS[name], place: at });
-		for (const one of thing.cloth.nodes) { one.px = one.x - (vx - spin * (one.y - y)) * STEP * 2; one.py = one.y - (vy + spin * (one.x - x)) * STEP * 2; }
+		thing.cloth = createCloth({ picture, width: picture.width * part, height: picture.height * part, ...SOFT[name], place: at });
+		const each = STEP * (SOFT[name].firm ? 1 : 2);
+		for (const one of thing.cloth.nodes) { one.px = one.x - (vx - spin * (one.y - y)) * each; one.py = one.y - (vy + spin * (one.x - x)) * each; }
 		Object.assign(thing, { vx: 0, vy: 0, spin: 0, angle: 0 });
 		lie(thing);
 	}
@@ -279,8 +285,8 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 			next++;
 			if (things.filter((thing) => !thing.leaving).length >= THINGS.length) leave();
 			const thing = {
-				name, long, jumps, flip, air, shape: shapes[name], color: light(), x, y, angle: (Math.random() - 0.5) * (air ? 0.7 : 1.5),
-				vx: way * 60 + (Math.random() - 0.5) * 90, vy: -40, spin: (Math.random() - 0.5) * (air ? 0.8 : 5), age: 0, grown: 0.24, leaving: 0, pressed: 0, pressing: 0, pressedBy: [0, -1], lay: false, cloth: null, rests: false, since: 0, from: null,
+				name, long, jumps, flip, air, shape: shapes[name], color: light(), x, y, angle: (Math.random() - 0.5) * (air > 3 ? 0.7 : 1.5),
+				vx: way * 60 + (Math.random() - 0.5) * 90, vy: -40, spin: (Math.random() - 0.5) * (air > 3 ? 0.8 : air ? 2.5 : 5), age: 0, grown: 0.24, leaving: 0, pressed: 0, pressing: 0, pressedBy: [0, -1], lay: false, cloth: null, rests: false, since: 0, from: null,
 			};
 			fit(thing);
 			place(thing);
