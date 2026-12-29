@@ -1,7 +1,7 @@
 // The things that fall out of a tear. Each comes out as light, takes its own colors, and drops to the foot of
 // the panel, where they pile up. They are pictures (models/streaks), and circles when they bump into each other.
 import { shapes } from "./shapes.js?v=6";
-import { createCloth } from "./cloth.js?v=3";
+import { createCloth } from "./cloth.js?v=4";
 
 // How long the longer side is, px, and how much each jumps. The first is what the hint lets out. The last number
 // is how much the air holds it up, for what is light and soft (cloth.js).
@@ -14,7 +14,7 @@ const THINGS = [
 const GIVES = { ball: 0.14, aer: 0.085, tabi: 0.06, boot: 0.055, roller: 0.03 };
 // see cloth.js. The sleeves of the shirt come off its sides, and the brim of the cap is stiffer than the rest.
 const SOFT = {
-	shirt: { cells: [14, 20], flat: 0.76, limp: 1, seams: [[0.146, 0.105, 0.47], [0.872, 0.9, 0.43]] },
+	shirt: { cells: [14, 20], flat: 0.76, limp: 1, spans: 110, seams: [[0.146, 0.105, 0.47], [0.872, 0.9, 0.43]] },
 	cap: { cells: [10, 7], flat: 0.84, limp: 0.1, firm: (u, v) => (u > 0.5 && v > 0.55 ? 0.24 : 0.075) },
 	manta: { cells: [12, 7], flat: 0.8, limp: 0.15, firm: () => 0.055 },
 };

@@ -7,14 +7,16 @@ const TIMES = 8; // how often everything is put right in a step
 const DEEP = 20; // px, to the front and back
 const SKIN = 1.5; // px between it and what it lies on
 const PAD = 4; // px around it
+const STRIP = 6, SAGS = [5, 30]; // px: how finely the top of the pile is looked at, and how far it hangs into a gap, at its sides and at most
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
 
+// spans: the px between two things that it lies across, instead of falling in.
 // cells: how many across and down. flat: how far a fold can be pushed together, as seen from the front, in parts of
 // its size. limp: 1 ripples in the air like cloth, 0 doesn't. firm: how much it remembers its shape at a point of
 // the picture, 0 to 1. seams: where the picture is cut from below, so that two parts hang on their own. Each goes from a point of the
 // picture down to its lower edge, in parts of its width and height: [x at the top, x at the bottom, y of the top].
-export function createCloth({ picture, width, height, cells: [ACROSS, DOWN], flat, limp, firm, seams, place }) {
+export function createCloth({ picture, width, height, cells: [ACROSS, DOWN], flat, limp, firm, spans = 0, seams, place }) {
 	const [left, right] = seams || [], nodes = [], cells = [], links = [], known = new Map();
 	const seam = ([a, b, top], v) => a + (b - a) * clamp((v - top) / (0.83 - top), 0, 1);
 	const column = (i, v) => {
@@ -85,7 +87,23 @@ export function createCloth({ picture, width, height, cells: [ACROSS, DOWN], fla
 			one.z -= one.z * one.firm;
 		}
 	}
-	function collide(circles, room) {
+	// How high the pile is under it, strip by strip, with every gap closed that it lies across.
+	function surface(circles, room) {
+		const many = Math.ceil(room.width / STRIP), wide = Math.round(spans / 2 / STRIP);
+		const tops = Array.from({ length: many }, (_, i) => ((i + 0.5) * STRIP > room.ledge.left ? room.ledge.top : room.height));
+		for (const [cx, cy, r, under] of circles) {
+			if (!under) continue;
+			for (let i = Math.max(Math.ceil((cx - r) / STRIP - 0.5), 0); i < many && (i + 0.5) * STRIP < cx + r; i++) tops[i] = Math.min(tops[i], cy - Math.sqrt(r * r - ((i + 0.5) * STRIP - cx) ** 2));
+		}
+		const around = (from, pick) => from.map((_, i) => pick(...from.slice(Math.max(i - wide, 0), i + wide + 1)));
+		const over = around(around(tops, Math.min), Math.max);
+		// Between two of them it hangs down, the further from both the deeper.
+		const far = tops.map((top, i) => (top - over[i] < 2 ? 0 : Infinity));
+		for (let i = 1; i < many; i++) far[i] = Math.min(far[i], far[i - 1] + 1);
+		for (let i = many - 2; i >= 0; i--) far[i] = Math.min(far[i], far[i + 1] + 1);
+		return over.map((top, i) => Math.min(top + clamp(far[i] * STRIP * 0.6, ...SAGS), tops[i] + SAGS[0]));
+	}
+	function collide(circles, room, over) {
 		let held = 0;
 		for (const one of nodes) {
 			const { x, y } = one;
@@ -102,6 +120,11 @@ export function createCloth({ picture, width, height, cells: [ACROSS, DOWN], fla
 				const far = Math.sqrt(square) || 1e-6, deep = r - far;
 				if (!under) { one.y += Math.min(deep, firm ? 2.5 : 6) * 0.05; continue; } // something on top of it only makes a dent
 				one.x += (dx / far) * deep; one.y += (dy / far) * deep;
+				hit = true;
+			}
+			const deep = over ? one.y - over[clamp(Math.floor(one.x / STRIP), 0, over.length - 1)] : 0;
+			if (deep > 0) {
+				one.y -= Math.min(deep * 0.5, 5);
 				hit = true;
 			}
 			if (hit) { // it holds on to what it touches
@@ -127,7 +150,7 @@ export function createCloth({ picture, width, height, cells: [ACROSS, DOWN], fla
 				one.z += (z - one.pz) * 0.92 + (Math.sin(age * 9 - one.j * 0.55 + one.i * 0.7) * 1700 * loose * limp + Math.sin(one.i * 1.9 + one.j * 1.1) * 260 * limp - z * 14) * square;
 				one.px = x; one.py = y; one.pz = z;
 			}
-			const circles = near(solids);
+			const circles = near(solids), over = spans ? surface(circles, room) : null;
 			if (firm) remember();
 			for (let n = 0; n < TIMES; n++) {
 				for (const { a, b, long, pull, least } of links) {
@@ -141,9 +164,9 @@ export function createCloth({ picture, width, height, cells: [ACROSS, DOWN], fla
 						a.x -= ex; a.y -= ey; b.x += ex; b.y += ey;
 					}
 				}
-				if (n === 3) collide(circles, room);
+				if (n === 3) collide(circles, room, over);
 			}
-			lain = collide(circles, room);
+			lain = collide(circles, room, over);
 			for (const one of nodes) one.z = clamp(one.z, -DEEP, DEEP);
 		},
 		middle: () => [nodes.reduce((sum, one) => sum + one.x, 0) / nodes.length, nodes.reduce((sum, one) => sum + one.y, 0) / nodes.length],
