@@ -5,7 +5,7 @@
 // slender) and y from 0 where it begins to 1 at the bottom. at is where the light is led to, in the same
 // terms, and T is the time. heat is 0 where it begins, 1 where it is hottest, and below 0 in the dark. The
 // colors follow it. puff is smoke by itself, and veil lets the dark through: 1 is none of it. uFlares are
-// what taps leave: where, how strong, how wide.
+// what taps leave: where, how strong, how wide. uShown goes from 0, an empty room, to 1 as the page lands.
 
 export const parts = ["room", "smoke", "haze", "hot", "gold", "white"];
 export const pace = 1.87; // how fast its time goes by. A sway takes 16 seconds
@@ -43,6 +43,9 @@ export const paint = `
 	}
 	// None of it reaches up into the words, or down to the year.
 	heat -= 1.5 * smoothstep(0.27, -0.05, p.y) + 1.4 * exp(-dot(year, year));
+	// As the page lands it catches in the corner and climbs from there.
+	heat -= (1.0 - uShown) * (2.4 + 1.2 * max(1.0 - p.y, 0.0));
+	puff *= smoothstep(0.6, 1.0, uShown);
 	float near = smoothstep(0.80, 0.35, length(year)), veil = 1.0 - 0.82 * smoothstep(0.0, 0.35, heat) * near; // and where it is pushed there it is dimmed
 	puff *= 1.0 - 0.7 * near * smoothstep(8.0, 40.0, distance(px, raw)); // the smoke as well
 
