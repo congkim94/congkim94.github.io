@@ -1,4 +1,4 @@
-// The flame in the panel of the home page, in the colors of the page's theme. The panel is plain
+// Flame: it burns in the panel of the home page, in the colors of the page's theme. The panel is plain
 // until then. Where it can't be drawn a still one from the stylesheet comes in instead.
 import { mountFlame } from "./home-flame/scene.js?v=5";
 import { parts } from "./home-flame/flame.js?v=4";
@@ -21,6 +21,3 @@ export function enter({ panel, canvas, signal }) {
 		window.__flame = flame; // to look at a given moment: __flame.at(seconds, [x, y])
 	} else panel.classList.add("is-still");
 }
-
-// On a page where it is the only one it starts by itself.
-if (!document.documentElement.dataset.experience) enter({ panel: document.querySelector(".home-split__panel"), canvas: document.querySelector(".home-split__shader") });

@@ -1,4 +1,4 @@
-// The panel of curtain.html: rings of light with light pouring down from them.
+// Light veil: rings of light with light pouring down from them.
 import { mountCurtain } from "./home-curtain/scene.js?v=12";
 
 // signal: ends it, when another experience takes its place (experiences.js).
@@ -17,6 +17,3 @@ export function enter({ panel, canvas, signal }) {
 		window.__curtain = curtain;
 	}
 }
-
-// On a page where it is the only one it starts by itself.
-if (!document.documentElement.dataset.experience) enter({ panel: document.querySelector(".home-split__panel"), canvas: document.querySelector(".home-split__shader") });

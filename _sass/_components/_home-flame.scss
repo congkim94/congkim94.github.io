@@ -37,7 +37,7 @@ body.home-split {
 		}
 	}
 
-	// Of streaks.html, where there is nothing to see until it is torn open.
+	// Rift, where there is nothing to see until it is torn open.
 	.home-split__panel.home-split__panel--plain {
 		background: var(--flame-room);
 		touch-action: auto;
@@ -82,7 +82,7 @@ body.home-split {
 		pointer-events: none;
 	}
 
-	// Of curtain.html: light that pours down from the top edge of the panel, and gets weaker on its way to the
+	// Light veil: light that pours down from the top edge of the panel, and gets weaker on its way to the
 	// words at its foot. This one stands still, for where it can't be drawn.
 	.home-split__panel.home-split__panel--curtain {
 		gap: 0;
@@ -122,8 +122,7 @@ body.home-split {
 
 		.home-split__panel.is-still::before,
 		.home-split__shader,
-		.home-split__things,
-		.theme-switch {
+		.home-split__things {
 			display: none;
 		}
 	}

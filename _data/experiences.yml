@@ -1,26 +1,30 @@
 # What the panel of the home page can be, in the order of its menu. The first is what a visitor starts with.
 # id: in the address (?experience=tear) and the styles. name: in the menu.
 # panel: the class of the panel for it (home-split__panel--…). control: what the menu offers besides: the
-# themes, the time of day, or nothing. wears: the one theme it has. words: where the words are, if not at the
-# top. intro: how the first sentence begins, if not as usual. script: exports enter(), see experiences.js.
+# themes, the time of day, or nothing. wears: the one theme it has. intro: how the
+# first sentence begins, if not as usual. script: exports enter(), see experiences.js. parts: what that imports,
+# to load along with it, for the one that most visitors see.
 - id: flame
   name: Flame
   panel: flame
   control: themes
-  script: /assets/javascripts/home-split-flame.js?v=5
+  script: /assets/javascripts/home-split-flame.js?v=6
+  parts:
+    - /assets/javascripts/home-flame/scene.js?v=5
+    - /assets/javascripts/home-flame/flame.js?v=4
 - id: tear
   name: Rift
   panel: plain
   control: none
   wears: pearl
-  script: /assets/javascripts/home-split-streaks.js?v=27
+  script: /assets/javascripts/home-split-streaks.js?v=28
 - id: rings
   name: Light veil
   panel: curtain
   control: none
   wears: pearl
   intro: I'm Cong, product designer
-  script: /assets/javascripts/home-split-curtain.js?v=14
+  script: /assets/javascripts/home-split-curtain.js?v=15
 - id: glass
   name: Ripple
   panel: glass

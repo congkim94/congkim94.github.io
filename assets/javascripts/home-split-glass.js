@@ -1,4 +1,4 @@
-// The panel with a sheet of rippled glass in window light, which goes by the time of day (home-day.js). Its light
+// Ripple: a sheet of rippled glass in window light, which goes by the time of day (home-day.js). Its light
 // writes xin chào, and hello when it is pointed at.
 import { mountGlass } from "./home-glass/scene.js?v=5";
 import { ripple } from "./home-glass/ripple.js?v=7";

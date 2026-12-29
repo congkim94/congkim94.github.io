@@ -1,4 +1,4 @@
-// A field at the foot of the panel, drawn in moving letters and signs, and a glow at its top. Both go by the time of
+// Field: a field at the foot of the panel, drawn in moving letters and signs, and a glow at its top. Both go by the time of
 // day (home-day.js). The photo of the field at noon is the source. Each time of day grades it like a photo, with
 // colors of its own, not those of the page.
 //

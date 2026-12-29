@@ -1,73 +1,15 @@
-// The switch for the theme, at the top right of the panel: a button, and the dots it unfolds beside it.
-// Each dot is a small picture of its theme, the flame in the lower left on the color of the panel.
+// The dots for the themes, in the menu of the experiences (_experiences.scss). Each is a small picture of its
+// theme, the flame in the lower left on the color of the panel.
 .theme-switch {
 	// What a dot has around it is of the theme the page wears, not of its own.
-	--ring: var(--flame-ink);
-	--gap: var(--flame-room);
-	position: relative;
-	z-index: 1;
-	flex: none;
-	height: 18px;
-	margin: -2px 0; // the bar stays as low as the name
-}
-
-.theme-switch__button {
-	position: relative;
-	display: block;
-	width: 18px;
-	height: 18px;
-	padding: 0;
-	border: 0;
-	border-radius: 50%;
-	background: none;
-	color: var(--ring);
-	cursor: pointer;
-	opacity: 0.8; // as strong as the contact icons
-	transition: opacity 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
-
-	&:hover,
-	&[aria-expanded="true"] {
-		opacity: 1;
-	}
-
-	// Larger to the finger than to the eye.
-	&::before {
-		content: "";
-		position: absolute;
-		inset: -13px;
-	}
-
-	&:active {
-		transform: scale(0.92);
-	}
-
-	&:focus-visible {
-		outline: 2px solid var(--ring);
-		outline-offset: 3px;
-	}
-}
-
-.theme-switch__icon {
-	display: block;
-}
-
-.theme-switch__dots {
-	position: absolute;
-	top: 50%;
-	right: calc(100% + 8px);
+	--ring: var(--day-ink);
+	--gap: color-mix(in srgb, var(--day-tile) 98%, var(--day-ink));
 	display: flex;
+	justify-content: space-between;
 	min-width: 0;
 	margin: 0;
 	padding: 0;
 	border: 0;
-	transform: translateY(-50%);
-	visibility: hidden;
-	transition: visibility 0s 140ms;
-
-	.is-open > & {
-		visibility: visible;
-		transition-delay: 0s;
-	}
 }
 
 .theme-switch__option {
@@ -77,29 +19,12 @@
 	height: 28px;
 	place-items: center;
 	cursor: pointer;
-	// They come out of the button one after the other, and go back all at once.
-	opacity: 0;
-	transform: translateX(10px) scale(0.6);
-	transition: opacity 120ms ease, transform 140ms ease;
 
-	.is-open & {
-		opacity: 1;
-		transform: none;
-		transition: opacity 160ms ease calc(var(--i) * 22ms), transform 240ms cubic-bezier(0.23, 1, 0.32, 1) calc(var(--i) * 22ms);
-	}
-
+	// Larger to the finger than to the eye.
 	&::before {
 		content: "";
 		position: absolute;
 		inset: -8px 0;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		transform: none;
-
-		.is-open & {
-			transition: opacity 120ms ease;
-		}
 	}
 }
 

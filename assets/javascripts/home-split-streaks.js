@@ -1,4 +1,4 @@
-// The panel of streaks.html: plain, until someone presses it and tears it open. In the colors of the page's theme (_themes.scss).
+// Rift: the panel is plain, until someone presses it and tears it open. In the colors of the page's theme (_themes.scss).
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done.
 import { mountStreaks, parts } from "./home-streaks/scene.js?v=13";
 import { createThings } from "./home-streaks/things.js?v=15";
@@ -142,6 +142,3 @@ export function enter({ panel, canvas, signal }) {
 	panel.addEventListener("touchend", () => release(), { signal });
 	panel.addEventListener("touchcancel", undo, { signal });
 }
-
-// On a page where it is the only one it starts by itself.
-if (!document.documentElement.dataset.experience) enter({ panel: document.querySelector(".home-split__panel"), canvas: document.querySelector(".home-split__shader") });

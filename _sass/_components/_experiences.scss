@@ -168,26 +168,6 @@
 	display: block;
 }
 
-.experiences .theme-switch {
-	--ring: var(--day-ink);
-	--gap: color-mix(in srgb, var(--day-tile) 98%, var(--day-ink));
-	height: auto;
-	margin: 0;
-}
-
-.experiences .theme-switch__dots {
-	position: static;
-	justify-content: space-between;
-	transform: none;
-	visibility: visible;
-}
-
-.experiences .theme-switch__option {
-	opacity: 1;
-	transform: none;
-	transition: none;
-}
-
 // The time and its slider side by side, where they hang under one another elsewhere.
 .experiences .day-scrub {
 	gap: 10px;
@@ -212,7 +192,7 @@
 	translate: none;
 }
 
-body.home-split .home-split__panel:has(> .home-split__bar > .experiences) {
+body.home-split .home-split__panel {
 	transition: background-color 600ms ease;
 
 	// Over whatever is in the panel, also over what falls out of the tear.
