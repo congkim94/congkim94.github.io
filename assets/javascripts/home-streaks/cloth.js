@@ -95,7 +95,10 @@ export function createCloth({ picture, width, height, cells: [ACROSS, DOWN], fla
 			if (!under) continue;
 			for (let i = Math.max(Math.ceil((cx - r) / STRIP - 0.5), 0); i < many && (i + 0.5) * STRIP < cx + r; i++) tops[i] = Math.min(tops[i], cy - Math.sqrt(r * r - ((i + 0.5) * STRIP - cx) ** 2));
 		}
-		const around = (from, pick) => from.map((_, i) => pick(...from.slice(Math.max(i - wide, 0), i + wide + 1)));
+		const around = (from, pick) => from.map((best, i) => {
+			for (let k = Math.max(i - wide, 0); k <= i + wide && k < many; k++) best = pick(best, from[k]);
+			return best;
+		});
 		const over = around(around(tops, Math.min), Math.max);
 		// Between two of them it hangs down, the further from both the deeper.
 		const far = tops.map((top, i) => (top - over[i] < 2 ? 0 : Infinity));
