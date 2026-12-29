@@ -1,14 +1,15 @@
 // The things that fall out of a tear. Each comes out as light, takes its own colors, and drops to the foot of
 // the panel, where they pile up. They are pictures (models/streaks), and circles when they bump into each other.
-import { shapes } from "./shapes.js?v=4";
+import { shapes } from "./shapes.js?v=5";
 
-// How long the longer side is, px, and how much each jumps. The first is what the hint lets out.
+// How long the longer side is, px, and how much each jumps. The first is what the hint lets out. The last number
+// is how much the air holds it up: cloth comes down slowly and sways.
 const THINGS = [
 	["ball", 29, 0.66], ["passport", 54, 0.16], ["racket", 204, 0.22], ["cap", 86, 0.1], ["macbook", 128, 0.1], ["ball", 29, 0.66],
-	["boot", 98, 0.12], ["roller", 98, 0.3], ["manta", 88, 0.1], ["bike", 204, 0.18], ["tabi", 100, 0.14], ["pixel", 60, 0.14], ["aer", 122, 0.08],
+	["boot", 98, 0.12], ["roller", 98, 0.3], ["manta", 88, 0.1], ["shirt", 196, 0.02, false, 5], ["bike", 204, 0.18], ["tabi", 100, 0.14], ["pixel", 60, 0.14], ["aer", 122, 0.08],
 	["boot", 98, 0.12, true], ["sony", 108, 0.12], ["suitcase", 152, 0.12], ["tabi", 100, 0.14, true], ["ball", 29, 0.66],
 ];
-const FULL = 0.5; // how much of the room under the words they fill, at most
+const FULL = 0.42; // how much of the room under the words they fill, at most
 const SMALLEST = 0.56; // of their size, where there is little room
 const FALLS = 1900, STEP = 1 / 120, TIMES = 8; // px/s², seconds, and how often each touch is looked at in a step
 const GRIP = 0.45, SINK = 1.2; // friction, and the px that they may lie in each other
@@ -30,7 +31,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 	const load = () => Promise.all(Object.keys(shapes).map((name) => {
 		if (pictures[name]) return null;
 		const picture = new Image();
-		picture.src = `/assets/images/streaks/${name}.webp?v=4`;
+		picture.src = `/assets/images/streaks/${name}.webp?v=5`;
 		return picture.decode().then(() => { pictures[name] = { picture, shade: soft(picture), lit: {} }; }, () => {});
 	}));
 	// Only its outline, in one color. And a soft one, for the shadow: that of the picture, which itself is out of sight.
@@ -135,6 +136,12 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 			if (thing.rests) continue;
 			thing.grown = 0.24 + 0.76 * slow(thing.age / COMES);
 			thing.vy += FALLS * STEP * clamp(thing.age / COMES - 0.2, 0, 1); // it hangs in the opening for a moment
+			if (thing.air) {
+				const held = Math.exp(-thing.air * STEP);
+				thing.vy *= held;
+				thing.vx += Math.cos(thing.age * 4.2) * 420 * STEP;
+				thing.spin = thing.spin * held + Math.cos(thing.age * 4.2 + 0.7) * 4 * STEP;
+			}
 			place(thing);
 		}
 		const found = touches();
@@ -217,12 +224,12 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 		load,
 		// Lets the next one out at a point, px. way is where the tear goes: it swings a little to that side.
 		drop([x, y], way = 0) {
-			const [name, long, jumps, flip = false] = THINGS[next % THINGS.length];
+			const [name, long, jumps, flip = false, air = 0] = THINGS[next % THINGS.length];
 			if (!pictures[name] || !room) return;
 			next++;
 			if (things.filter((thing) => !thing.leaving).length >= THINGS.length) leave();
 			const thing = {
-				name, long, jumps, flip, shape: shapes[name], color: light(), x, y, angle: (Math.random() - 0.5) * 1.5,
+				name, long, jumps, flip, air, shape: shapes[name], color: light(), x, y, angle: (Math.random() - 0.5) * 1.5,
 				vx: way * 60 + (Math.random() - 0.5) * 90, vy: -40, spin: (Math.random() - 0.5) * 5, age: 0, grown: 0.24, leaving: 0, rests: false, since: 0, from: null,
 			};
 			fit(thing);
