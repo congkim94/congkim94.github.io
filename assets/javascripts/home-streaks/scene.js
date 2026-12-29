@@ -1,6 +1,6 @@
 // Draws the panel of the home page as a plain surface with light behind it. Where it is pulled it tears
 // (pull.js), and the light comes out. Nothing is drawn while it is whole.
-import { createPull, MOST, POINTS, APART, PART, STAYS } from "./pull.js?v=6";
+import { createPull, MOST, POINTS, APART, PART, STAYS } from "./pull.js?v=7";
 import { createWords } from "./words.js?v=4";
 
 export const parts = ["room", "smoke", "haze", "hot", "gold", "white", "ink"]; // --flame-… of the theme: darker to hotter, then the words

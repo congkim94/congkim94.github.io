@@ -1,6 +1,6 @@
 // The panel of streaks.html: plain, until someone presses it and tears it open. In the colors of the page's theme (_themes.scss).
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done.
-import { mountStreaks, parts } from "./home-streaks/scene.js?v=10";
+import { mountStreaks, parts } from "./home-streaks/scene.js?v=11";
 import { createThings } from "./home-streaks/things.js?v=14";
 
 const panel = document.querySelector(".home-split__panel"), canvas = panel.querySelector(".home-split__shader"), words = panel.querySelector(".home-split__copy");
@@ -41,7 +41,7 @@ if (streaks) {
 
 	// The hint: a small tear is drawn in the empty part of the panel, a little uphill, and closes again. It waits
 	// until the page holds still and that part can be seen. Someone who presses first doesn't need it.
-	const LONG = 112, DRAWN = 0.95, STAYS = 0.9, WAIT = 700; // px, seconds, seconds and ms
+	const LONG = 112, DRAWN = 0.95, WAIT = 700; // px, seconds and ms
 	let known = window.matchMedia("(prefers-reduced-motion: reduce)").matches, waiting = 0, drawing = 0;
 	const hintSoon = () => { if (!known) waiting = setTimeout(() => loaded.then(() => { if (waiting) hint(); }), WAIT); };
 	const stopHint = () => {
@@ -69,7 +69,7 @@ if (streaks) {
 			else {
 				known = true;
 				drawing = 0;
-				streaks.release(STAYS);
+				streaks.release();
 			}
 		};
 		drawing = requestAnimationFrame(draw);
