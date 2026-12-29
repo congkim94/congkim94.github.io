@@ -11,6 +11,9 @@
 		opacity: 0;
 	}
 </style>
+<link rel="modulepreload" href="/assets/javascripts/home-split-flame.js?v=4">
+<link rel="modulepreload" href="/assets/javascripts/home-flame/scene.js?v=4">
+<link rel="modulepreload" href="/assets/javascripts/home-flame/flame.js?v=4">
 <div class="home-split">
 	<aside class="home-split__rail">
 		<div class="home-split__panel">
@@ -67,7 +70,7 @@
 			});
 		})();
 	</script>
-	<script type="module" src="/assets/javascripts/home-split-flame.js?v=3"></script>
+	<script type="module" src="/assets/javascripts/home-split-flame.js?v=4" onerror="document.querySelector('.home-split__panel').classList.add('is-still')"></script>
 	<div class="home-split__work">
 		<section id="my-work" class="work-v2" aria-label="Selected work">
 			{% include home-v2/grid.html %}
