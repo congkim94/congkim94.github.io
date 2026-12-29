@@ -1,6 +1,7 @@
 // The panel of streaks.html: plain, until someone presses it and tears it open. In the colors of the theme.
-// When the page opens a small tear shows that it can be done.
+// The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done.
 import { mountStreaks, parts } from "./home-streaks/scene.js?v=9";
+import { createThings } from "./home-streaks/things.js?v=1";
 
 const panel = document.querySelector(".home-split__panel"), canvas = panel.querySelector(".home-split__shader"), words = panel.querySelector(".home-split__copy");
 // The flame of Cocoa grows darker where it is hotter, which would look like a burn here.
@@ -19,7 +20,27 @@ const streaks = mountStreaks({ canvas, words: WORDS, colors: colors() });
 if (streaks) {
 	panel.classList.add("is-lit");
 	window.addEventListener("theme", () => streaks.wear(colors()));
-	window.__streaks = streaks;
+	const things = createThings({
+		panel, after: canvas, under: words, ledge: panel.querySelector(".home-split__year"),
+		light: () => colors()[parts.indexOf("white")],
+		motionOk: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+	});
+	const loaded = things.load();
+	Object.assign(window, { __streaks: streaks, __things: things });
+
+	// One for every so many px that are torn.
+	const FIRST = 58, EVERY = 96;
+	let torn = 0, before = null;
+	const tear = (at) => { torn = EVERY - FIRST; before = at; streaks.press(at); };
+	const tearOn = (at) => {
+		torn += Math.hypot(at[0] - before[0], at[1] - before[1]);
+		if (torn >= EVERY) {
+			torn %= EVERY; // no more than one at a time
+			things.drop([(at[0] + before[0]) / 2, (at[1] + before[1]) / 2], Math.sign(at[0] - before[0]));
+		}
+		before = at;
+		streaks.drag(at);
+	};
 
 	const place = ({ clientX, clientY }) => { const edge = canvas.getBoundingClientRect(); return [clientX - edge.left, clientY - edge.top]; };
 	// Links and the switch keep their press. So does everything when the panel isn't drawn, as in a contrast mode.
@@ -29,7 +50,7 @@ if (streaks) {
 	// until the page holds still and that part can be seen. Someone who presses first doesn't need it.
 	const LONG = 112, DRAWN = 0.95, STAYS = 0.9, WAIT = 700; // px, seconds, seconds and ms
 	let known = window.matchMedia("(prefers-reduced-motion: reduce)").matches, waiting = 0, drawing = 0;
-	const hintSoon = () => { if (!known) waiting = setTimeout(hint, WAIT); };
+	const hintSoon = () => { if (!known) waiting = setTimeout(() => loaded.then(() => { if (waiting) hint(); }), WAIT); };
 	const stopHint = () => {
 		clearTimeout(waiting);
 		cancelAnimationFrame(drawing);
@@ -45,12 +66,12 @@ if (streaks) {
 		if (document.hidden || !seen || !document.body.classList.contains("is-landed")) return hintSoon();
 		const at = (t) => [from[0] + LONG * t, from[1] - 26 * t - 13 * Math.sin(t * Math.PI)];
 		let gone = 0, last = performance.now();
-		streaks.press(at(0));
+		tear(at(0));
 		const draw = (now) => {
 			gone += Math.min(Math.max(now - last, 0) / 1000, 0.05);
 			last = now;
 			const t = Math.min(gone / DRAWN, 1);
-			streaks.drag(at(t * t * (3 - 2 * t))); // as a hand does, slower at both ends
+			tearOn(at(t * t * (3 - 2 * t))); // as a hand does, slower at both ends
 			if (t < 1) drawing = requestAnimationFrame(draw);
 			else {
 				known = true;
@@ -67,7 +88,7 @@ if (streaks) {
 	const press = (event) => {
 		stopHint();
 		pulling = true;
-		streaks.press(place(event));
+		tear(place(event));
 	};
 	const release = (stays) => {
 		if (!pulling) return;
@@ -83,7 +104,7 @@ if (streaks) {
 		press(event);
 	});
 	panel.addEventListener("mousedown", (event) => { if (!isTaken(event.target)) event.preventDefault(); }); // or it would select the words it passes
-	window.addEventListener("pointermove", (event) => { if (pulling && event.pointerType !== "touch") streaks.drag(place(event)); });
+	window.addEventListener("pointermove", (event) => { if (pulling && event.pointerType !== "touch") tearOn(place(event)); });
 	window.addEventListener("pointerup", (event) => { if (event.pointerType !== "touch") release(); });
 	window.addEventListener("pointercancel", (event) => { if (event.pointerType !== "touch") undo(); });
 
@@ -105,7 +126,7 @@ if (streaks) {
 			grips = true;
 		}
 		if (event.cancelable) event.preventDefault();
-		streaks.drag(place(event.touches[0]));
+		tearOn(place(event.touches[0]));
 	}, { passive: false });
 	panel.addEventListener("touchend", () => release());
 	panel.addEventListener("touchcancel", undo);

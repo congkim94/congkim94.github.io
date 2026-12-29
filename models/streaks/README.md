@@ -1,0 +1,10 @@
+# The things that fall out of the tear (`/streaks.html`)
+
+Each file is a model in Blender's Python. `kit.py` has the materials, the light and the camera they share.
+They are drawn after the real products, and no product photo is in them.
+
+1. `uv venv -p python3.11 blender && uv pip install -p blender/bin/python bpy==4.5.14 pillow numpy scipy`
+2. In this folder: `OUT=<folder> PX=330 SPP=64 <python> macbook.py`. `PX` is the longer side: ball 100, passport 160,
+   pixel 180, cap 230, manta 250, boot 260, roller 280, macbook 330, aer 340, suitcase 420, racket 580, bike 620.
+3. `<python> shapes.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks/shapes.js` makes the
+   pictures for the page and the circles they bump into each other with. It needs all twelve.
