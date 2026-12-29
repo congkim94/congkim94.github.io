@@ -3,12 +3,12 @@
 // on its way, so further on it still has the shape a ring had before. Red is slowest and blue fastest, which parts
 // the colors. It plays by itself and answers to nothing.
 import { keepPicture } from "./picture.js?v=4";
-import { table, RINGS, ROWS, LINES, BAND } from "./rings.js?v=6";
+import { table, RINGS, ROWS, LINES, BAND } from "./rings.js?v=7";
 import { createWords } from "./words.js?v=4";
 
 const LOW = -4, HIGH = 28, STEPS = 512; // of the table for through()
 const ACROSS = 1024, ALONG = 80; // of the one for the threads
-const START = 360.9; // seconds. After a pause, just before a wide and bright ring opens
+const START = 967.5; // seconds. After a pause, just before a wide and bright ring opens
 const WAY = 1; // 1: down from the top of the panel, -1: up from its foot
 
 const LIGHT = `#version 300 es

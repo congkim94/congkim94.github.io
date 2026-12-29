@@ -1,12 +1,12 @@
 // The rings of light. All of it is the same across a row of the picture, so it is worked out here once for each
 // row: what the rings were like when the light that is there now left them.
-export const RINGS = 6; // as many as can be seen at once
+export const RINGS = 3; // as many as can be seen at once
 export const ROWS = 256, LINES = RINGS * 2; // of the table: two lines for each ring
 export const BAND = 13; // rows of the threads that are for one ring
 const TAKES = 4.4; // seconds from the rings to the other end of the panel
 const LIFTS = 0.56; // below 1 it sets out slowly and gets faster on its way
 const PACE = [1.08, 1.0, 0.93]; // how much of that red, green and blue take
-const EVERY = 3.6, UNEVEN = 1.9; // seconds between two rings, and by how much that differs
+const EVERY = 5.4, UNEVEN = 1.4; // seconds between two rings, and by how much that differs. Long enough that one has opened before the next begins
 const FLOWS = 1.15; // rows of the threads that go by in a second
 
 const { exp, min, max, floor, sin } = Math;
@@ -23,7 +23,7 @@ const ring = (i) => {
 		most: 0.5 + 0.72 * calm,
 		opens: 1.2 + 1.7 * calm + 0.5 * chance(i, 5),
 		closes: 0.12 + 0.42 * chance(i, 4),
-		lives: 6.2 + 2.2 * calm + chance(i, 6),
+		lives: 6.8 + 2.2 * calm + chance(i, 6),
 		strong: 0.5 + 0.55 * chance(i, 3),
 	};
 };
