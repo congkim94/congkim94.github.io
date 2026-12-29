@@ -1,12 +1,12 @@
 // The things that fall out of a tear. Each comes out as light, takes its own colors, and drops to the foot of
 // the panel, where they pile up. They are pictures (models/streaks), and circles when they bump into each other.
-import { shapes } from "./shapes.js?v=1";
+import { shapes } from "./shapes.js?v=2";
 
 // How long the longer side is, px, and how much each jumps. The first is what the hint lets out.
 const THINGS = [
 	["ball", 29, 0.66], ["passport", 54, 0.16], ["racket", 192, 0.22], ["cap", 80, 0.1], ["macbook", 114, 0.1], ["ball", 29, 0.66],
-	["boot", 90, 0.12], ["roller", 98, 0.3], ["manta", 88, 0.1], ["bike", 204, 0.18], ["pixel", 60, 0.14], ["aer", 122, 0.08],
-	["boot", 90, 0.12, true], ["suitcase", 152, 0.12], ["ball", 29, 0.66],
+	["boot", 98, 0.12], ["roller", 98, 0.3], ["manta", 88, 0.1], ["bike", 204, 0.18], ["pixel", 60, 0.14], ["aer", 122, 0.08],
+	["boot", 98, 0.12, true], ["suitcase", 152, 0.12], ["ball", 29, 0.66],
 ];
 const FULL = 0.5; // how much of the room under the words they fill, at most
 const SMALLEST = 0.56; // of their size, where there is little room
@@ -30,7 +30,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 	const load = () => Promise.all(Object.keys(shapes).map((name) => {
 		if (pictures[name]) return null;
 		const picture = new Image();
-		picture.src = `/assets/images/streaks/${name}.webp?v=1`;
+		picture.src = `/assets/images/streaks/${name}.webp?v=2`;
 		return picture.decode().then(() => { pictures[name] = { picture, shade: soft(picture), lit: {} }; }, () => {});
 	}));
 	// Only its outline, in one color. And a soft one, for the shadow: that of the picture, which itself is out of sight.

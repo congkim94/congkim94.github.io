@@ -1,52 +1,65 @@
+# Guidi PL2, black: the zip runs down the front, the toe turns up, and there is a loop to pull it on.
 from kit import *
 start()
-L=mat('leather','#1b1c1a',.4,coat=.25,bump=(9,.35),noise=(5,'#2b2b27')); sole=mat('sole','#23231f',.8,bump=(14,.6)); zipm=mat('zip','#c9b487',.3,.95); inn=mat('in','#0c0c0b',.9); th=mat('thread','#4a473e',.7)
-# front (or upper) and back (or lower) point of each ring, as traced from the side, with its half width
-T=[((110,152),(38,182),33),((125,180),(46,200),33),((142,208),(60,219),32),((157,234),(79,240),31),((168,252),(89,256),30),((180,268),(77,276),31),((193,281),(69,293),33),((203,291),(70,313),34),((211,297),(95,318),33),((217,300),(130,321),36),((229,297),(165,323),40),((241,294),(200,324),44),((253,293),(228,325),45),((264,295),(248,325),42),((274,300),(264,325),35),((281,307),(274,325),24),((284,316),(280,325),9)]
-c=lambda p:((p[0]-160)/60,(250-p[1])/60)
-flatr=spline([(*c(f),*c(b),w/60) for f,b,w in T],5)
+L=mat('leather','#1b1c1a',.4,coat=.25,bump=(9,.35),noise=(5,'#2d2d29')); sole=mat('sole','#25251f',.8,bump=(16,.7)); metal=mat('zip','#d2c39c',.28,.95); inn=mat('in','#0c0c0b',.9); th=mat('thread','#6b675a',.7)
+K=240; c=lambda x,y:((x-480)/K,(450-y)/K)
+# front (or upper) and back (or lower) point of each ring, as seen from the side, and its half width
+T=[(380,38,48,98,78),(402,120,62,160,80),(410,220,88,250,80),(408,310,116,330,78),(406,370,122,390,78),(420,430,134,445,80),(455,475,118,490,86),(510,525,98,540,96),(560,572,82,600,103),(605,618,76,660,108),(640,640,92,712,110),(675,648,215,732,112),(710,648,340,764,120),(750,642,450,806,132),(790,630,550,842,142),(830,622,650,848,146),(872,628,740,832,140),(908,650,812,803,120),(934,676,870,770,90),(950,704,922,738,46)]
+flat_=[(*c(a,b),*c(d,e),w/K) for a,b,d,e,w in spline(T,5)]
 rings=[]
-for k,(fx,fy,bx,by,w) in enumerate(flatr):
-    r=[];q=k/len(flatr); low=max(0,min(1,(q-.5)/.15))
-    for i in range(40):
-        t=2*math.pi*i/40; u=math.cos(t); s=math.sin(t); p=2+1.2*low if u<0 else 2.1
+for k,(fx,fy,bx,by,w) in enumerate(flat_):
+    r=[]; q=k/(len(flat_)-1); low=max(0,min(1,(q-.5)/.15))
+    for i in range(44):
+        t=2*math.pi*i/44; u=math.cos(t); s=math.sin(t); p=2+1.2*low if u<0 else 2.1
         uu=math.copysign(abs(u)**(2/p),u); ss=math.copysign(abs(s)**(2/p),s)
-        x=(fx+bx)/2+(fx-bx)/2*uu; y=(fy+by)/2+(fy-by)/2*uu; z=w*ss
-        # folds where the ankle bends, and a little everywhere
-        d=math.exp(-((q-.42)/.13)**2); fold=.02*d*math.sin(q*95+u*3.2+z*2)*(0.4+.6*max(0,u))+.016*math.sin(q*26+t*3)
-        n=math.hypot(u,s); x+=fold*(fx-bx)*u; y+=fold*(fy-by)*u*.6; z*=1+fold*1.4
-        r.append((x,y,z))
+        # folds where the foot bends, and softer ones all the way up. None at the toe and the heel, which are stiff
+        side=1-max(0,u)**6; bend=math.exp(-((q-.56)/.1)**2)*(.35+.65*max(0,u+.3)); up=max(0,min(1,(.5-q)/.12))
+        fold=side*(.05*bend*math.sin(q*70+u*2.6+s*1.3)+.022*up*math.sin(q*27+u*3+s*2)+.02*up*math.sin(q*13-u*4))
+        r.append(((fx+bx)/2+(fx-bx)/2*uu*(1+fold),(fy+by)/2+(fy-by)/2*uu*(1+fold*.6),w*ss*(1+fold*1.5)))
     rings.append(r)
-o=loft('boot',rings,L,(False,True)); subsurf(o,1)
-sol=o.modifiers.new('so','SOLIDIFY'); sol.thickness=.05; sol.offset=-1
-loft('dark',[[(x*.95+c((70,175))[0]*.05,y*.96+.03,z*.92) for x,y,z in rings[j]] for j in(3,8)],inn)
-# the sole, seen from above, and the stacked heel
-def plan(x,g=0):
-    X=[(73,24),(78,32),(90,36),(110,36),(140,35),(175,41),(215,46),(245,47),(262,42),(274,32),(281,18),(284,6)]
+o=loft('boot',rings,L,(False,True)); so=o.modifiers.new('so','SOLIDIFY'); so.thickness=.04; so.offset=-1; subsurf(o,1)
+mid=[sum(p[i] for p in rings[4])/44 for i in range(3)]; loft('dark',[[tuple(m_+(a-m_)*.94 for a,m_ in zip(p,mid)) for p in rings[4]],[tuple(m_+(a-m_)*.9 for a,m_ in zip(p,mid)) for p in rings[7]]],inn)
+tube('rim',rings[0],.02,L,True)
+# the welt, the sole, and the heel of stacked leather
+curve=spline([(80,703),(200,722),(300,745),(400,777),(500,822),(600,846),(700,842),(800,806),(900,751),(968,712)],8)
+def wide(x):
+    X=[(80,70),(95,92),(130,105),(220,110),(340,108),(450,122),(560,143),(660,154),(760,150),(850,128),(915,92),(950,55),(968,8)]
     for (a,wa),(b,wb) in zip(X,X[1:]):
-        if a<=x<=b: return (wa+(wb-wa)*(x-a)/(b-a)+g)/60
-    return .02
-def plate(name,x0,x1,y0,y1,g,m,n=40,taper=0,spring=0):
-    v=[];xs=[x0+(x1-x0)*i/n for i in range(n+1)]
-    lo=[];hi=[]
-    for side,o_ in((1,xs),(-1,xs[::-1])):
-        for x in o_:
-            up=spring*max(0,(x-225)/60)**2; w=plan(min(max(x,73.1),282.9),g)*side
-            hi.append((*c((x,y0-up)),w)); xx=x+taper*(1 if x<(x0+x1)/2 else -.6)*abs((x-(x0+x1)/2)/((x1-x0)/2)); lo.append((*c((xx,y1-up)),w*(1-.03*taper)))
-    k=len(hi); m_=mesh(name,hi+lo,[tuple(range(k)),tuple(range(2*k-1,k-1,-1))]+[(i,(i+1)%k,k+(i+1)%k,k+i) for i in range(k)],m,False)
-    b=m_.modifiers.new('b','BEVEL'); b.width=.025; b.segments=3; b.limit_method='ANGLE'; b.angle_limit=.9; return m_
-plate('welt',71,284,317,323,1.5,sole,spring=5); plate('sole',72,283,322.5,331,1,sole,spring=6)
-for i in range(4): plate('heel',72.5+i*.5,135-i*.8,330+i*4.6,334.8+i*4.6,1.5-i*.4,sole)
-for i in range(46):
-    x=132+i*3.2
-    if x<279: slab('st',.03,.012,.012,.004,th,(*c((x,317-5*max(0,(x-225)/60)**2)),plan(x,1.6)),.002)
-# zip down the back
-bk=[(bx,by) for fx,fy,bx,by,w in flatr[1:25]]
-def off(p,i): 
-    a,b=bk[max(i-1,0)],bk[min(i+1,len(bk)-1)]; d=math.hypot(b[0]-a[0],b[1]-a[1]); return (p[0]+(b[1]-a[1])/d*.035,p[1]-(b[0]-a[0])/d*.035)
-tube('tape',[(*off(p,i),0) for i,p in enumerate(bk)],.045,inn)
-for i,p in enumerate(bk):
-    x,y=off(p,i); lathe('t',[(0,-.02),(.05,-.02),(.05,.02),(0,.02)],zipm,12,(x-.012,y,0),(math.pi/2,0,0))
-x,y=off(bk[1],1); slab('slider',.09,.15,.12,.03,zipm,(x-.05,y,0),.02); slab('pull',.03,.34,.09,.012,zipm,(x-.1,y-.24,0),.01)
-o_=tube('rim',[p for p in rings[0]],.022,L,True)
-group((5,-17,0)); shoot('boot',1.35,rim=2.4)
+        if x<=b: return max(4,wa+(wb-wa)*(x-a)/(b-a))
+    return 8
+def plate(name,t0,t1,grow,m):
+    v=[];f=[];k=len(curve)
+    for x,y in curve:
+        w=(wide(x)+grow)/K
+        for d,s in((t0,1),(t1,1),(t1,-1),(t0,-1)): v.append((*c(x,y+d),w*s))
+    for i in range(k-1):
+        for q in range(4): f.append((4*i+q,4*i+(q+1)%4,4*i+4+(q+1)%4,4*i+4+q))
+    f+=[(0,1,2,3),tuple(4*k-4+i for i in range(4))]; o=mesh(name,v,f,m,False); b=o.modifiers.new('b','BEVEL'); b.width=.018; b.segments=2; b.limit_method='ANGLE'; b.angle_limit=.9
+plate('welt',-4,10,5,sole); plate('sole',11,32,1,sole)
+at=lambda x:next(a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]) for a,b in zip(curve,curve[1:]) if a[0]<=x<=b[0])
+N=6
+for i in range(N):
+    def edge(t,x): return (at(x)+28)*(1-t)+(862+(x-75)*.03)*t
+    v=[];f=[];xs=[80+j*236/12 for j in range(13)]; t0,t1=i/N,(i+1)/N-.006
+    for x in xs:
+        w=(wide(min(max(x,96),300))-4-i*1.2)/K
+        for t,s in((t0,1),(t1,1),(t1,-1),(t0,-1)): xx=x-6*t*(1-(x-80)/236)-3*t*(x-80)/236; v.append((*c(xx,edge(t,x)),w*s))
+    for j in range(12):
+        for q in range(4): f.append((4*j+q,4*j+(q+1)%4,4*j+4+(q+1)%4,4*j+4+q))
+    f+=[(0,1,2,3),(48,49,50,51)]; mesh('heel',v,f,sole,False)
+x=300
+while x<955:
+    y=at(x); a=math.atan2(-(at(min(x+4,966))-y),4); slab('st',.028,.01,.012,.004,th,(*c(x,y-5),(wide(x)+3)/K),.002,1,(0,0,a),2); x+=11
+# the zip, down the middle of the front
+fr=[(a,b) for a,b,*_ in flat_[0:51]]; way=[]
+for p,q in zip(fr,fr[1:]):
+    d=math.hypot(q[0]-p[0],q[1]-p[1]); n=max(1,round(d/.034)); way+=[(p[0]+(q[0]-p[0])*i/n,p[1]+(q[1]-p[1])*i/n) for i in range(n)]
+def out(i,g):
+    a,b=way[max(i-2,0)],way[min(i+2,len(way)-1)]; d=math.hypot(b[0]-a[0],b[1]-a[1]); return way[i][0]-(b[1]-a[1])/d*g,way[i][1]+(b[0]-a[0])/d*g,math.atan2(b[1]-a[1],b[0]-a[0])
+ribbon('tape',[(*out(i,.006)[:2],0) for i in range(0,len(way),3)],.2,.02,inn)
+for s in(1,-1): tube('lip',[(*out(i,.012)[:2],s*.105) for i in range(0,len(way),3)],.017,L)
+for i in range(len(way)):
+    x,y,a=out(i,.022); slab('tooth',.02,.03,.062,.005,metal,(x,y,.018*(1 if i%2 else -1)),.004,1,(0,0,a),2)
+x,y,a=out(3,.05); slab('slider',.17,.06,.13,.02,metal,(x,y,0),.015,rot=(0,0,a)); x,y,a=out(10,.085); slab('pull',.36,.028,.1,.012,metal,(x+.01,y,0),.01,rot=(0,0,a))
+ribbon('loop',[(*c(*p),0) for p in[(62,120),(42,96),(30,68),(42,38),(74,30),(98,48)]],.3,.03,L)
+group((7,-30,0)); shoot('boot',1.35,rim=2.4)
