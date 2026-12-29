@@ -53,6 +53,7 @@ exclude:
   - CLAUDE.md
   - PRODUCT.md
   - plans
+  - models
   - vendor/bundle/
   - vendor/cache/
   - vendor/gems/
