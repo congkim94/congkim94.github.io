@@ -141,8 +141,8 @@ $themes: (
 
 // Under everything else, so that no white shows where the page is pulled past its end. It takes this
 // much to outdo the plain white that pages without the home hero have (home-v2.scss).
-html[data-theme]:has(body.site-v2:not(.home-oval)),
-html[data-theme] body.site-v2:not(.home-oval) {
+html:is([data-theme], [data-experience]):has(body.site-v2:not(.home-oval)),
+html:is([data-theme], [data-experience]) body.site-v2:not(.home-oval) {
 	background-color: var(--day-page);
 }
 

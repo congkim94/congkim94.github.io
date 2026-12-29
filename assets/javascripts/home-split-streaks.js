@@ -1,0 +1,144 @@
+// Rift: the panel is plain, until someone presses it and tears it open. In the colors of the page's theme (_themes.scss).
+// The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done.
+import { mountStreaks, parts } from "./home-streaks/scene.js?v=13";
+import { createThings } from "./home-streaks/things.js?v=15";
+
+// signal: ends it, when another experience takes its place (experiences.js).
+export function enter({ panel, canvas, signal }) {
+	const words = panel.querySelector(".home-split__copy");
+	const style = getComputedStyle(document.documentElement), colors = parts.map((part) => style.getPropertyValue(`--flame-${part}`).trim());
+	const WORDS = {
+		blocks: ".home-split__name a, .home-split__copy p, .home-split__contact-icon, .home-split__year",
+		icons: ".home-split__contact-icon",
+		still: ".experiences__button",
+	};
+	const streaks = mountStreaks({ canvas, words: WORDS, colors, signal });
+
+	if (!streaks) return;
+
+	panel.classList.add("is-lit");
+	const things = createThings({
+		panel, after: canvas, under: words, ledge: panel.querySelector(".home-split__year"),
+		light: colors[parts.indexOf("white")],
+		motionOk: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, signal,
+	});
+	const loaded = things.load();
+	Object.assign(window, { __streaks: streaks, __things: things });
+
+	// One for every so many px that are torn.
+	const FIRST = 58, EVERY = 96;
+	let torn = 0, before = null;
+	const tear = (at) => { torn = EVERY - FIRST; before = at; streaks.press(at); };
+	const tearOn = (at) => {
+		torn += Math.hypot(at[0] - before[0], at[1] - before[1]);
+		if (torn >= EVERY) {
+			torn %= EVERY; // no more than one at a time
+			things.drop([(at[0] + before[0]) / 2, (at[1] + before[1]) / 2], Math.sign(at[0] - before[0]));
+		}
+		before = at;
+		streaks.drag(at);
+	};
+
+	const place = ({ clientX, clientY }) => { const edge = canvas.getBoundingClientRect(); return [clientX - edge.left, clientY - edge.top]; };
+	// Links keep their press. So does everything when the panel isn't drawn, as in a contrast mode.
+	const isTaken = (target) => target.closest("a, button, input, label, .experiences") || !canvas.offsetWidth;
+
+	// The hint: a small tear is drawn in the empty part of the panel, a little uphill, and closes again. It waits
+	// until the page holds still and that part can be seen. Someone who presses first doesn't need it.
+	const LONG = 112, DRAWN = 0.95, WAIT = 700; // px, seconds and ms
+	let known = window.matchMedia("(prefers-reduced-motion: reduce)").matches, waiting = 0, drawing = 0;
+	const hintSoon = () => { if (!known) waiting = setTimeout(() => loaded.then(() => { if (waiting) hint(); }), WAIT); };
+	const stopHint = () => {
+		clearTimeout(waiting);
+		cancelAnimationFrame(drawing);
+		if (drawing) streaks.release(0);
+		waiting = drawing = 0;
+	};
+	function hint() {
+		waiting = 0;
+		const { left, top, width, height } = canvas.getBoundingClientRect(), end = words.offsetTop + words.offsetHeight;
+		const from = [(width - LONG) / 2, end + (height - end) * 0.56];
+		// Not scrolled away, light and all, and not under a case study.
+		const seen = [from[1] - 90, from[1] + 10].every((y) => panel.contains(document.elementFromPoint(left + width / 2, top + y)));
+		if (document.hidden || !seen || !document.body.classList.contains("is-landed")) return hintSoon();
+		const at = (t) => [from[0] + LONG * t, from[1] - 26 * t - 13 * Math.sin(t * Math.PI)];
+		let gone = 0, last = performance.now();
+		tear(at(0));
+		const draw = (now) => {
+			gone += Math.min(Math.max(now - last, 0) / 1000, 0.05);
+			last = now;
+			const t = Math.min(gone / DRAWN, 1);
+			tearOn(at(t * t * (3 - 2 * t))); // as a hand does, slower at both ends
+			if (t < 1) drawing = requestAnimationFrame(draw);
+			else {
+				known = true;
+				drawing = 0;
+				streaks.release();
+			}
+		};
+		drawing = requestAnimationFrame(draw);
+	}
+	window.addEventListener("scroll", () => { if (waiting) { clearTimeout(waiting); hintSoon(); } }, { passive: true, signal });
+	signal?.addEventListener("abort", () => { known = true; clearTimeout(waiting); cancelAnimationFrame(drawing); waiting = 0; cursor(""); });
+	hintSoon();
+
+	// A press on a thing takes it, and then it can be carried and thrown. Anywhere else the surface tears.
+	let pulling = false, carrying = false;
+	const cursor = (name) => { panel.classList.toggle("is-carrying", name === "carrying"); panel.classList.toggle("is-over", name === "over"); };
+	const press = (event, isFinger = false) => {
+		stopHint();
+		pulling = true;
+		carrying = things.take(place(event), isFinger);
+		if (carrying) cursor("carrying");
+		else tear(place(event));
+	};
+	const pull = (event) => (carrying ? things.carry(place(event)) : tearOn(place(event)));
+	const release = (stays) => {
+		if (!pulling) return;
+		if (carrying) {
+			things.letGo();
+			cursor("");
+			pulling = carrying = false;
+			return hintSoon();
+		}
+		pulling = false;
+		streaks.release(stays);
+		if (stays === 0) hintSoon();
+		else known = true;
+	};
+	const undo = () => release(0); // it wasn't meant, so it doesn't stay open
+
+	panel.addEventListener("pointerdown", (event) => {
+		if (event.pointerType === "touch" || event.button || isTaken(event.target)) return;
+		press(event);
+	}, { signal });
+	panel.addEventListener("mousedown", (event) => { if (!isTaken(event.target)) event.preventDefault(); }, { signal }); // or it would select the words it passes
+	window.addEventListener("pointermove", (event) => { if (pulling && event.pointerType !== "touch") pull(event); }, { signal });
+	panel.addEventListener("pointermove", (event) => { if (!pulling && event.pointerType !== "touch") cursor(!isTaken(event.target) && things.find(place(event)) ? "over" : ""); }, { signal });
+	panel.addEventListener("pointerleave", () => { if (!pulling) cursor(""); }, { signal });
+	window.addEventListener("pointerup", (event) => { if (event.pointerType !== "touch") release(); }, { signal });
+	window.addEventListener("pointercancel", (event) => { if (event.pointerType !== "touch") undo(); }, { signal });
+
+	// A finger can also be there to scroll. It tears or carries when it goes across, or when it was held for a moment first.
+	const HELD = 170, MOVED = 7; // ms and px
+	let start = null, grips = false;
+	panel.addEventListener("touchstart", ({ touches, target, timeStamp }) => {
+		if (touches.length > 1 || isTaken(target)) return undo();
+		start = { x: touches[0].clientX, y: touches[0].clientY, when: timeStamp };
+		grips = false;
+		press(touches[0], true);
+	}, { passive: true, signal });
+	panel.addEventListener("touchmove", (event) => {
+		if (!pulling) return;
+		if (!grips) {
+			const across = Math.abs(event.touches[0].clientX - start.x), down = Math.abs(event.touches[0].clientY - start.y);
+			if (Math.hypot(across, down) < MOVED) return;
+			if (down > across && event.timeStamp - start.when < HELD) return undo();
+			grips = true;
+		}
+		if (event.cancelable) event.preventDefault();
+		pull(event.touches[0]);
+	}, { passive: false, signal });
+	panel.addEventListener("touchend", () => release(), { signal });
+	panel.addEventListener("touchcancel", undo, { signal });
+}

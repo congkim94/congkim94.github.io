@@ -1,0 +1,420 @@
+// The menu at the top right of the panel that changes what the panel is (experience-menu.html), and what two of
+// them need besides: the glass and the ASCII field. The flame, the tear and the rings are in _home-flame.scss.
+.experiences {
+	position: relative;
+	flex: none;
+	height: 18px;
+	margin: -2px 0 -2px auto; // the bar stays as low as the name
+}
+
+.experiences__button {
+	position: relative;
+	display: block;
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--day-ink);
+	cursor: pointer;
+	opacity: 0.8; // as strong as the contact icons
+	transition: opacity 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+
+	svg {
+		display: block;
+	}
+
+	&:hover,
+	&[aria-expanded="true"] {
+		opacity: 1;
+	}
+
+	// Larger to the finger than to the eye.
+	&::before {
+		content: "";
+		position: absolute;
+		inset: -13px;
+	}
+
+	&:active {
+		transform: scale(0.92);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: 4px;
+	}
+
+	.is-loading & {
+		animation: experiences-loading 900ms ease-in-out 300ms infinite alternate;
+	}
+}
+
+@keyframes experiences-loading {
+	to {
+		opacity: 0.3;
+	}
+}
+
+.experiences__menu {
+	position: absolute;
+	top: calc(100% + 12px);
+	right: -8px;
+	display: none;
+	box-sizing: border-box;
+	width: 208px;
+	padding: 6px;
+	border-radius: 12px;
+	background: color-mix(in srgb, var(--day-tile) 98%, var(--day-ink));
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--day-ink) 12%, transparent), 0 12px 32px -8px rgba(0, 0, 0, 0.36);
+	color: var(--day-ink);
+	transform-origin: calc(100% - 17px) 0;
+	animation: experiences-open 200ms cubic-bezier(0.23, 1, 0.32, 1);
+
+	.is-open > & {
+		display: block;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+@keyframes experiences-open {
+	from {
+		opacity: 0;
+		transform: translateY(-4px) scale(0.97);
+	}
+}
+
+.experiences__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.experiences__option {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	box-sizing: border-box;
+	width: 100%;
+	height: 40px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	color: var(--day-ink);
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 140ms ease;
+
+	@media (hover: hover) and (pointer: fine) {
+		&:hover {
+			background: color-mix(in srgb, var(--day-ink) 7%, transparent);
+		}
+	}
+
+	&[aria-pressed="true"] {
+		background: color-mix(in srgb, var(--day-ink) 9%, transparent);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: -2px;
+	}
+}
+
+// A small picture of each, always in the same colors.
+.experiences__picture {
+	flex: none;
+	width: 24px;
+	height: 24px;
+	border-radius: 6px;
+	box-shadow: inset 0 0 0 1px rgba(128, 122, 114, 0.35);
+}
+
+.experiences__picture--flame {
+	background: radial-gradient(circle at 8% 96%, #fdfcb2 6%, #f0b660 24%, #e9624e 44%, #3f5a7c 64%, #241b18 78%);
+}
+
+.experiences__picture--tear {
+	background: linear-gradient(118deg, transparent 43%, #f0b660 45%, #fffdf5 48% 52%, #f0b660 55%, transparent 57%), #232323;
+}
+
+.experiences__picture--rings {
+	background: linear-gradient(to bottom, transparent 34%, #232323 94%), linear-gradient(74deg, transparent 34%, #5d8fb4 38%, #f6ead9 44%, #8d857c 50%, transparent 56%), linear-gradient(-74deg, transparent 34%, #5d8fb4 38%, #f6ead9 44%, #8d857c 50%, transparent 56%), #232323;
+}
+
+.experiences__picture--glass {
+	background: linear-gradient(106deg, #d89a70 24%, #ffdcba 27% 55%, #d89a70 58% 63%, #ffdcba 66% 88%, #d89a70 91%);
+}
+
+.experiences__picture--ascii {
+	background: radial-gradient(circle at 1.5px 1.5px, #3a3306 0.8px, transparent 1px) 0 100% / 3px 3px, linear-gradient(to bottom, #fbc490, #fdeadb 44%, #e6d77a 62%, #a48410 70%);
+}
+
+// What the one that is on lets you change.
+.experiences__control {
+	display: none;
+	margin-top: 6px;
+	padding: 10px 8px 6px;
+	border-top: 1px solid color-mix(in srgb, var(--day-ink) 12%, transparent);
+}
+
+.experiences[data-control="themes"] .experiences__control--themes,
+.experiences[data-control="day"] .experiences__control--day {
+	display: block;
+}
+
+// The time and its slider side by side, where they hang under one another elsewhere.
+.experiences .day-scrub {
+	gap: 10px;
+}
+
+.experiences .day-scrub__clock {
+	flex: none;
+	color: var(--day-ink);
+}
+
+.experiences .day-scrub__panel {
+	position: static;
+	flex: 1;
+	width: auto;
+	min-width: 0;
+	padding-top: 0;
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.experiences .day-scrub__track {
+	translate: none;
+}
+
+body.home-split .home-split__panel {
+	transition: background-color 600ms ease;
+
+	// Over whatever is in the panel, also over what falls out of the tear.
+	.home-split__bar:has(.is-open) {
+		z-index: 3;
+	}
+
+	// The rings need the whole top of the panel. The name is in the sentence there.
+	&.home-split__panel--curtain {
+		.home-split__bar {
+			position: absolute;
+			inset: 12px 20px auto;
+
+			@include phone {
+				inset: 12px 12px auto;
+			}
+		}
+
+		.home-split__name {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+	}
+
+	// These two go by the time of day, and are in the colors of the page.
+	&.home-split__panel--glass,
+	&.home-split__panel--ascii {
+		--day-ink: inherit;
+		background-color: var(--day-page);
+		touch-action: auto;
+
+		&.is-still::before {
+			content: none;
+		}
+	}
+
+	&.home-split__panel--glass.is-still {
+		--window: color-mix(in srgb, var(--day-page) 91%, var(--day-warmth));
+		background-image: linear-gradient(104deg, transparent 22%, var(--window) 23.5% 62%, transparent 63.5% 66%, var(--window) 67.5% 84%, transparent 85.5%);
+	}
+
+	// The field takes the place of the year.
+	&.home-split__panel--ascii .home-split__year {
+		visibility: hidden;
+	}
+
+	&.home-split__panel--curtain,
+	&.home-split__panel--plain {
+		&.is-still::before {
+			content: none;
+		}
+	}
+}
+
+// The glass itself is drawn on the canvas. This is the part you can hold, and the script keeps it over the drawing.
+.home-split__glass {
+	position: absolute;
+	z-index: 2;
+	top: 0;
+	left: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: grab;
+	touch-action: none;
+	-webkit-tap-highlight-color: transparent;
+
+	&:active {
+		cursor: grabbing;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--day-ink);
+		outline-offset: 4px;
+	}
+}
+
+// The glow over the ASCII field (home-ascii/glow.js), and the still one it starts from.
+.home-split__glow {
+	position: absolute;
+	z-index: 0;
+	inset: 0 0 auto;
+	height: 0;
+	pointer-events: none;
+	animation: home-split-glow 820ms ease-out both;
+}
+
+@keyframes home-split-glow {
+	from {
+		opacity: 0;
+	}
+}
+
+.home-split__field {
+	position: absolute;
+	inset: 0 0 auto;
+	height: 200px;
+	-webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.5) 36%, transparent 82%);
+	mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.5) 36%, transparent 82%);
+}
+
+// Smaller than what it lights, so that there is less to draw. It is out of focus anyway.
+.home-split__disc {
+	position: absolute;
+	top: 0;
+	left: 50%;
+	width: 50%;
+	aspect-ratio: 1;
+	transform: translate(-50%, -28%) scale(2.2);
+	filter: blur(28px);
+	background-color: var(--day-paper);
+	background-image:
+		radial-gradient(ellipse at 60% 82%, var(--day-paper) 0%, transparent 52%),
+		radial-gradient(ellipse at 51% 59%, var(--day-warmth) 0%, transparent 56%),
+		radial-gradient(ellipse at 23% 48%, var(--day-highlight) 0%, transparent 44%);
+}
+
+.home-split__light {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	transition: opacity 600ms ease;
+
+	.is-drawn & {
+		opacity: 1;
+	}
+}
+
+.home-split__ascii {
+	position: absolute;
+	z-index: 0;
+	inset: auto 0 0;
+	height: 256px;
+	margin: 0;
+	overflow: hidden;
+	pointer-events: none;
+	border-radius: 0 0 12px 12px;
+
+	// It fades into the panel at its top.
+	&::before {
+		content: "";
+		position: absolute;
+		z-index: 3;
+		inset: 0 0 auto;
+		height: 72%;
+		background: linear-gradient(to bottom, var(--day-page) 0%, color-mix(in srgb, var(--day-page) 88%, transparent) 22%, color-mix(in srgb, var(--day-page) 45%, transparent) 52%, transparent 100%);
+	}
+
+	// A curtain in the color of the page, which goes up once there is something to see.
+	&::after {
+		content: "";
+		position: absolute;
+		z-index: 2;
+		inset: 0 0 auto;
+		height: 135%;
+		background: linear-gradient(to bottom, var(--day-page) 0% 72%, transparent 100%);
+	}
+
+	&.is-revealing::after {
+		animation: home-split-ascii-reveal 900ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+	}
+
+	&.is-revealed::after {
+		transform: translateY(-100%);
+	}
+
+	// Where nothing is to move, or it can't be drawn.
+	&.is-still {
+		background: url("/assets/images/home-v2/grass-ascii-poster.jpg?v=1") center / cover no-repeat;
+
+		&::after {
+			content: none;
+		}
+	}
+}
+
+.home-split__ascii-canvas {
+	position: absolute;
+	z-index: 1;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	visibility: hidden;
+	-webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 36%);
+	mask-image: linear-gradient(to bottom, transparent 0%, #000 36%);
+
+	.is-live & {
+		visibility: visible;
+	}
+}
+
+@keyframes home-split-ascii-reveal {
+	to {
+		transform: translateY(-100%);
+	}
+}
+
+// On a phone a case study is a sheet over the page. At night that is as dark as the veil between them, so it
+// becomes as light as the cards, like in the dark themes (_themes.scss).
+@include phone {
+	html[data-experience][data-time-of-day="evening"] .case-window {
+		--day-page: color-mix(in srgb, var(--day-tile) 60%, var(--day-sky));
+
+		&::before {
+			background: rgba(0, 0, 0, 0.74);
+		}
+	}
+}
+
+@media (forced-colors: active) {
+	// There is only the page's own contrast then, whichever is on.
+	.experiences,
+	.home-split__glass,
+	.home-split__glow,
+	.home-split__ascii {
+		display: none;
+	}
+}

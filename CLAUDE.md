@@ -30,7 +30,8 @@ Cong works on this project in Claude Code cloud sessions.
 - `index.html` — home page (front matter flags such as `split: true`, `day: true`, `gate: true` switch behavior in `_layouts/default.html`).
 - Root `*.html` pages (`wallo.html`, `travel.html`, `ae-protected.html`, …) are thin wrappers: front matter + `{% include … %}`. The real markup lives in `_includes/`.
 - `_includes/home-v2/` — current home page sections. `_data/bento.yml` — the home grid of case-study cards.
-- The home page wears one theme at a time, chosen with the switch in its panel: `_data/themes.yml` lists them and `_sass/_components/_themes.scss` has their colors. The case studies that open on it wear the same one. The flame in the panel is `assets/javascripts/home-split-flame.js` and `home-flame/`. The password pages go by the time of day instead (`home-day.js`).
+- The panel of the home page is one of five experiences, chosen with the menu in it: Flame, Rift, Light veil, Ripple, Field (`flame`, `tear`, `rings`, `glass`, `ascii` in the code and in `?experience=`). `_data/experiences.yml` lists them, `assets/javascripts/experiences.js` changes between them, and each one's script (`home-split-*.js`) exports `enter({ panel, canvas, signal })` and stops at the signal.
+- Flame wears one theme at a time, chosen in the same menu: `_data/themes.yml` lists them and `_sass/_components/_themes.scss` has their colors. Rift and Light veil are always in Pearl. Ripple and Field go by the time of day (`home-day.js`), like the password pages. The case studies that open on the home page wear what it wears.
 - `_includes/case-window.html` — the window a case study opens in. A study rests in a `<template>` until then, so nothing in it loads with the page.
 - `_layouts/default.html` (current) and `_layouts/protected.html` (legacy).
 - Styles: `assets/stylesheets/main.scss` imports `_sass/_base/*` and `_sass/_components/*` (one partial per page/component).
