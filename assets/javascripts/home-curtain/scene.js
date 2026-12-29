@@ -1,20 +1,21 @@
-// Rings of light at the foot of the panel, seen almost from their side. They open from the middle one after the
-// other, and light streams up from them in fine threads. It takes seconds to rise, so further up it still has the
-// shape a ring had before. Red rises slowest and blue fastest, which parts the colors. A hand in it draws the
-// threads together, and where they are close they are bright. That goes up along with the light and loosens again.
-// A press opens one more ring under that place.
-import { keepPicture } from "./picture.js?v=2";
-import { createRings, RINGS, DROPS, ROWS, LINES } from "./rings.js?v=3";
+// Rings of light at the top of the panel, seen almost from their side. They open from the middle one after the
+// other, and light pours down from them in fine threads. It takes seconds on its way, so further on it still has
+// the shape a ring had before. Red is slowest and blue fastest, which parts the colors. A hand in it draws the
+// threads together, and where they are close they are bright. That goes on along with the light and loosens again.
+// A press opens one more ring in line with that place.
+import { keepPicture } from "./picture.js?v=3";
+import { createRings, RINGS, DROPS, ROWS, LINES } from "./rings.js?v=4";
 import { createWords } from "../home-streaks/words.js?v=3";
 
 const LOW = -4, HIGH = 28, STEPS = 512; // of the table for through()
 const ACROSS = 1024, ALONG = 80; // of the one for the threads
-const UNDER = 5; // px between the rings and the foot of the panel
+const WAY = 1; // 1: down from the top of the panel, -1: up from its foot
+const BESIDE = 5; // px between the rings and that edge
 
 const LIGHT = `#version 300 es
 precision highp float;
 uniform vec2 uSize;
-uniform float uBase, uRise, uFlat, uShown; // px: where the rings are, how far it is from there to the top, and how far their near side is below the middle
+uniform float uBase, uReach, uFlat, uShown; // px: where the rings are, how far it is from there to the other end, and how far their near side is below the middle
 uniform highp sampler2D uRows, uThrough, uThreads; // see table() in rings.js, and THROUGH and THREADS
 in vec2 vUv;
 out vec4 color;
@@ -23,22 +24,22 @@ const float AROUND = 30.0; // px, to the sides of a hand
 vec4 row(int line) { return texture(uRows, vec2(1.0 - vUv.y, (float(line) + 0.5) / ${LINES}.0)); }
 // How much of a ring is in the way when it is looked through from the side, inside its edge by u of its thickness.
 float through(float u) { return texture(uThrough, vec2((u - ${LOW.toFixed(1)}) / ${(HIGH - LOW).toFixed(1)}, 0.5)).r; }
-// Threads: across they are apart, and on their way up they change as the ring does. own: the number of the ring. x: of its far side, y: of its near one.
+// Threads: across they are apart, and on their way they change as the ring does. own: the number of the ring. x: of its far side, y: of its near one.
 vec2 threads(float across, float along, float own) {
 	float place = floor(across) + 0.5 + smoothstep(0.15, 0.85, fract(across));
 	return texture(uThreads, vec2(fract((place + own * 37.0) / ${ACROSS}.0), (along + mod(own, 6.0) * 13.0 + 1.0) / ${ALONG}.0)).xy; // a ring keeps to 13 rows of its own
 }
-// How bright light is that has risen this far, px: most where it leaves the ring, on its rim.
-float faded(float risen, float rim) {
-	float far = max(risen, 0.0);
-	return smoothstep(-4.0, 5.0, risen) * (0.7 * rim * exp(-far / 10.0) + 0.60 * exp(-far / (uRise * 0.12)) + 0.66 * exp(-far / (uRise * 1.9)));
+// How bright light is that has come this far, px: most where it leaves the ring, on its rim.
+float faded(float came, float rim) {
+	float far = max(came, 0.0);
+	return smoothstep(-4.0, 5.0, came) * (0.7 * rim * exp(-far / 10.0) + 0.85 * exp(-far / 34.0) + 0.50 * exp(-far / (uReach * 2.2)));
 }
 
 void main() {
 	vec2 px = vec2(vUv.x, 1.0 - vUv.y) * uSize;
-	float up = uBase - px.y, middle = uSize.x * 0.5;
+	float gone = (px.y - uBase) * ${WAY}.0, middle = uSize.x * 0.5;
 	color = vec4(0.0, 0.0, 0.0, 1.0);
-	if (up < -uFlat * 1.5 - 4.0 || up > uRise) return;
+	if (gone < -uFlat * 1.5 - 4.0 || gone > uReach) return;
 
 	// The hand: what is here was further to the side before.
 	vec2 hand = row(${LINES - 1}).xy;
@@ -46,7 +47,7 @@ void main() {
 	float dense = 1.0 + near - near * far * far / (AROUND * AROUND);
 	px.x += far * near;
 
-	float x = (px.x - middle) / middle, drift = max(up, 0.0) / uRise, thick = 0.062 + 0.10 * drift;
+	float x = (px.x - middle) / middle, drift = max(gone, 0.0) / uReach, thick = 0.062 + 0.10 * drift;
 	vec3 light = vec3(0.0);
 	for (int k = 0; k < ${RINGS + DROPS}; k++) {
 		vec4 much = row(k * 2 + 1);
@@ -58,7 +59,7 @@ void main() {
 		vec3 wall = sqrt(2.0 * wide * thick) * vec3(through(inside.r), through(inside.g), through(inside.b)) * sqrt(2.0 * wide / (wide + min(vec3(beside), wide)));
 		// Its far side and its near side: that one hangs a little lower.
 		float deep = sqrt(max(wide.g * wide.g - beside * beside, 0.0)), across = px.x * 0.85, along = wide.g * 9.0, rim = smoothstep(-0.6, 1.1, inside.g);
-		vec2 both = vec2(faded(up - deep * uFlat, rim), faded(up + deep * uFlat, rim)) * (0.45 + 1.1 * threads(across, along, floor(texelFetch(uRows, ivec2(0, k * 2 + 1), 0).a + 0.5)));
+		vec2 both = vec2(faded(gone - deep * uFlat, rim), faded(gone + deep * uFlat, rim)) * (0.45 + 1.1 * threads(across, along, floor(texelFetch(uRows, ivec2(0, k * 2 + 1), 0).a + 0.5)));
 		light += much.rgb * wall * 0.5 * (both.x + both.y);
 	}
 	light *= 0.154 / thick * dense;
@@ -86,18 +87,18 @@ export function mountCurtain({ canvas, words, room, ink }) {
 	let clock = 11, since = 0, size = null;
 
 	function fit(width, height) {
-		const flat = Math.min(width * 0.05, 24), base = height - UNDER - flat * 1.25;
-		size = { width, height, base, rise: base, flat };
+		const flat = Math.min(width * 0.05, 24), edge = BESIDE + flat * 1.25;
+		size = { width, height, base: WAY > 0 ? edge : height - edge, reach: height - edge, flat, way: WAY };
 	}
 	// The values for the picture, elapsed seconds later.
 	function step(elapsed) {
 		clock += elapsed;
 		since += elapsed;
 		rings.step(elapsed);
-		return { uBase: size.base, uRise: size.rise, uFlat: size.flat, uShown: 1 - (1 - Math.min(since / 2.4, 1)) ** 3 };
+		return { uBase: size.base, uReach: size.reach, uFlat: size.flat, uShown: 1 - (1 - Math.min(since / 2.4, 1)) ** 3 };
 	}
 	const picture = keepPicture({
-		canvas, shader: LIGHT, room, ink, words: letters.edges, fit, step, watch: panel.querySelector(words.blocks), still: 9,
+		canvas, shader: LIGHT, room, ink, words: letters.edges, fit, step, watch: panel.querySelector(words.blocks), calm: panel.querySelector(words.calm), still: 9,
 		tables: {
 			uRows: { width: ROWS, height: LINES, values: () => rings.table(clock, size) },
 			uThrough: { width: STEPS, height: 1, values: () => THROUGH, once: true },

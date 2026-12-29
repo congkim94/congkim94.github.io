@@ -1,8 +1,8 @@
-// The rings of light, and the hand in what rises from them. All of it is the same across a row of the picture, so
+// The rings of light, and the hand in what comes from them. All of it is the same across a row of the picture, so
 // it is worked out here once for each row: what the rings were like when the light that is there now left them.
 export const RINGS = 6, DROPS = 3; // that open by themselves, as many as can be seen at once, and that a press leaves
 export const ROWS = 256, LINES = (RINGS + DROPS) * 2 + 1; // of the table: two lines for each ring, and one for the hand
-const RISES = 4.4; // seconds from the rings to the top of the panel
+const TAKES = 4.4; // seconds from the rings to the other end of the panel
 const LIFTS = 0.56; // below 1 it sets out slowly and gets faster on its way
 const PACE = [1.08, 1.0, 0.93]; // how much of that red, green and blue take
 const EVERY = 3.5, UNEVEN = 2.0; // seconds between two rings, and by how much that differs
@@ -39,7 +39,7 @@ export function createRings() {
 		// For each ring and row a line with how wide it was for red, green and blue, and where its middle is, and one with
 		// how bright, and a number of its own. The last line: where across the hand was when this light went by, and how
 		// much it was there.
-		table(clock, { width, height, base, rise }) {
+		table(clock, { width, height, base, reach, way }) {
 			table.fill(0);
 			const latest = floor(clock / EVERY);
 			const all = Array.from({ length: RINGS }, (_, k) => {
@@ -48,7 +48,7 @@ export function createRings() {
 			}).concat(drops.map((one) => ({ ...one, most: 0.66, strong: 1.15 })));
 
 			for (let row = 0; row < ROWS; row++) {
-				const y = ((row + 0.5) / ROWS) * height, up = max(base - y, 0) / rise, since = RISES * up ** LIFTS;
+				const y = ((row + 0.5) / ROWS) * height, far = max((y - base) * way, 0) / reach, since = TAKES * far ** LIFTS;
 				const put = (line, k, value) => { table[(line * ROWS + row) * 4 + k] = value; };
 				all.forEach(({ age, most, strong, x, own }, i) => {
 					for (let k = 0; k < 3; k++) {
@@ -63,8 +63,8 @@ export function createRings() {
 				trail.forEach((one, i) => {
 					const before = since - one.age;
 					if (before < 0) return; // it had not set out yet
-					const off = rise * (before / RISES) ** (1 / LIFTS) - (base - one.at[1]);
-					const near = one.much * exp(-((off / (i === 0 && off < 0 ? 62 : 20)) ** 2)); // it begins to close in a little below
+					const off = reach * (before / TAKES) ** (1 / LIFTS) - (one.at[1] - base) * way;
+					const near = one.much * exp(-((off / (i === 0 && off < 0 ? 62 : 20)) ** 2)); // it begins to close in a little before
 					there += near;
 					across += near * one.at[0];
 					holds += near * exp(-one.age / 1.5);

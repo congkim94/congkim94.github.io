@@ -44,20 +44,29 @@ precision highp float;
 uniform highp sampler2D uPicture;
 uniform sampler2D uWords; // the letters with a soft edge around them, in red
 uniform vec3 uRoom, uInk;
+uniform vec2 uSize;
+uniform vec4 uCalm; // px: left, top, right and bottom of the words and what is under them
 in vec2 vUv;
 out vec4 color;
 vec3 linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 vec3 screen(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 float brightness(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); } // to the eye, as contrast is measured
+float held(float much, float knee, float most) { return much > knee ? knee + (most - knee) * (1.0 - exp((knee - much) / (most - knee))) : much; } // below most, and up to the knee as it is
+vec3 shown(vec3 light) { return 1.0 - (1.0 - uRoom) * exp(-light * 1.15); }
 void main() {
-	vec3 light = texture(uPicture, vUv).rgb;
-	light += 0.22 * textureLod(uPicture, vUv, 3.0).rgb + 0.20 * textureLod(uPicture, vUv, 5.0).rgb;
-	vec3 c = 1.0 - (1.0 - uRoom) * exp(-light * 1.15);
-	float near = texture(uWords, vec2(vUv.x, 1.0 - vUv.y)).r;
+	vec3 around = textureLod(uPicture, vUv, 5.0).rgb, light = texture(uPicture, vUv).rgb + 0.22 * textureLod(uPicture, vUv, 3.0).rgb + 0.20 * around;
+	vec3 c = shown(light);
+	// All of the light behind a longer text is held back alike, or each letter would have a shadow around it. That
+	// begins well before the text, and stays so after it. A letter by itself has its own.
+	vec2 px = vec2(vUv.x, 1.0 - vUv.y) * uSize, off = max(max(uCalm.xy - px, px - uCalm.zw), 0.0);
+	float near = max(texture(uWords, vec2(vUv.x, 1.0 - vUv.y)).r, 1.0 - smoothstep(4.0, 84.0, length(off)));
 	if (near > 0.0) {
-		vec3 calm = linear(c);
-		float most = (brightness(linear(uInk)) + 0.05) / ${READABLE} - 0.05, knee = most * 0.6, much = brightness(calm);
-		if (much > knee) calm *= (knee + (most - knee) * (1.0 - exp((knee - much) / (most - knee)))) / much;
+		float most = (brightness(linear(uInk)) + 0.05) / ${READABLE} - 0.05;
+		// First by how bright it is around here, which leaves the threads in it as they are, and then what is still too much.
+		float whole = brightness(linear(shown(1.42 * mix(around, textureLod(uPicture, vUv, 4.0).rgb, 0.5))));
+		vec3 calm = max(linear(c) * held(whole, most * 0.34, most * 0.62) / whole, linear(uRoom));
+		float much = brightness(calm);
+		calm *= held(much, most * 0.66, most) / much;
 		c = mix(c, screen(calm), smoothstep(0.0, 1.0, near));
 	}
 	color = vec4(c, 1.0);
@@ -102,11 +111,11 @@ function put(gl, { made, at }, values) {
 }
 
 // shader: gives the light at each place, above 0. room and ink: the colors of the panel and its words, from 0 to 1.
-// words: gives a picture of the letters with a soft edge around them, in red.
+// words: gives a picture of the letters with a soft edge around them, in red. calm: the longer text among them.
 // fit(width, height): the sizes it needs, whenever the panel has a new one. step(elapsed): the values of its
 // uniforms. tables: numbers for it, by the name of the uniform, one or four in each place. watch: what else can
 // change those sizes. still: the second it stands at where nothing should move.
-export function keepPicture({ canvas, shader, room, ink, words, fit, step, tables, watch, still }) {
+export function keepPicture({ canvas, shader, room, ink, words, fit, step, tables, watch, calm, still }) {
 	const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
 	if (!gl || !gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) return null;
 	const root = document.documentElement, panel = canvas.parentElement;
@@ -158,7 +167,8 @@ export function keepPicture({ canvas, shader, room, ink, words, fit, step, table
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 		}
 		Object.assign(canvas.style, { width: `${w / dots}px`, height: `${h / dots}px` }); // up to a dot past the panel's edge, to stay in step
-		size = { width, height, picture: [width, height].map((one) => Math.ceil(one * Math.min(dots, DOTS[less]))) };
+		const { offsetLeft: left, offsetTop: top, offsetWidth: across } = calm;
+		size = { width, height, calm: [left, top, left + across, height], picture: [width, height].map((one) => Math.ceil(one * Math.min(dots, DOTS[less]))) };
 		gl.activeTexture(gl.TEXTURE0);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, ...size.picture, 0, gl.RGBA, gl.HALF_FLOAT, null);
 		gl.activeTexture(gl.TEXTURE2);
@@ -181,7 +191,7 @@ export function keepPicture({ canvas, shader, room, ink, words, fit, step, table
 		gl.activeTexture(gl.TEXTURE0);
 		gl.generateMipmap(gl.TEXTURE_2D);
 		drawOn(mixed, ...size.picture);
-		put(gl, blend, { uPicture: 0, uWords: 3, uRoom: room, uInk: ink });
+		put(gl, blend, { uPicture: 0, uWords: 3, uRoom: room, uInk: ink, uSize: [size.width, size.height], uCalm: size.calm });
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		drawOn(null, canvas.width, canvas.height);
 		put(gl, finish, { uMixed: 2, uGrains: 1, uGrain: GRAIN.map((one) => one * (phone.matches ? ON_PHONE : 1)) });
