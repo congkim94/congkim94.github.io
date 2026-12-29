@@ -43,12 +43,12 @@ ${CHANCE}float noise(vec2 p) {
 // Half the opening on one side, px, x along it. body is how far it is open there, and most how far a tear of
 // this length opens. It is where the surface folds back, so it is quite smooth.
 float edge(float x, float body, float most, float seed) {
-	return pow(body, 0.85) * most * (0.62 + 0.76 * noise(vec2(x / 38.0, seed))) + min(body * 6.0, 1.0) * (0.5 + 1.8 * (noise(vec2(x / 9.0, seed + 9.0)) - 0.4));
+	return pow(body, 0.85) * most * (0.25 + 1.25 * noise(vec2(x / 30.0, seed))) + min(body * 6.0, 1.0) * (0.35 + 1.1 * (noise(vec2(x / 7.0, seed + 9.0)) - 0.4));
 }
 // The lip that is folded back there, px. It ends in a ragged edge: large bites, small ones, and fibers.
 float lip(float x, float body, float most, float seed) {
-	float bite = noise(vec2(x / 21.0, seed + 33.0));
-	return min(body * 2.5, 1.0) * max(most * (0.34 + 2.5 * bite * bite) + (noise(vec2(x / 6.0, seed + 44.0)) - 0.5) * min(most * 0.9, 8.0) + (noise(vec2(x / 1.9, seed + 55.0)) - 0.5) * min(most * 0.3, 2.6), 0.0);
+	float bite = noise(vec2(x / 15.0, seed + 33.0));
+	return min(body * 2.5, 1.0) * max((most + 1.0) * (0.35 + 2.5 * bite * bite) + (noise(vec2(x / 4.5, seed + 44.0)) - 0.5) * most * 0.8 + (noise(vec2(x / 1.7, seed + 55.0)) - 0.5) * most * 0.3, 0.0);
 }
 // From how much light there is to a color: that of the surface, then of light that comes through it, then of
 // the light itself.
@@ -62,14 +62,15 @@ vec3 tone(vec3 surface, vec3 light) {
 float turned(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
 // What comes through the opening at x and goes on for beyond px, for red, green and blue a little apart.
 vec3 shaft(float x, float body, float most, float beyond, float reach, int which) {
-	float soft = clamp(beyond / (reach * 0.9 + 60.0), 0.0, 1.0);
-	vec3 part = x + vec3(-1.0, 0.0, 1.0) * (0.25 + 2.1 * soft), much;
+	float soft = clamp(beyond / (reach * 0.36 + 44.0), 0.0, 1.0);
+	vec3 part = x + vec3(-1.0, 0.0, 1.0) * (0.18 + 1.1 * soft), much;
 	for (int c = 0; c < 3; c++) {
-		float fine = noise(vec2(part[c] / 5.5, float(which % 131) + uTime * 0.10)), mid = noise(vec2(part[c] / 15.0, float(which % 71) + uTime * 0.07)), large = noise(vec2(part[c] / 44.0, float(which % 37) - uTime * 0.05));
+		float fine = noise(vec2(part[c] / 3.2, float(which % 131) + uTime * 0.10)), mid = noise(vec2(part[c] / 8.0, float(which % 71) + uTime * 0.07)), large = noise(vec2(part[c] / 27.0, float(which % 37) - uTime * 0.05));
 		much[c] = (0.30 + 1.05 * large * large) * (0.26 + 0.95 * mid * mid + 1.55 * pow(fine, 4.0) * (1.0 - 0.45 * soft));
 	}
+	float further = 0.45 + 1.25 * noise(vec2(x / 13.0, float(which % 59) + uTime * 0.06));
 	float through = clamp((edge(x, body, most, float(which % 211)) + edge(x, body, most, float(which % 211) + 57.0)) / (2.0 * most), 0.0, 1.2);
-	return much * through * (0.42 * exp(-max(beyond, 0.0) / 26.0) + 0.80 * exp(-max(beyond, 0.0) / (reach * 0.50 + 46.0))) * smoothstep(1.0, 0.5, soft) * smoothstep(-most, most * 0.5, beyond);
+	return much * through * (0.40 * exp(-max(beyond, 0.0) / 11.0) + 0.60 * exp(-max(beyond, 0.0) / ((reach * 0.15 + 22.0) * further))) * smoothstep(1.0, 0.5, soft) * smoothstep(-most, most * 0.5, beyond);
 }
 // One tear: its light, the shade it puts on the surface around it (above 0 where it faces the lamp of the
 // room), and how much of the back of the surface shows here, and how that is lit.
@@ -77,7 +78,7 @@ void tear(vec2 px, int one, inout vec3 light, inout float shade, inout vec2 back
 	vec4 about = uTears[one * 2], sizes = uTears[one * 2 + 1];
 	int which = int(about.z), count = int(about.w), first = one * ${POINTS}, nearest = 1;
 	if (count < 2) return;
-	float most = clamp(1.6 + sizes.z * 0.036, 2.4, 13.0), reach = min(sizes.z, 300.0), gone = sizes.w;
+	float most = clamp(1.2 + sizes.z * 0.010, 1.6, 4.2), reach = min(sizes.z, 300.0), gone = sizes.w;
 
 	// Along all of it: the nearest place, and where the light goes through on its way here. The lamp behind the
 	// surface is at about.xy.
@@ -87,8 +88,8 @@ void tear(vec2 px, int one, inout vec3 light, inout float shade, inout vec2 back
 	float before = turned(view, uPoints[first].xy - about.xy);
 	vec3 shafts = vec3(0.0);
 	// The shadow of the lips, all of them together: away from the lamp of the room, which is at the upper left.
-	float shadow = 0.0, blur = 7.0 + most * 1.7;
-	vec2 shifted = px - vec2(0.45, 0.80) * (3.0 + most * 1.2);
+	float shadow = 0.0, blur = 4.0 + most * 1.6;
+	vec2 shifted = px - vec2(0.45, 0.80) * (2.0 + most * 1.2);
 	for (int i = 1; i < ${POINTS}; i++) {
 		if (i >= count) break;
 		vec4 a = uPoints[first + i - 1], b = uPoints[first + i];
@@ -116,7 +117,7 @@ void tear(vec2 px, int one, inout vec3 light, inout float shade, inout vec2 back
 	vec2 along = normalize(mix(wayA, wayB, t) + vec2(0.001, 0.0)), across = vec2(-along.y, along.x);
 	float body = mix(a.z, b.z, t), crease = mix(a.w, b.w, t), open = min(body * 2.0, 1.0), wide = most * min(body * 1.5, 1.0), grain = float(which % 173);
 	// It doesn't run straight: the surface gives way to one side and then the other.
-	float astray = min(body * 2.5, 1.0) * most * (1.8 * (noise(vec2(x / 38.0, grain)) - 0.5) + 0.8 * (noise(vec2(x / 11.0, grain + 5.0)) - 0.5) + 0.4 * (noise(vec2(x / 4.0, grain + 11.0)) - 0.5));
+	float astray = min(body * 2.5, 1.0) * (most + 1.5) * (1.8 * (noise(vec2(x / 38.0, grain)) - 0.5) + 0.8 * (noise(vec2(x / 11.0, grain + 5.0)) - 0.5) + 0.4 * (noise(vec2(x / 4.0, grain + 11.0)) - 0.5));
 	off -= across * astray;
 	float n = dot(off, across), side = n < 0.0 ? 0.0 : 1.0, away = length(off), seed = float(which % 211) + side * 57.0;
 	float gap = edge(x, body, most, seed), d = away - gap, fold = lip(x, body, most, seed), past = d - fold; // d is below 0 in the opening
@@ -134,10 +135,10 @@ void tear(vec2 px, int one, inout vec3 light, inout float shade, inout vec2 back
 	// The light in the opening is too much for the eye, and spills over its edges.
 	float depth = smoothstep(0.0, -max(gap * 0.75, 1.4), d);
 	light += hole * smoothstep(0.02, 0.30, open) * (1.05 + 1.1 * depth);
-	light += (1.0 - hole) * open * smoothstep(0.0, 0.5, body) * (0.60 * exp(-max(d, 0.0) / (1.2 + wide * 0.13)) + 0.17 * exp(-max(d, 0.0) / (3.0 + wide * 0.55)));
+	light += (1.0 - hole) * open * smoothstep(0.0, 0.5, body) * (0.60 * exp(-max(d, 0.0) / (0.9 + wide * 0.13)) + 0.15 * exp(-max(d, 0.0) / (2.0 + wide * 0.6)));
 	// It catches the round of the lip, and shines through it, and through the surface next to it.
 	light += folded * open * (0.26 * exp(-max(d, 0.0) / (1.3 + fold * 0.14)) + 0.07 * (1.0 - 0.6 * v) + 0.06 * pale);
-	light += (1.0 - hole) * open * body * (0.10 * exp(-max(d, 0.0) / (8.0 + wide * 1.4)));
+	light += (1.0 - hole) * open * body * (0.09 * exp(-max(d, 0.0) / (5.0 + wide * 1.4)));
 }
 void main() {
 	vec2 px = vec2(vUv.x, 1.0 - vUv.y) * uSize;
