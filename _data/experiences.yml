@@ -12,7 +12,7 @@
   panel: plain
   control: none
   wears: pearl
-  script: /assets/javascripts/home-split-streaks.js?v=26
+  script: /assets/javascripts/home-split-streaks.js?v=27
 - id: rings
   name: Rings
   panel: curtain

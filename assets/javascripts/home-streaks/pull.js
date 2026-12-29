@@ -1,12 +1,12 @@
 // The panel's surface, which tears where it is pulled. A press opens a small slit. Dragging tears it on,
-// along the way the hand goes: what is torn stays where it is. When it is let go it stays open for a while.
-// Then it closes from its ends, and the surface is whole again.
+// along the way the hand goes: what is torn stays where it is. When it is let go
+// it closes from its ends, and the surface is whole again.
 
 export const MOST = 8; // tears at once
 export const POINTS = 288; // on each, one every APART px, and the last one under the hand
 export const APART = 16;
 export const PART = 8; // points in each part of a tear, see points()
-export const STAYS = 6; // seconds that it stays open when it is let go
+export const STAYS = 0; // seconds that it stays open when it is let go
 const OPEN = 5; // of MOST. When there are more, the oldest closes early
 const SLIT = 19; // px. Half of what a press opens by itself
 const LONGEST = 4000; // px. What is torn further back than this closes again, or there would be no end to it
