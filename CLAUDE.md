@@ -35,6 +35,7 @@ Cong works on this project in Claude Code cloud sessions.
 - `_includes/case-window.html` — the window a case study opens in. A study rests in a `<template>` until then, so nothing in it loads with the page.
 - `_layouts/default.html` (current) and `_layouts/protected.html` (legacy).
 - Styles: `assets/stylesheets/main.scss` imports `_sass/_base/*` and `_sass/_components/*` (one partial per page/component).
+- Font: Google Sans Flex from `assets/fonts/`, cut down to weights 400–500 and optical sizes 12–72 so that it is there before the words come in (`_includes/font.html`). A heavier weight or larger size needs a new cut.
 - Scripts: plain JS in `assets/javascripts/` (no bundler, no framework). jQuery/TweenMax/anime are legacy vendored libraries.
 - CSS/JS are cache-busted by hand with `?v=` query strings in `_layouts/default.html`; bump the number when you change `main.scss` or `home-day.js`.
 - Locked case studies on the home page: `assets/locked/*.json` publish `_includes/{ae,checkout,ds}-case.html` encrypted (`_plugins/locked_cases.rb`), and `locked-case.js` opens them in the case window. The password is the repository secret `CASE_PASSWORD`; the deploy stops without it. Never include these files in a page directly: their text would be public.
