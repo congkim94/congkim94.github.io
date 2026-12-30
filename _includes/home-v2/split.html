@@ -66,10 +66,15 @@
 					body.classList.add("is-landed");
 				}, reduce ? 220 : 1400);
 			};
-			// Wait a paint + a tick so opacity:0 is committed before we enter.
-			window.requestAnimationFrame(function () {
+			// The words land in their own font, unless it takes too long. Then a paint + a tick, so opacity:0 is
+			// committed before we enter.
+			var font = document.fonts ? document.fonts.load('16px "Google Sans Flex"').catch(function () {}) : null;
+			var enough = new Promise(function (done) { window.setTimeout(done, 500); });
+			Promise.race([font, enough]).then(function () {
 				window.requestAnimationFrame(function () {
-					window.setTimeout(enter, 40);
+					window.requestAnimationFrame(function () {
+						window.setTimeout(enter, 40);
+					});
 				});
 			});
 		})();
