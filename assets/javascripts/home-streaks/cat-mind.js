@@ -4,7 +4,9 @@ import { HELD, clamp, mix, smooth } from "./cat-body.js?v=2";
 
 const HALF = Math.PI / 2;
 const TURNED = 0.1; // it always faces a little towards who looks at it
-const PAW = 2.45, SPRINGS = [4.6, 7.4]; // how far ahead of its middle it taps the ball best, and from how far it pounces
+const PAW = 2.45, SPRINGS = [4.6, 7.4], CLOSE = 3; // how far ahead of its middle it taps the ball best, from how far it pounces, and how near it can still do that
+const WHIRLS = 2.3; // how far it gets when it turns around its hind legs
+const SEAT = 1.9; // the room it needs on both sides when it sits
 const ROUNDS = 5, AGAIN = 3; // how often it plays with the ball, the first time and after someone moved it
 const between = (low, high) => low + Math.random() * (high - low);
 
@@ -34,9 +36,11 @@ export function createMind(cat, world) {
 			const ball = world.ball();
 			if (!ball || ball.held) return false;
 			const f = far(ball, clamp(Math.abs(ball.x - body.x) / 26, 0, 0.35)), left = f - ahead;
-			if (f < -0.4 && Math.abs(body.speed) < 9) { yield* turn(-way(), true); continue; }
+			// A ball that lies right behind it would do so again after a turn around its hind legs.
+			if (f < -0.4 && Math.abs(body.speed) < 9) { yield* turn(-way(), f < -WHIRLS || !quiet(ball)); continue; }
 			if (f > 1.4 && f < 3 && Math.abs(body.speed) < 7 && reachable(ball)) return "near";
-			if (Math.abs(left) < 0.4 && Math.abs(body.speed) < 3) return "there";
+			// A ball that lies still won't get any further away.
+			if (left < 0.4 && (left > -0.4 || (f > CLOSE && quiet(ball))) && Math.abs(body.speed) < 3) return "there";
 			const most = left > 7 ? 27 : left > 3 ? 19 : left > 1.3 ? 11 : 6, speed = left > 0 ? Math.min(most * mood, Math.sqrt(2 * 52 * left)) : f < 1.4 ? -5 : 0, low = clamp(1 - Math.abs(speed) / 14, 0, 1);
 			held = speed > 13 ? HELD.run : low > 0.4 ? HELD.stalk : HELD.go;
 			t += yield { speed, yaw: facing(way()), held, look: ballAt(ball), pupil: 0.6, gains: 90, brakes: 62, quick: 10, follows: !quiet(ball), breath: 0.9 };
@@ -69,7 +73,7 @@ export function createMind(cat, world) {
 		let t = 0, next = 0, side = 0;
 		while (t < waits + treads) {
 			const ball = world.ball();
-			if (!ball || ball.held || far(ball) < SPRINGS[0] - 1.6 || far(ball) > SPRINGS[1] + 1.2) return false;
+			if (!ball || ball.held || far(ball) < CLOSE || far(ball) > SPRINGS[1] + 1.2) return false;
 			const u = clamp((t - waits) / 0.25, 0, 1) * clamp((waits + treads - t) / 0.1, 0, 1), beat = Math.sin((t - waits) * 3.3 * Math.PI * 2);
 			if (u > 0.3 && t > next) { cat.lift(legs[side], 0.13, 0.09); side ^= 1; next = t + 0.5 / 3.3; }
 			t += yield {
@@ -171,9 +175,21 @@ export function createMind(cat, world) {
 		yield* during(seconds, () => { const ball = world.ball(); return { speed: 0, yaw: facing(way()), held: { ...HELD.stalk, hip: 1.95, top: 2.02, head: 2.25 }, look: ball && ballAt(ball), follows: true, pupil: 0.7, ears: 0 }; });
 	}
 
+	// --- Walks out from behind the edge of the panel or the year, so that all of it can be seen where it sits.
+	function* comeOut(w) {
+		const left = () => (w > 0 ? SEAT - body.x : body.x + SEAT - world.right);
+		for (let t = 0; t < 2 && left() > 0;) {
+			const ball = world.ball();
+			if (!ball) return;
+			if (ball.held) wasMoved = true;
+			t += yield { speed: Math.min(4.6, 1.6 + left() * 3), yaw: facing(w), held: HELD.go, look: ballAt(ball), follows: true, pupil: 0.6, gains: 16, brakes: 24, quick: 8 };
+		}
+	}
+
 	// --- Sits down: its hind paws step under it, it lets its hips sink, and lays its tail around itself.
 	function* sit() {
 		const w = way();
+		yield* comeOut(w);
 		let t = 0, looks = between(2.2, 3.2), glance = 0;
 		for (;;) {
 			const ball = world.ball();

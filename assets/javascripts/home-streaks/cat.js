@@ -2,7 +2,7 @@
 // as soon as something else falls out of a tear she takes fright and runs off. What she does is in cat-mind.js, how she
 // moves in cat-body.js, and how she looks in cat-draw.js. She is drawn live, as often as the screen can show it.
 import { createBody } from "./cat-body.js?v=2";
-import { createMind } from "./cat-mind.js?v=2";
+import { createMind } from "./cat-mind.js?v=3";
 import { createDrawing } from "./cat-draw.js?v=2";
 
 const BODY = "/assets/images/streaks/cat.bin?v=2", COAT = "/assets/images/streaks/cat-coat.webp?v=2";
