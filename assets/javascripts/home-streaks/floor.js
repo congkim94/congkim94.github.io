@@ -128,21 +128,28 @@ export function createFloor() {
 			paint.fillRect(-width, -wide, width * 2, wide * 2);
 			paint.restore();
 		},
+		// The light that falls on it out of a tear: from how high up, the wider and the weaker.
+		shine(paint, { much, x, y }) {
+			if (much <= 0) return;
+			const at = line(0.5), high = Math.max(at - y, 0), wide = 90 + high * 0.66;
+			paint.globalAlpha = much * clamp(210 / (high + 130), 0.35, 1) * 0.23;
+			paint.drawImage(blot("255, 252, 247"), x - wide, at - wide * 0.4, wide * 2, wide * 0.8);
+			paint.globalAlpha = 1;
+		},
 		shadow(paint, x, y, wide, high, alpha) {
 			paint.globalAlpha = alpha;
-			paint.drawImage(blot(), x - wide, y - high, wide * 2, high * 2);
+			paint.drawImage(blot("0, 0, 0"), x - wide, y - high, wide * 2, high * 2);
 			paint.globalAlpha = 1;
 		},
 	};
 }
 
 // A round, soft spot.
-let spot = null;
-function blot() {
-	if (spot) return spot;
-	spot = Object.assign(document.createElement("canvas"), { width: 96, height: 96 });
-	const on = spot.getContext("2d"), fade = on.createRadialGradient(48, 48, 0, 48, 48, 48);
-	for (let k = 0; k <= 8; k++) fade.addColorStop(k / 8, `rgba(0, 0, 0, ${(1 - (k / 8) ** 2) ** 2})`);
+const spots = {};
+function blot(color) {
+	if (spots[color]) return spots[color];
+	const spot = (spots[color] = Object.assign(document.createElement("canvas"), { width: 96, height: 96 })), on = spot.getContext("2d"), fade = on.createRadialGradient(48, 48, 0, 48, 48, 48);
+	for (let k = 0; k <= 8; k++) fade.addColorStop(k / 8, `rgba(${color}, ${(1 - (k / 8) ** 2) ** 2})`);
 	on.fillStyle = fade;
 	on.fillRect(0, 0, 96, 96);
 	return spot;

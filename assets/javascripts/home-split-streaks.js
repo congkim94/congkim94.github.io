@@ -1,9 +1,9 @@
 // Rift: the panel is plain, until someone presses it and tears it open. In the colors of the page's theme (_themes.scss).
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done, and
 // the cat comes to play with what falls out of that.
-import { mountStreaks, parts } from "./home-streaks/scene.js?v=13";
-import { createThings } from "./home-streaks/things.js?v=18";
-import { createCat } from "./home-streaks/cat.js?v=6";
+import { mountStreaks, parts } from "./home-streaks/scene.js?v=14";
+import { createThings } from "./home-streaks/things.js?v=19";
+import { createCat } from "./home-streaks/cat.js?v=7";
 
 // signal: ends it, when another experience takes its place (experiences.js).
 export function enter({ panel, canvas, signal }) {
@@ -21,7 +21,7 @@ export function enter({ panel, canvas, signal }) {
 	panel.classList.add("is-lit");
 	const things = createThings({
 		panel, after: canvas, under: words, ledge: panel.querySelector(".home-split__year"),
-		light: colors[parts.indexOf("white")], dark: colors[parts.indexOf("room")],
+		light: colors[parts.indexOf("white")], dark: colors[parts.indexOf("room")], glow: () => streaks.glow(),
 		motionOk: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, signal,
 	});
 	const loaded = things.load();
@@ -31,7 +31,7 @@ export function enter({ panel, canvas, signal }) {
 	// One for every so many px that are torn.
 	const FIRST = 58, EVERY = 96;
 	let torn = 0, before = null, when = 0, way = [0, 0]; // way: how fast the hand goes, px/s
-	const tear = (at) => { torn = EVERY - FIRST; before = at; when = performance.now(); way = [0, 0]; streaks.press(at); };
+	const tear = (at) => { torn = EVERY - FIRST; before = at; when = performance.now(); way = [0, 0]; streaks.press(at); things.wake(); };
 	const tearOn = (at) => {
 		const now = performance.now(), passed = Math.max((now - when) / 1000, 0.004), part = 1 - Math.exp(-passed / 0.05);
 		way = way.map((one, k) => one + ((at[k] - before[k]) / passed - one) * part);
@@ -40,12 +40,14 @@ export function enter({ panel, canvas, signal }) {
 		if (torn >= EVERY) {
 			torn %= EVERY; // no more than one at a time
 			const from = [(at[0] + before[0]) / 2, (at[1] + before[1]) / 2];
-			things.drop(from, way);
+			const long = Math.hypot(at[0] - before[0], at[1] - before[1]) || 1, turn = at.map((one, k) => (one - before[k]) / long), room = things.drop(from, way, turn);
+			if (room) streaks.gape(from, room.wide, room.high, turn);
 			if (drawing) cat.come();
 			else cat.flee(from);
 		}
 		before = at;
 		streaks.drag(at);
+		things.wake();
 	};
 
 	const place = ({ clientX, clientY }) => { const edge = canvas.getBoundingClientRect(); return [clientX - edge.left, clientY - edge.top]; };

@@ -1,9 +1,10 @@
-// The things that fall out of a tear. Each comes out as light, takes its own colors, and drops to a free place on the
+// The things that fall out of a tear. Each comes from the other side of it (through.js), and drops to a free place on the
 // floor (floor.js). What is flat falls over and lies there, and the rest stands. Only when the floor is full they pile
 // up. They are pictures (models/streaks), and circles when they bump into each other.
 import { shapes } from "./shapes.js?v=8";
 import { createCloth } from "./cloth.js?v=7";
-import { TILT, createFloor, nearness, seats } from "./floor.js?v=1";
+import { TILT, createFloor, nearness, seats } from "./floor.js?v=2";
+import { COMES, LATE, draw as drawThrough, drifts, grows, isThrough, weighs } from "./through.js?v=1";
 
 // How long the longer side is, px, and how much each jumps. The first is what the hint lets out. The last number
 // is how much the air holds it up, for what is light (the soft ones are in cloth.js).
@@ -42,7 +43,8 @@ const FULL = 0.42; // how much of the room under the words they fill, at most
 const SMALLEST = 0.5; // of their size, where there is little room
 const FALLS = 1900, STEP = 1 / 120, TIMES = 8; // px/s², seconds, and how often each touch is looked at in a step
 const SINK = 0.8; // px that they may lie in each other
-const COMES = 0.5, LEAVES = 0.35; // seconds
+const LEAVES = 0.35; // seconds
+const SHINES = 1.9; // for so many seconds after it set out the light of the tear can be seen on it
 const RESTS = 0.5, STAYS = 3.5; // one that went no further than so many px in so many seconds has come to rest
 const FASTEST = 2800; // px/s
 const HIT = 80; // px/s. What hits harder than this wakes what it hits
@@ -56,7 +58,8 @@ const mix = (a, b, t) => a + (b - a) * t;
 const between = (low, high) => mix(low, high, Math.random());
 
 // ledge: what they don't cover. under: what they don't pile up over. light and dark: the colors of the brightest and of the panel.
-export function createThings({ panel, after, ledge, under, light, dark, motionOk, signal }) {
+// glow: tells how much light comes out of the tears, and from where.
+export function createThings({ panel, after, ledge, under, light, dark, glow, motionOk, signal }) {
 	const canvas = Object.assign(document.createElement("canvas"), { className: "home-split__things" });
 	canvas.setAttribute("aria-hidden", "true");
 	after.after(canvas);
@@ -112,6 +115,7 @@ export function createThings({ panel, after, ledge, under, light, dark, motionOk
 		const [isCore, large] = SOFT[thing.name]?.core || [() => true, 1], [wide, high] = shape.box, [mx, my] = shape.middle;
 		thing.circles = shape.circles.filter(([x, y]) => isCore((x + mx) / wide, (y + my) / high)).map(([x, y, r]) => [(thing.flip ? -x : x) * size, y * size, r * size * large]);
 		thing.reach = Math.max(...thing.circles.map(([x, y, r]) => Math.hypot(x, y) + r));
+		thing.whole = Math.max(...shape.circles.map(([x, y, r]) => Math.hypot(x, y) + r)) * size; // with all that is soft
 		// For its place on the floor (floor.js).
 		const { lies, deep = 0 } = MADE[thing.name];
 		thing.lies = lies * room.scale || 0;
@@ -140,7 +144,7 @@ export function createThings({ panel, after, ledge, under, light, dark, motionOk
 	};
 	const fixed = (thing) => !thing || thing.rests;
 	const eases = (thing) => (fixed(thing) ? 0 : thing.light), turns = (thing) => (fixed(thing) ? 0 : thing.loose / nearness(thing.back) ** 2);
-	const solid = (thing) => thing.age > COMES * 0.5 && !thing.leaving;
+	const solid = (thing) => !thing.door && !thing.leaving;
 	function give(thing, x, y, speed) {
 		if (!thing || !GIVES[thing.name]) return;
 		const far = GIVES[thing.name] * Math.min(speed / 750, 1);
@@ -176,7 +180,7 @@ export function createThings({ panel, after, ledge, under, light, dark, motionOk
 				const x = a.x + cx, y = a.y + cy;
 				add(a, null, 1, 0, x - r, y, r - x, n, 0);
 				add(a, null, -1, 0, x + r, y, x + r - width, n, 1);
-				if (a.lies && hand?.thing !== a && y + r > foot && a.age > COMES * 0.5) flats.add(a);
+				if (a.lies && hand?.thing !== a && y + r > foot && !a.door) flats.add(a);
 				else add(a, null, 0, -1, x, y + r, y + r - foot, n, 2);
 				if (a.age > COMES) add(a, null, 0, 1, x, y - r, r - y, n, 3); // it can be thrown, but not out at the top
 				if (!isByYear) return;
@@ -282,7 +286,7 @@ export function createThings({ panel, after, ledge, under, light, dark, motionOk
 	function falls(thing, far) {
 		let { vy, age } = thing, y = 0, t = 0;
 		for (; y < far && t < 3; t += STEP) {
-			vy = (vy + FALLS * STEP * clamp((age + t) / COMES - 0.2, 0, 1)) * Math.exp(-(thing.air + 0.18) * STEP);
+			vy = (vy + FALLS * STEP * weighs(age + t)) * Math.exp(-(thing.air + 0.18) * STEP);
 			y += vy * STEP;
 		}
 		return Math.max(t, 0.05);
@@ -296,7 +300,7 @@ export function createThings({ panel, after, ledge, under, light, dark, motionOk
 	function aim(thing, isNew) {
 		const { name, seats: ways } = thing, { turns: most } = MADE[name], isRound = name === "ball";
 		const low = (angle, back) => Math.max(...thing.circles.map(([x, y, r]) => x * Math.sin(angle) + y * Math.cos(angle) + r)) * nearness(back), foot = thing.y + thing.low;
-		const about = falls(thing, floor.line(0.5) - thing.y - low(thing.angle, 0.5)), x = thing.x + thing.vx * about * 0.95, isLow = !isNew && floor.line(thing.back) - foot < LIFTED + 6;
+		const about = falls(thing, floor.line(0.5) - thing.y - low(thing.angle, 0.5)), x = thing.x + thing.vx * (isNew ? Math.max(about - LATE, 0.2) : about) * 0.95, isLow = !isNew && floor.line(thing.back) - foot < LIFTED + 6;
 		const upright = () => { // the firmer it stands the likelier, and best the way its picture was drawn
 			const all = ways.map(({ angle, firm }) => ({ angle, much: firm * (Math.cos(angle) > 0.9 ? 4 : 1) }));
 			let which = Math.random() * all.reduce((sum, { much }) => sum + much, 0);
@@ -304,14 +308,16 @@ export function createThings({ panel, after, ledge, under, light, dark, motionOk
 		};
 		const ends = thing.angle + thing.spin * about, nearest = () => ways.map(({ angle }) => angle + Math.round((ends - angle) / (Math.PI * 2)) * Math.PI * 2).sort((a, b) => Math.abs(a - ends) - Math.abs(b - ends))[0] ?? ends;
 		const angles = isRound ? [0] : !isNew ? [thing.lies ? ends : nearest()] : thing.lies ? [between(-most, most), between(-most, most)] : [upright(), upright()];
-		const goes = floor.find(thing, { x, ways: angles, ...around(thing), roams: isNew ? Math.min(330 * about, room.width) : isLow ? 60 : 24, at: isLow ? thing.back : null, stays: isLow });
+		const goes = floor.find(thing, { x, ways: angles, ...around(thing), roams: isNew ? Math.min(420 * Math.max(about - LATE, 0.2), room.width) : isLow ? 60 : 24, at: isLow ? thing.back : null, stays: isLow });
 		if (isRound && (plays || (isNew && things.every((one) => one.name === "ball")))) Object.assign(goes, { x, back: PLAY - ASIDE });
 		const lasts = falls(thing, floor.line(goes.back) - thing.y - low(goes.angle, goes.back));
 		thing.plan = { ...goes, from: thing.back, starts: thing.age, lasts: Math.max(lasts, Math.abs(goes.back - thing.back) / 2.2, 0.14), isWhole: isNew };
 		if (!isNew) return;
 		// It slows down a little on its way.
 		const calm = clamp((ways.find(({ angle }) => angle === goes.angle)?.firm || 1) / 0.14, 0.3, 1); // what could easily topple comes down with less of a turn
-		thing.vx = ((goes.x - thing.x) / lasts) * (1 + 0.09 * lasts);
+		const free = Math.max(lasts - LATE, 0.2);
+		thing.plan.vx = ((goes.x - thing.x) / free) * (1 + 0.09 * free);
+		thing.vx = 0;
 		thing.spin *= calm;
 		if (!isRound) thing.angle = goes.angle + (thing.lies ? 0 : between(-0.16, 0.16) * calm) - (thing.spin * (1 - Math.exp(-0.36 * lasts))) / 0.36;
 	}
@@ -329,6 +335,7 @@ export function createThings({ panel, after, ledge, under, light, dark, motionOk
 		}
 		const { plan } = thing;
 		if (!plan) return;
+		if (plan.isWhole && thing.age < 0.84) thing.vx = plan.vx * drifts(thing.age);
 		const part = clamp((thing.age - plan.starts) / plan.lasts, 0, 1), gone = part * part * (3 - 2 * part);
 		shift(thing, mix(plan.from, plan.back, gone));
 		if (plan.aside) { thing.x += plan.aside * (gone - plan.gone); plan.gone = gone; }
@@ -376,10 +383,11 @@ export function createThings({ panel, after, ledge, under, light, dark, motionOk
 			thing.pressed += thing.pressing * STEP;
 			if (Math.abs(thing.pressed) < 0.002 && Math.abs(thing.pressing) < 0.05) thing.pressed = thing.pressing = 0;
 			if (thing.rests) continue;
-			thing.grown = 0.24 + 0.76 * slow(thing.age / COMES);
+			thing.grown = grows(thing.age);
+			if (thing.door && isThrough(thing, thing.whole * thing.grown * nearness(thing.back))) thing.door = null;
 			if (thing.laid) continue;
 			travel(thing);
-			thing.vy += FALLS * STEP * clamp(thing.age / COMES - 0.2, 0, 1); // it hangs in the opening for a moment
+			thing.vy += FALLS * STEP * weighs(thing.age);
 			if (thing.air) thing.vy *= Math.exp(-thing.air * STEP);
 			place(thing);
 		}
@@ -422,7 +430,7 @@ export function createThings({ panel, after, ledge, under, light, dark, motionOk
 			if (thing.x !== inside[0]) { thing.x = inside[0]; thing.vx = 0; }
 			if (thing.y !== inside[1]) { thing.y = inside[1]; thing.vy = 0; }
 			if (hand?.thing === thing) thing.spin *= 0.97; // it doesn't swing for long
-			if (SOFT[thing.name] && thing.age > COMES && (thing.turn = !thing.turn)) follow(thing); // every other step is enough
+			if (SOFT[thing.name] && !thing.door && (thing.turn = !thing.turn)) follow(thing); // every other step is enough
 			const { x, y, angle, from } = thing;
 			thing.since += STEP;
 			thing.awake += STEP;
@@ -470,7 +478,8 @@ export function createThings({ panel, after, ledge, under, light, dark, motionOk
 	// From the one furthest back to the one in front. What lies is under what stands, and what is in the hand is over all.
 	const inOrder = () => { const at = (one) => (hand?.thing === one ? 3e6 : one.laid ? one.laid : 2e6 - one.back * 1e6); return [...things].sort((a, b) => at(a) - at(b)); };
 	const isTooHigh = (thing) => thing.rests && top(thing) < room.top;
-	const isLit = () => lamp === (things.length ? 1 : 0);
+	const shines = () => (motionOk ? glow() : { much: 0, x: 0, y: 0 }); // the light of the tears, which goes again by itself
+	const isLit = () => lamp === (things.length ? 1 : 0) && !shines().much;
 	const isStill = () => isLit() && things.every((thing) => thing.rests && !thing.leaving && !thing.pressed) && !things.some(isTooHigh) && !hand;
 
 	function draw() {
@@ -478,46 +487,65 @@ export function createThings({ panel, after, ledge, under, light, dark, motionOk
 		paint.setTransform(dots, 0, 0, dots, 0, 0);
 		paint.clearRect(0, 0, width, height);
 		floor.light(paint, lamp);
+		const shine = shines();
+		floor.shine(paint, shine);
 		const all = inOrder(), stand = all.findIndex((thing) => !thing.laid);
 		all.forEach((thing, k) => {
 			if (k === stand) for (const one of all.slice(k)) shade(one); // over what lies there
-			const { name, x, y, angle, flip, size, age, leaving, shape, color, cloth, flat, pressed, pressedBy: [nx, ny] } = thing;
+			const { x, y, age, leaving, cloth, flat } = thing;
 			if (cloth) {
 				cloth.draw(paint, dots, leaving ? 1 - leaving : 1, thing.moved, flat, footOf(thing));
 				thing.moved = false;
 				return;
 			}
-			const one = pictures[name], part = size / Math.max(one.picture.width, one.picture.height), [mx, my] = shape.middle, glow = 1 - slow((age - 0.06) / COMES), grown = thing.grown * nearness(thing.back), reach = thing.reach * nearness(thing.back);
-			const big = grown * (leaving ? 1 - 0.3 * leaving : 1), gone = leaving ? 1 - leaving : 1, [w, h] = [one.picture.width * part, one.picture.height * part], pad = PAD * part;
-			// Pressed flat where it hit, it is as much wider.
-			const turn = (down) => {
-				paint.setTransform(dots, 0, 0, dots, (x - nx * pressed * reach * 0.6) * dots, (y + down - ny * pressed * reach * 0.6) * dots);
-				if (pressed) { const to = Math.atan2(ny, nx); paint.rotate(to); paint.scale(1 - pressed, 1 + pressed * 0.5); paint.rotate(-to); }
-				paint.scale(1, flat);
-				paint.rotate(angle);
-				paint.scale(flip ? -big : big, big);
-			};
+			if (thing.door) return drawThrough({ paint, dots, thing, reach: thing.whole * thing.grown * nearness(thing.back), light, dark, turn: (...how) => turn(thing, ...how), put: (on, what) => put(thing, on, what) });
+			const gone = leaving ? 1 - leaving : 1;
 			// The shadow that it throws on what is behind it, or under it.
-			turn(thing.laid ? 3 + thing.lies * 0.5 + thing.hop * 0.6 : 3);
-			paint.globalAlpha = (thing.laid ? 0.5 : 0.24) * gone * (1 - glow);
-			paint.drawImage(one.shade, -mx * size - pad, -my * size - pad, w + pad * 2, h + pad * 2);
-			turn(0);
-			paint.globalAlpha = gone * clamp(age / 0.12, 0, 1);
-			paint.drawImage(one.picture, -mx * size, -my * size, w, h);
-			if (glow > 0.01) {
-				paint.globalAlpha *= glow;
-				paint.drawImage(lit(one, color), -mx * size, -my * size, w, h);
+			turn(thing, paint, x, y + (thing.laid ? 3 + thing.lies * 0.5 + thing.hop * 0.6 : 3));
+			paint.globalAlpha = (thing.laid ? 0.5 : 0.24) * gone;
+			put(thing, paint, "soft");
+			// The light of the tear it came out of, on the edge that is next to it.
+			const { born } = thing, shines = born && age < SHINES ? 0.85 * Math.exp(-Math.hypot(x - born.x, y - born.y) / 130) * (1 - slow((age - 0.86) / (SHINES - 0.86))) : 0;
+			if (shines > 0.02) {
+				const far = Math.hypot(x - born.x, y - born.y) || 1;
+				turn(thing, paint, x - ((x - born.x) / far) * 1.6, y - ((y - born.y) / far) * 1.6);
+				paint.globalAlpha = shines * gone;
+				put(thing, paint, light);
 			}
-			else if (dark && thing.back > 0.08) { // less light gets to the wall
-				paint.globalAlpha *= 0.26 * thing.back;
-				paint.drawImage(lit(one, dark), -mx * size, -my * size, w, h);
+			turn(thing, paint, x, y);
+			paint.globalAlpha = gone;
+			put(thing, paint, "picture");
+			if (thing.back > 0.08) { // less light gets to the wall
+				paint.globalAlpha = gone * 0.26 * thing.back;
+				put(thing, paint, dark);
+			}
+			const lit = shine.much * 0.17 * Math.exp(-Math.hypot(x - shine.x, y - shine.y) / 330);
+			if (lit > 0.01) {
+				paint.globalAlpha = gone * lit;
+				put(thing, paint, light);
 			}
 		});
 		paint.globalAlpha = 1;
 	}
+	// Turns the paper so that a picture of the thing can be put down on it, with its middle at x and y, px. drawn: which way it is drawn out, and how much.
+	function turn(thing, on, x, y, drawn = null) {
+		const { angle, flip, leaving, flat, pressed, pressedBy: [nx, ny] } = thing, { dots } = room, big = thing.grown * nearness(thing.back), reach = thing.reach * big, now = big * (leaving ? 1 - 0.3 * leaving : 1);
+		on.setTransform(dots, 0, 0, dots, (x - nx * pressed * reach * 0.6) * dots, (y - ny * pressed * reach * 0.6) * dots);
+		// Pressed flat where it hit, it is as much wider.
+		if (pressed) { const to = Math.atan2(ny, nx); on.rotate(to); on.scale(1 - pressed, 1 + pressed * 0.5); on.rotate(-to); }
+		if (drawn) { const to = Math.atan2(drawn.ny, drawn.nx); on.rotate(to); on.scale(drawn.much, 1 / Math.sqrt(drawn.much)); on.rotate(-to); }
+		on.scale(1, flat);
+		on.rotate(angle);
+		on.scale(flip ? -now : now, now);
+	}
+	// what: its "picture", its outline dark and "soft", or its outline in a color.
+	function put({ name, size, shape }, on, what) {
+		const one = pictures[name], { width, height } = one.picture, part = size / Math.max(width, height), [mx, my] = shape.middle, pad = what === "soft" ? PAD * part : 0;
+		on.drawImage(what === "picture" ? one.picture : what === "soft" ? one.shade : lit(one, what), -mx * size - pad, -my * size - pad, width * part + pad * 2, height * part + pad * 2);
+	}
 	// The shadow of what stands on the floor, or falls to it: dark where it touches it, and wider and fainter the higher it is.
 	function shade(thing) {
-		const foot = floor.line(thing.back), high = Math.max(foot - thing.y - thing.low, 0), big = nearness(thing.back), seen = clamp((thing.age - COMES * 0.4) / COMES, 0, 1) * (thing.leaving ? 1 - thing.leaving : 1);
+		const foot = floor.line(thing.back), high = Math.max(foot - thing.y - thing.low, 0), big = nearness(thing.back), seen = clamp((thing.age - 0.58) / 0.35, 0, 1) * (thing.leaving ? 1 - thing.leaving : 1);
 		const deep = clamp((thing.deep * big * TILT) / 2, 4, 26), ends = (some) => [Math.min(...some.map(([x, , r]) => x - r * 0.8)), Math.max(...some.map(([x, , r]) => x + r * 0.8))];
 		const [left, right] = ends(thing.at), [from, to] = ends(thing.at.filter(([, y, r]) => y + r > thing.low - 9 * big));
 		paint.setTransform(room.dots, 0, 0, room.dots, 0, 0);
@@ -533,7 +561,7 @@ export function createThings({ panel, after, ledge, under, light, dark, motionOk
 		raf = isStill() ? 0 : requestAnimationFrame(tick);
 	}
 	function wake() {
-		if (!things.length || !room) return;
+		if (!room || (!things.length && !shines().much)) return;
 		if (!motionOk && !hand) { // they are there at once, and lie still
 			lamp = things.length ? 1 : 0;
 			for (let i = 0; i < 6 / STEP && !isStill(); i++) step();
@@ -554,28 +582,38 @@ export function createThings({ panel, after, ledge, under, light, dark, motionOk
 	return {
 		load,
 		canvas,
-		// Lets the next one out at a point, px. way: how fast the hand goes there, px/s. It takes some of that along.
-		drop([x, y], way = [0, 0]) {
+		// Lets the next one out at a point, px. way: how fast the hand goes there, px/s. It takes some of that along. tear: which
+		// way the tear runs there. Gives how much room it needs to come through: how far along the tear, and how far to its sides, px.
+		drop([x, y], way = [0, 0], tear = [1, 0]) {
 			const which = next % THINGS.length, [name, long, jumps, flip = false, air = 0] = THINGS[which];
 			if (!pictures[name] || !room) return;
 			next++;
 			// There is one of each. When it is still there from before, it goes, and comes out again.
 			for (const thing of things) if (thing.which === which && !thing.leaving) thing.leaving = 0.001;
 			const thing = {
-				which, name, long, jumps, flip, air, shape: shapes[name], color: light, x, y, angle: 0, back: 1,
-				vx: clamp(way[0] * 0.24, -300, 300) + (Math.random() - 0.5) * 90, vy: clamp(way[1] * 0.2, -260, 160) - 50, spin: (Math.random() - 0.5) * (air ? 2.5 : 5), age: 0, grown: 0.24, leaving: 0, pressed: 0, pressing: 0, pressedBy: [0, -1],
-				cloth: null, rests: false, since: 0, awake: 0, slept: 0, from: null, plan: null, laid: 0, tips: 0, over: 0, hop: 0, nudges: NUDGES,
+				which, name, long, jumps, flip, air, shape: shapes[name], x, y, angle: 0, back: 1,
+				vx: clamp(way[0] * 0.24, -300, 300) + (Math.random() - 0.5) * 90, vy: 0, spin: (Math.random() - 0.5) * (air ? 2.5 : 5), age: 0, grown: grows(0), leaving: 0, pressed: 0, pressing: 0, pressedBy: [0, -1],
+				cloth: null, rests: false, since: 0, awake: 0, slept: 0, from: null, plan: null, laid: 0, tips: 0, over: 0, hop: 0, nudges: NUDGES, door: null, born: null,
 			};
 			fit(thing);
 			place(thing);
 			things.push(thing);
 			aim(thing, true);
+			// It comes out on the lower side of the tear. When that runs up and down, on the side that it goes to.
+			let [nx, ny] = [-tear[1], tear[0]];
+			if (Math.abs(ny) > 0.3 ? ny < 0 : nx * (thing.plan.x - x) < 0) [nx, ny] = [-nx, -ny];
+			const c = Math.cos(thing.angle), s = Math.sin(thing.angle), needs = (ax, ay) => Math.max(...thing.sketch.map(([px, py, r]) => Math.abs((px * c - py * s) * ax + (px * s + py * c) * ay) + r)) * nearness(1);
+			const wide = clamp(needs(-ny, nx) * 0.95 + 18, 30, 120), high = clamp(needs(nx, ny) * 0.42 + 3, 12, 34);
+			thing.door = { x, y, nx, ny, wide, high };
+			thing.born = thing.door;
+			thing.vy = ny * Math.min(high, 26); // so slowly that it is still in there while it grows
 			wake();
+			return { wide, high };
 		},
 		// Is there a thing at this point? The one in front counts.
 		find([x, y], near = 0) {
 			for (const thing of inOrder().reverse()) {
-				if (solid(thing) && thing.age > COMES && Math.hypot(x - thing.x, y - thing.y) < thing.reach + near + (SOFT[thing.name] ? thing.size * 0.3 : 0) && isOn(thing, x, y, near)) return thing;
+				if (solid(thing) && !thing.door && Math.hypot(x - thing.x, y - thing.y) < thing.reach + near + (SOFT[thing.name] ? thing.size * 0.3 : 0) && isOn(thing, x, y, near)) return thing;
 			}
 			return null;
 		},
@@ -620,6 +658,7 @@ export function createThings({ panel, after, ledge, under, light, dark, motionOk
 			Object.assign(thing, { vx, vy, spin: vx / (thing.size / 2), from: null, since: 0, awake: 0 });
 			wake();
 		},
+		wake, // when a tear opens
 		rouse, // for the tests, as is what follows
 		clear() { things = []; },
 		// for the tests: seconds that go by, and what there is

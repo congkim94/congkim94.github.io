@@ -1,6 +1,7 @@
 // The panel's surface, which tears where it is pulled. A press opens a small slit. Dragging tears it on,
 // along the way the hand goes: what is torn stays where it is. When it is let go
-// it closes from its ends, and the surface is whole again.
+// it closes from its ends, and the surface is whole again. Where something comes through it opens wider, and stays
+// open until that is out.
 
 export const MOST = 8; // tears at once
 export const POINTS = 288; // on each, one every APART px, and the last one under the hand
@@ -12,6 +13,10 @@ const SLIT = 19; // px. Half of what a press opens by itself
 const LONGEST = 4000; // px. What is torn further back than this closes again, or there would be no end to it
 
 const SOFT = 26; // px
+export const GAPES = 8; // at once
+// How far it is open there, by how far that is from the middle of it, 0 to 1. The same is in scene.js.
+export const gapes = (u) => Math.max(1 - u * u, 0) ** 1.25;
+export const GAPE = [0.06, 0.46, 0.82, 1.34]; // seconds after something is on its way: it begins to open for it, is open, begins to close, and is closed
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
 const smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
@@ -84,11 +89,13 @@ export function createPull() {
 			tears = [{
 				pressed: [...at], turn, running: false, tip: null, tipSpeed: [0, 0], held: true, stays: 0, gone: 0, tail: 0,
 				points: [-1, 0, 1].map((i) => point([at[0] + turn[0] * i * SLIT, at[1] + turn[1] * i * SLIT], (i + 1) * SLIT)),
-				aim: [0.12, -1], lamp: null, clock: 0, chance: Math.floor(Math.random() * 4096),
+				aim: [0.12, -1], lamp: null, clock: 0, gapes: [], chance: Math.floor(Math.random() * 4096),
 			}, ...tears].slice(0, MOST);
 			for (const tear of tears.slice(OPEN)) tear.stays = 0;
 		},
 		drag(at) { if (hand) hand = [...at]; },
+		// Something comes through here: this far to both sides of it along the tear, and this far open to each side of that, px. turn: the way of the tear.
+		gape(at, wide, high, turn) { tears[0]?.gapes.push({ at: [...at], wide, high, turn: [...turn], age: 0, much: 0 }); },
 		release(stays = STAYS) {
 			hand = null;
 			for (const tear of tears) if (tear.held) Object.assign(tear, { held: false, stays });
@@ -116,6 +123,14 @@ export function createPull() {
 					const room = Math.min(one.x - tear.tail, head - one.x) - shut;
 					one.body = Math.max(one.open[0], 0) * Math.sin(clamp(room / taper, 0, 1) * Math.PI / 2) ** 1.15 * Math.exp(-tear.gone * 0.9);
 				}
+				// It doesn't close where something still comes through.
+				for (const gape of tear.gapes) {
+					gape.age += elapsed;
+					const [from, open, shuts, shut] = GAPE;
+					gape.much = smooth((gape.age - from) / (open - from)) * (1 - smooth((gape.age - shuts) / (shut - shuts)));
+					for (const one of points) one.body = Math.max(one.body, Math.min(clamp(1.15 - far(one.at, gape.at) / gape.wide, 0, 1) * 2.4 * gape.much, 0.9));
+				}
+				tear.gapes = tear.gapes.filter(({ age }) => age < GAPE[3]);
 				while (points.length > 2 && (points[1].x <= tear.tail || points.length > POINTS)) points.shift();
 
 				// The light behind it is on one side, whichever is nearer to where it was, and goes out to the other.
@@ -130,15 +145,21 @@ export function createPull() {
 				tear.lamp = tear.lamp ? tear.lamp.map((v, k) => v + (lamp[k] - v) * (1 - Math.exp(-elapsed / 0.25))) : lamp;
 				fade(tear);
 			}
-			tears = tears.filter((tear) => tear.held || tear.gone < 1);
+			tears = tears.filter((tear) => tear.held || tear.gone < 1 || tear.gapes.length);
 		},
 		isIdle: () => !tears.length,
+		// How much light comes out in all, 0 to 1, and from where, px. The rest of the room is lit by it.
+		glow() {
+			let much = 0, x = 0, y = 0;
+			for (const { points } of tears) for (const { at, body } of points) { much += body; x += at[0] * body; y += at[1] * body; }
+			return much > 0.05 ? { much: 1 - Math.exp((-much * APART) / 170), x: x / much, y: y / much } : { much: 0, x: 0, y: 0 };
+		},
 		// Does a tear come within near px of any of the boxes?
 		touches: (boxes, near) => tears.some(({ points }) => points.some(({ at: [x, y] }) => boxes.some((one) => x > one.x - near && x < one.x + one.width + near && y > one.y - near && y < one.y + one.height + near))),
 		// The part of the panel that is touched by it: left, top, right and bottom, px.
 		box() {
 			const all = tears.flatMap(({ points }) => {
-				const reach = 60 + Math.min(last({ points }).x - points[0].x, 300) * 0.36; // as far as the light goes, see shaft() in scene.js
+				const reach = 96 + Math.min(last({ points }).x - points[0].x, 300) * 0.36; // as far as the light goes, see shaft() in scene.js
 				return points.map(({ at: [x, y] }) => [x - reach, y - reach, x + reach, y + reach]);
 			});
 			return [0, 1, 2, 3].map((i) => Math[i < 2 ? "min" : "max"](...all.map((one) => one[i])));
@@ -156,6 +177,8 @@ export function createPull() {
 			});
 			return table;
 		},
+		// Where something comes through: the middle of that, how far along the tear, and how far it is open to each side, px. Then the way of the tear there, and how many there are.
+		gapes: () => { const all = tears.flatMap((tear) => tear.gapes).slice(-GAPES); return Array.from({ length: GAPES }, (_, i) => (all[i] ? [...all[i].at, all[i].wide, all[i].high * all[i].much, ...all[i].turn, all.length, 0] : [0, 0, 1, 0, 1, 0, 0, 0])).flat(); },
 		// For each tear: where its light is, its chance, and its number of points; then how far along it begins,
 		// how long its last part is, and how long it is.
 		tears: () => Array.from({ length: MOST }, (_, i) => {
