@@ -3,7 +3,9 @@
 // on it, so that they only come to lie on each other once it is full.
 // back is how far back something is: 0 at the front, 1 at the wall.
 export const TILT = 0.55; // how much what lies on the floor is foreshortened. That is seen from 33 degrees above
-const DEPTH = 293; // px, when things have their full size: 3 feet, next to a cat of whom 32 px are a decimeter
+export const CM = 3.2; // px that a centimeter is at the front of the floor, when things have their full size
+export const RISES = Math.sqrt(1 - TILT ** 2); // how high something looks from there that lies on it, in parts of how high it is
+const DEPTH = 91.4 * CM; // px: 3 feet
 const FAR = 0.8; // how large a thing looks at the wall
 const FRONT = 7; // px from the front of the floor to the edge of the panel
 const APART = 5, EDGE = 3; // px between two things, and between them and the sides
@@ -14,6 +16,9 @@ const mix = (a, b, t) => a + (b - a) * t;
 
 // How large something looks there.
 export const nearness = (back) => 1 / (1 + back * (1 / FAR - 1));
+// How large things can be, 1 at most, so that one that is this wide and high, px, can stand at the wall: between the sides, and below what is
+// so high over the edge of the panel.
+export const fits = (wide, high, width, height) => Math.min(1, (width - EDGE * 2) / (wide * FAR), (height - FRONT) / (high * FAR + DEPTH * TILT * 0.9));
 
 // The ways a thing can stand: turned so that its middle would have to go up to get any further. circles: what it is made of.
 // Gives the angle of each, and how firmly it stands like that.
@@ -92,14 +97,15 @@ export function createFloor() {
 		// The best place for a thing: one that is free, as near to x as can be. What is tall goes to the back, where it
 		// hides nothing. When all is taken it is the place where it covers the least.
 		// ways: how it may be turned. others: what is there, as circles, and veils: what that hides. roams: how far from x it may go, px. at: how
-		// far back it is now, if it should stay near that. stays: when someone put it there, and it should hardly move.
-		find(thing, { x, ways, others, veils, roams, at = null, stays = false }) {
+		// far back it is now, if it should stay near that. stays: when someone put it there, and it should hardly move. most: it can't go further back.
+		// What leans is always at the wall.
+		find(thing, { x, ways, others, veils, roams, at = null, stays = false, most = 1 }) {
 			let best = null;
 			for (const angle of ways) {
 				const c = Math.cos(angle), s = Math.sin(angle), ends = thing.sketch.map(([px, py, r]) => [px * s + py * c - r, px * s + py * c + r]), tall = Math.max(...ends.map((one) => one[1])) - Math.min(...ends.map((one) => one[0]));
-				for (let i = 0; i < ROWS; i++) {
-					const back = clamp((i + Math.random() * 0.9) / ROWS, 0, 1), feet = ground(thing, 0, back, angle), hides = veil(thing, 0, back, angle), left = Math.min(...feet.map(([fx, , r]) => fx - r)), right = Math.max(...feet.map(([fx, , r]) => fx + r));
-					if (stays && Math.abs(back - at) > 0.32) continue;
+				for (let i = 0; i < (thing.leans ? 1 : ROWS); i++) {
+					const back = thing.leans ? 1 : clamp((i + Math.random() * 0.9) / ROWS, 0, most), feet = ground(thing, 0, back, angle), hides = veil(thing, 0, back, angle), left = Math.min(...feet.map(([fx, , r]) => fx - r)), right = Math.max(...feet.map(([fx, , r]) => fx + r));
+					if (stays && !thing.leans && Math.abs(back - at) > 0.32) continue;
 					const taste = at !== null ? Math.abs(back - at) * (stays ? 480 : 170) : (thing.lies || tall < 60 ? back * 24 : (1 - back) * 70) + Math.random() * 24;
 					for (let dx = 0; dx <= roams; dx += ACROSS) for (const side of dx ? [1, -1] : [1]) {
 						const to = clamp(x + dx * side, EDGE - left, Math.max(width - EDGE - right, EDGE - left)), far = Math.abs(to - x) * (stays ? 2.4 : 0.4) + taste;

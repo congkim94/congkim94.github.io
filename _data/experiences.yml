@@ -9,21 +9,23 @@
   panel: plain
   control: none
   wears: pearl
-  script: /assets/javascripts/home-split-streaks.js?v=39
+  script: /assets/javascripts/home-split-streaks.js?v=40
   parts:
-    - /assets/javascripts/home-streaks/scene.js?v=15
-    - /assets/javascripts/home-streaks/pull.js?v=9
+    - /assets/javascripts/home-streaks/scene.js?v=16
+    - /assets/javascripts/home-streaks/pull.js?v=10
     - /assets/javascripts/home-streaks/ragged.js?v=1
     - /assets/javascripts/home-streaks/words.js?v=5
-    - /assets/javascripts/home-streaks/things.js?v=20
-    - /assets/javascripts/home-streaks/cat.js?v=10
+    - /assets/javascripts/home-streaks/things.js?v=21
+    - /assets/javascripts/home-streaks/cat.js?v=11
     - /assets/javascripts/home-streaks/cat-body.js?v=4
     - /assets/javascripts/home-streaks/cat-mind.js?v=5
-    - /assets/javascripts/home-streaks/cat-draw.js?v=4
-    - /assets/javascripts/home-streaks/floor.js?v=2
-    - /assets/javascripts/home-streaks/through.js?v=2
-    - /assets/javascripts/home-streaks/lies.js?v=1
-    - /assets/javascripts/home-streaks/lying.js?v=1
+    - /assets/javascripts/home-streaks/cat-draw.js?v=5
+    - /assets/javascripts/home-streaks/floor.js?v=3
+    - /assets/javascripts/home-streaks/through.js?v=3
+    - /assets/javascripts/home-streaks/arrive.js?v=1
+    - /assets/javascripts/home-streaks/lies.js?v=2
+    - /assets/javascripts/home-streaks/lying.js?v=2
+    - /assets/javascripts/home-streaks/pictures.js?v=1
     - /assets/javascripts/home-streaks/shapes.js?v=8
     - /assets/javascripts/home-streaks/cloth.js?v=8
     - /assets/javascripts/home-streaks/drape.js?v=1
@@ -33,7 +35,7 @@
   control: themes
   script: /assets/javascripts/home-split-flame.js?v=6
   parts:
-    - /assets/javascripts/home-flame/scene.js?v=5
+    - /assets/javascripts/home-flame/scene.js?v=16
     - /assets/javascripts/home-flame/flame.js?v=4
 - id: rings
   name: Light veil

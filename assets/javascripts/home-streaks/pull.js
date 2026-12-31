@@ -106,16 +106,16 @@ export function createPull() {
 			for (const tear of tears.slice(OPEN)) tear.stays = 0;
 		},
 		drag(at) { if (hand) hand = [...at]; },
-		// Where something can fall through the newest tear that takes this much of it to both sides, px: as near to its tip as there is room, and on
-		// its lower side, or on that of `middle` when it runs up and down. null when it is too short for that,
+		// Where something can come through the newest tear that takes this much of it to both sides, px: as near to its tip as there is room, and on
+		// its lower side, or on that of `middle` when it runs up and down. isOther: on the other one. null when it is too short for that,
 		// and false while something else is in the way. n: the way out of it.
-		door(wide, middle) {
+		door(wide, middle, isOther = false) {
 			const tear = tears[0], x = tear && last(tear).x - wide - 7;
 			if (!tear || x - tear.tail < wide + 7) return null;
 			if (tear.passes.some((pass) => pass.age < pass.lasts && Math.abs(pass.x - x) < pass.wide + wide)) return false;
 			const { points } = tear, near = points.filter((one) => Math.abs(one.x - x) <= Math.max(wide, APART * 1.5)), k = points.findIndex((one) => one.x >= x), [a, b] = [points[Math.max(k - 1, 0)], points[k]], part = (x - a.x) / Math.max(b.x - a.x, 1);
 			const [from, to] = [near[0].at, last({ points: near }).at], size = far(from, to) || 1, along = [(to[0] - from[0]) / size, (to[1] - from[1]) / size], at = [0, 1].map((i) => a.at[i] + (b.at[i] - a.at[i]) * part);
-			const side = Math.abs(along[0]) > 0.12 ? Math.sign(along[0]) : (middle - at[0]) * along[1] > 0 ? -1 : 1; // whichever way it was torn
+			const side = (Math.abs(along[0]) > 0.12 ? Math.sign(along[0]) : (middle - at[0]) * along[1] > 0 ? -1 : 1) * (isOther ? -1 : 1); // whichever way it was torn
 			return {
 				at, n: [-along[1] * side, along[0] * side], along,
 				// The edge that it comes out from behind, as it is drawn: a place every few px along it.

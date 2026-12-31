@@ -5,9 +5,12 @@ They are drawn after the real products, and no product photo is in them. The sti
 
 1. `uv venv -p python3.11 blender && uv pip install -p blender/bin/python bpy==4.5.14 pillow numpy scipy`
 2. In this folder: `OUT=<folder> PX=330 SPP=64 <python> macbook.py`. `PX` is the longer side: ball 100, passport 160,
-   pixel 180, cap 270, manta 260, boot 280, roller 280, macbook 420, tabi 320, sony 340, shirt 480, bomber 560, aer 350, suitcase 420, racket 620, bike 620.
+   pixel 180, cap 270, manta 260, boot 280, roller 280, macbook 420, tabi 320, sony 340, shirt 480, bomber 560, aer 350, suitcase 420, racket 620, bike 860.
 3. `<python> shapes.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks/shapes.js` makes the
    pictures for the page and the circles they bump into each other with. It needs all of them.
+
+On the page they have the sizes of the real things next to each other, and next to the cat: 3.2 px to a centimeter (`THINGS` in `things.js` has how long
+each of them is, and `floor.js` the scale). Where there is less room all of them get smaller, so that the bike still fits. It leans at the wall.
 
 ### How they look when they lie on the floor
 
@@ -18,7 +21,6 @@ What is flat falls over and lies there. The floor is seen from above, so those h
 
    | | `PX` | `LIGHT` | `LIE` |
    | --- | --- | --- | --- |
-   | bike | 376 | | -14,12 |
    | racket | 376 | .95 | 62,118,-70,-125 |
    | tabi | 200 | 1.1 | 110,-75,150 |
    | tabi, `FLIP=1` | 200 | 1.1 | 75,-110,-150 |
@@ -28,7 +30,7 @@ What is flat falls over and lies there. The floor is seen from above, so those h
    | pixel | 120 | .8 | 35,-50,80 |
 
 2. The bomber is cloth, so it crumples. `bomber_drop.py` makes it anew with a back, sleeves and a hood and lets it fall, and `bomber_lies.py`
-   draws what becomes of that: both say how, at their top. It needs `scikit-image` and `pymeshlab` as well.
+   draws what becomes of that, 600 px large, and half of that while it falls: both say how, at their top. It needs `scikit-image` and `pymeshlab` as well.
 3. `<python> lying.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks/lying.js` puts all of them into one picture,
    and writes down where they are in it.
 

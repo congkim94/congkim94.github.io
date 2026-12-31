@@ -3,10 +3,10 @@
 // moves in cat-body.js, and how she looks in cat-draw.js. She is drawn live, as often as the screen can show it.
 import { createBody } from "./cat-body.js?v=4";
 import { createMind } from "./cat-mind.js?v=5";
-import { createDrawing } from "./cat-draw.js?v=4";
+import { createDrawing } from "./cat-draw.js?v=5";
+import { CM } from "./floor.js?v=3";
 
-const BODY = "/assets/images/streaks/cat.bin?v=3", COAT = "/assets/images/streaks/cat-coat.webp?v=2";
-const LONG = 32, SMALLEST = 0.68; // px that a decimeter of her is, next to the other things, and how small she gets
+const BODY = "/assets/images/streaks/cat.bin?v=4", COAT = "/assets/images/streaks/cat-coat.webp?v=2";
 const WIDE = 9, HIGH = 7.6, UNDER = 1.8; // what her canvas shows, dm, and how much of that is below her feet, as she comes nearer when she turns around. It goes where she goes
 const DOWN = 0.5; // how far from above she is seen, radians, as the floor is (floor.js)
 const COMES = 800; // ms after the ball
@@ -17,7 +17,7 @@ const between = (low, high) => low + Math.random() * (high - low), clamp = (x, l
 export function createCat({ panel, before, things, signal }) {
 	let files = null, drawing = null, cat = null, mind = null, box = null, canvas = null, raf = 0, timer = 0, last = 0, isGone = false, isSeen = true;
 
-	const unit = () => LONG * clamp(things.room().scale, SMALLEST, 1) * things.floor().near;
+	const unit = () => 10 * CM * things.room().scale * things.floor().near; // px that a decimeter of her is, next to the other things
 	// The panel as she knows it: in decimeters, from the floor up. She stays at the same distance, behind the year.
 	const world = {
 		get width() { return things.room().width / unit(); },

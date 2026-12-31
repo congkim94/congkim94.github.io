@@ -1,6 +1,6 @@
 // Draws the panel of the home page as a plain surface with light behind it. Where it is pulled it tears
 // (pull.js), and the light comes out. Nothing is drawn while it is whole.
-import { createPull, MOST, POINTS, APART, PART, STAYS } from "./pull.js?v=9";
+import { createPull, MOST, POINTS, APART, PART, STAYS } from "./pull.js?v=10";
 import { CHANCE, GIVES, PASSES, RAGGED } from "./ragged.js?v=1";
 import { createWords } from "./words.js?v=5";
 

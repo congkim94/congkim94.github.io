@@ -34,7 +34,7 @@ for k, b in enumerate(B):
     e = b['b'] - b['a']; q = V - b['a'] - np.clip((V - b['a']) @ e / (e @ e), 0, 1)[:, None] * e
     if b['name'] in ('back1', 'back2', 'chest', 'neck1'): q[:, 1] *= 1 - .85 * (q[:, 1] < 0) * ramp(x, .45, 1.15)
     more += W[:, k:k + 1] * q * (THICK.get(b['name'], THICK.get(b['name'][:-1], 1)) - 1)
-V = V + net.smooth(more, 20, .5) * (1 - firm[:, None]); net = Skin(V, F); N = net.out(V); x, y, z = V.T; near = [[] for _ in range(n)]
+V = V + net.smooth(more, 20, .5) * (1 - firm[:, None]); lift = np.array([0, FLOOR * DM, 0]); V = (round_eyes(V * DM - lift) + lift) / DM; net = Skin(V, F); N = net.out(V); x, y, z = V.T; near = [[] for _ in range(n)]
 for (i, j), q in zip(net.both, net.far): near[i].append((j, q))
 
 # --- Skin glides over a joint, and doesn't follow a bone on its own. So it is seen in many poses what it would do if it
