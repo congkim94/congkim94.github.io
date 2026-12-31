@@ -8,6 +8,6 @@ They are drawn after the real products, and no product photo is in them. The sti
    pixel 180, cap 270, manta 260, boot 280, roller 280, macbook 420, tabi 320, sony 340, shirt 480, bomber 560, aer 350, suitcase 420, racket 620, bike 620.
 3. `<python> shapes.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks/shapes.js` makes the
    pictures for the page and the circles they bump into each other with. It needs all of them.
-4. The cat (`cat.py`) is drawn after Cong's own. It has bones, so one model gives every picture of what it does (`frames()`):
-   `OUT=<folder> PX=440 SPP=40 <python> cat.py 0:46`, or a few at a time in several terminals. `<python> cat_sheet.py <folder> ../../assets/images/streaks/cat.webp`
+4. The cat (`cat.py`) is drawn after Cong's own, from photos that are not in here. It has bones, so one model gives every picture of what it does (`frames()`):
+   `OUT=<folder> PX=440 SPP=36 <python> cat.py 0:66`, or a few at a time in several terminals. `<python> cat_sheet.py <folder> ../../assets/images/streaks/cat.webp`
    puts them on one sheet. `cat.js` says which picture is where.

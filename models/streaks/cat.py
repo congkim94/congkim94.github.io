@@ -1,5 +1,5 @@
 # Cong's cat, a gray and cream tortoiseshell with green eyes. A body is made once, standing, and bent into each pose.
-# Run it as: OUT=<folder> PX=280 SPP=32 <python> cat.py stand 0      (a pose and its frame, or several of them)
+# Run it as: OUT=<folder> PX=440 SPP=36 <python> cat.py 0:66      (which of the pictures, see frames())
 from kit import *
 import numpy as np, random
 from mathutils import noise
@@ -8,43 +8,73 @@ SIDES=(1,-1)
 REST=dict(pelvis=(0,2.3),mid=(1.2,2.42),chest=(2.35,2.3),neck=(2.95,2.68),head=(3.38,3.12),nose=(3.98,2.96),
  hip=(.08,2.12),knee=(.62,1.38),hock=(-.12,.72),toe=(.08,.12),tip=(.42,.1), shoulder=(2.42,2.05),elbow=(2.12,1.32),wrist=(2.34,.5),paw=(2.4,.12),claw=(2.68,.1),
  t0=(-.3,2.42),t1=(-.85,2.5),t2=(-1.4,2.42),t3=(-1.95,2.4),t4=(-2.5,2.62))
-HIP,SHO=.36,.33
+HIP,SHO=.3,.27
 BONES=[('pelvis','mid'),('mid','chest'),('chest','neck'),('neck','head'),('head','nose')]+[(f't{i}',f't{i+1}') for i in range(4)]+[('pelvis','t0')]
 LEGS=[('hip','knee'),('knee','hock'),('hock','toe'),('toe','tip')],[('shoulder','elbow'),('elbow','wrist'),('wrist','paw'),('paw','claw')]
 def lerp(a,b,t): return tuple(x+(y-x)*t for x,y in zip(a,b))
 def ball(p,r,s=(1,1,1),rot=0):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=28,ring_count=18,radius=r,location=p); o=bpy.context.object; o.scale=s; o.rotation_euler=(0,0,rot); return o
 def limb(a,b,ra,rb,z,n=7,flat=1): return [ball((*lerp(a,b,i/n),z),ra+(rb-ra)*i/n,(1,1,flat)) for i in range(n+1)]
+# Her head, measured in the photos. Seen from the front it is wider (1.04) than it is high (.85). From x, the back of the
+# skull, to the nose: how high the top and the bottom are, and how wide it is to each side. The cheeks are the widest part
+HEAD=[(2.93,3.3,2.66,.3),(3.05,3.45,2.62,.4),(3.2,3.56,2.62,.475),(3.35,3.605,2.65,.515),(3.48,3.59,2.69,.515),(3.58,3.535,2.72,.48),(3.67,3.46,2.735,.42),(3.76,3.36,2.745,.345),(3.84,3.265,2.75,.28),(3.92,3.185,2.76,.23),(3.985,3.12,2.775,.185),(4.03,3.065,2.81,.13),(4.05,3.02,2.86,.06)]
+def skull():
+    n=32; v=[]; f=[]; half=lambda c,p:math.copysign(abs(c)**(2/p),c)
+    P=spline([(a,b,c) for a,b,c,_ in HEAD],4); W4=spline([(a,d,0) for a,_,_,d in HEAD],4)
+    for (x,top,low),(_,wide,_) in zip(P,W4):
+        mid=low+(top-low)*.42
+        for i in range(n): a=2*math.pi*i/n; c,q=half(math.cos(a),2.15),half(math.sin(a),2.15); v.append((x,mid+q*((top-mid) if q>0 else (mid-low)),c*wide))
+    for k in range(len(P)-1):
+        for i in range(n): f.append((k*n+i,k*n+(i+1)%n,(k+1)*n+(i+1)%n,(k+1)*n+i))
+    f+=[tuple(range(n))[::-1],tuple(range((len(P)-1)*n,len(P)*n))]; return mesh('skull',v,f,mat('x','#888888'))
 def body():
     J=REST; parts=[]
     # trunk, deep at the chest and tucked up towards the hips
-    for x,y,r in spline([(-.14,2.2,.47),(.3,2.2,.55),(.8,2.17,.56),(1.3,2.12,.59),(1.8,2.08,.63),(2.25,2.1,.64),(2.62,2.26,.54)],5): parts.append(ball((x,y,0),r,(1,1.03,.84)))
-    for t,r in((0,.47),(.3,.43),(.6,.39),(1,.37)): parts.append(ball((*lerp((2.72,2.42),(3.3,3.02),t),0),r,(1,1,.92)))
-    # head: a wide skull, cheeks, a short muzzle
-    parts+=[ball((3.4,3.2,0),.52,(1,.92,1.04)),ball((3.66,3.09,0),.36,(1,.84,1.05)),ball((3.87,2.98,.1),.175,(.95,.82,1)),ball((3.87,2.98,-.1),.175,(.95,.82,1)),ball((3.82,2.87,0),.16,(1,.7,1)),ball((3.83,3.12,0),.16,(1.1,.8,.7))]
+    for x,y,r in spline([(-.14,2.2,.42),(.3,2.2,.48),(.8,2.2,.47),(1.3,2.15,.51),(1.8,2.1,.57),(2.25,2.11,.58),(2.6,2.28,.48)],5): parts.append(ball((x,y,0),r,(1,1.03,.84)))
+    for t,r in((0,.41),(.3,.36),(.6,.34),(1,.34)): parts.append(ball((*lerp((2.72,2.42),(3.3,3.02),t),0),r,(1,1,.92)))
+    # head: the skull, two whisker pads and a chin
+    parts+=[skull(),ball((3.93,2.935,.095),.135,(.95,.8,1.05)),ball((3.93,2.935,-.095),.135,(.95,.8,1.05)),ball((3.9,2.815,0),.105,(1,.8,1.1))]
     for s in SIDES:
-        parts+=[ball((3.5,3.0,s*.28),.26,(1,.9,.8))]
-        h=(HIP*s); parts+=[ball((.18,1.98,s*.3),.52,(.95,1.12,.62)),*limb(J['hip'],J['knee'],.42,.27,h,7,.8),*limb(J['knee'],J['hock'],.26,.125,h),*limb(J['hock'],J['toe'],.13,.125,h),ball((.2,.13,h),.15,(1.25,.8,1)),ball((.36,.12,h),.13,(1.1,.8,1.1))]
-        f=(SHO*s); parts+=[ball((2.4,1.95,s*.3),.45,(.9,1.15,.6)),*limb(J['shoulder'],J['elbow'],.34,.22,f,7,.85),*limb(J['elbow'],J['wrist'],.2,.135,f),*limb(J['wrist'],J['paw'],.135,.135,f,3),ball((2.52,.13,f),.15,(1.2,.8,1)),ball((2.66,.12,f),.125,(1.1,.8,1.1))]
+        h=(HIP*s); parts+=[ball((.18,1.98,s*.28),.45,(.95,1.1,.6)),*limb(J['hip'],J['knee'],.36,.21,h,7,.8),*limb(J['knee'],J['hock'],.2,.1,h),*limb(J['hock'],J['toe'],.1,.1,h),ball((.2,.13,h),.13,(1.25,.8,1)),ball((.36,.12,h),.115,(1.1,.8,1.1))]
+        f=(SHO*s); parts+=[ball((2.4,1.95,s*.28),.39,(.9,1.15,.6)),*limb(J['shoulder'],J['elbow'],.28,.17,f,7,.85),*limb(J['elbow'],J['wrist'],.155,.11,f),*limb(J['wrist'],J['paw'],.11,.11,f,3),ball((2.52,.13,f),.13,(1.2,.8,1)),ball((2.66,.12,f),.115,(1.1,.8,1.1))]
     T=[J[f't{i}'] for i in range(5)]; sp=spline([(*J['pelvis'],0)]+[(*p,0) for p in T],8)
-    parts+=[ball(p,.2-.08*i/len(sp)) for i,p in enumerate(sp) if i>4]
+    parts+=[ball(p,.15-.055*i/len(sp)) for i,p in enumerate(sp) if i>4]
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts: o.select_set(True)
     bpy.context.view_layer.objects.active=parts[0]; bpy.ops.object.transform_apply(location=True,rotation=True,scale=True); bpy.ops.object.join(); o=bpy.context.object; o.name='cat'
-    m=o.modifiers.new('r','REMESH'); m.mode='VOXEL'; m.voxel_size=.05; m2=o.modifiers.new('s','SMOOTH'); m2.factor=.5; m2.iterations=7
+    m=o.modifiers.new('r','REMESH'); m.mode='VOXEL'; m.voxel_size=.036; m2=o.modifiers.new('s','SMOOTH'); m2.factor=.5; m2.iterations=8
     bpy.ops.object.modifier_apply(modifier='r'); bpy.ops.object.modifier_apply(modifier='s'); return o
-G,DG,C1,C2,W=[np.array(srgb(h)[:3]) for h in('#737177','#4f4d53','#b8987d','#957964','#b3b0ae')]
+G,DG,C1,C2,W=[np.array(srgb(h)[:3]) for h in('#878180','#403c3d','#dcb592','#ab8f7b','#aeaaa9')]
 def coat(p):
-    """gray, brindled with cream in patches that have no order, as in the photo"""
-    x,y,z=p; big=noise.noise(Vector((x*1.15,y*1.3,z*1.6+3))); mid=noise.noise(Vector((x*3.1+7,y*3.4,z*3.3))); fine=noise.noise(Vector((x*11,y*9,z*11)))
-    tick=noise.noise(Vector((x*24,y*20,z*24))); k=max(0,min(1,(big*.7+mid*.65+fine*.75+tick*.5-.13)*1.9))*.72; c=G+(DG-G)*max(0,min(1,.45+mid*.9-fine*.5)); cream=C2+(C1-C2)*max(0,min(1,.5+fine*1.2))
-    band=math.exp(-((x-2.95)/.2)**2-((y-2.2)/.17)**2)*(1.3 if z>-.4 else .6); k=max(k*.85,min(1,band+fine*.3*band)*1.05) # the cream bar on its chest
-    c=c+(cream-c)*k
-    if x>3.72 and y<3.02: c=c+(W-c)*.45 # around the mouth
-    if y<1.75 and .3<x<2.2: c=c+(W-c)*.25
+    """warm gray, ticked with fine streaks of peach, as in the photos. What is hers alone: a bar on the chest that
+    goes up to her left shoulder, a blaze between the eyes, a brow, dark neck, crown and tail, and one peach paw"""
+    x,y,z=p; n=lambda a,b,c,o=0:noise.noise(Vector((x*a+o,y*b,z*c+o))); big=n(1.3,1.5,1.7,3); mid=n(3.1,3.6,3.4,7); streak=n(5,14,13); fine=n(12,17,17,2); tick=n(24,28,28,5)
+    spot=lambda c,w:math.exp(-sum(((a-b)/d)**2 for a,b,d in zip(p,c,w))); clip=lambda v:max(0,min(1,v))
+    dark=clip(.34+mid*.7+streak*.8-fine*.6+tick*.6); dark=clip(dark+.75*spot((2.95,2.72,0),(.3,.2,.6))+.5*spot((3.35,3.62,0),(.28,.16,.3))+.55*clip((-1.5-x)/.6)+(.35 if y<.2 else 0))
+    peach=clip((big*.45+mid*.3+streak*1.05+fine*.7+tick*.35-.12)*1.7)*.5*(1-.6*spot((2.95,2.72,0),(.3,.2,.6)))
+    peach*=1-.5*clip((x-3.1)/.3)
+    slant=y-2.2+.22*z # it rises towards her left, which is -z
+    bar=1.6*math.exp(-(slant/.085)**2-((z+.2)/.36)**4)*clip((x-2.45)/.25); bar=max(bar,.8*spot((2.55,2.0,.42),(.2,.12,.2))) # and a small one on the other side
+    marks=bar+.75*spot((3.72,3.43,-.03),(.16,.12,.035))+.6*spot((3.66,3.4,-.25),(.12,.045,.11))+.3*spot((3.66,3.4,.25),(.12,.04,.1))+.35*spot((3.7,2.95,.3),(.16,.08,.12))+(1.2*spot((2.42,.2,.36),(.2,.14,.12)))
+    k=max(peach,clip(marks+fine*.35*min(marks,1))); c=G+(DG-G)*dark; c=c+(C2+(C1-C2)*clip(.4+fine*.8+.5*clip(marks))-c)*k
+    c=c+(W-c)*(.55*spot((3.94,3.13,0),(.16,.09,.08))+.4*spot((2.62,1.75,0),(.25,.25,.2))+(.18 if y<1.75 and .3<x<2.2 else 0)) # paler on the nose, between the front legs and below
     return c
+EYE=(3.75,3.235,.225); EYES={}; MOUTH=[]; BALL=.118
+def sockets(o):
+    """the eyes lie in the skull, on both sides of the nose. Finds its surface there, hollows it out, and sets the ball in it"""
+    d=o.data; bpy.context.view_layer.update(); MOUTH.clear()
+    for y,z in((2.93,0),(2.89,.01),(2.862,.04),(2.852,.08),(2.856,.12),(2.875,.165)): MOUTH.append(o.ray_cast(Vector((5,y,z)),Vector((-1,0,0)))[1].copy())
+    for s in SIDES:
+        way=Vector((.8,.08,s*.6)).normalized(); hit,at,n,_=o.ray_cast(Vector((*EYE[:2],s*EYE[2]))+way,-way); out=Vector((.86,.05,s*.5)).normalized(); EYES[s]=(at-out*(BALL+.022),out)
+        for c,wide,deep in((at,.19,.075),(at+Vector((.05,-.07,-s*.085)),.1,.03)):
+            for v in d.vertices:
+                far=(v.co-c).length/wide
+                if far<1: v.co-=out*deep*(1-far*far)**2
+    d.update()
 def build():
-    o=body(); d=o.data; R=np.array([v.co[:] for v in d.vertices]); cols=np.array([coat(p) for p in R]); lay=d.vertex_colors.new(name='coat')
+    o=body(); sockets(o); d=o.data; R=np.array([v.co[:] for v in d.vertices]); cols=np.array([coat(p) for p in R])
+    for E,out in EYES.values(): near=np.exp(-(np.linalg.norm(R-np.array(E+out*BALL),axis=1)/.135)**6)[:,None]; cols+=(np.array(srgb('#262221')[:3])-cols)*near*.9 # the dark skin around the eyes
+    lay=d.vertex_colors.new(name='coat')
     s=np.clip(np.where(cols<=.0031308,cols*12.92,1.055*np.clip(cols,1e-6,1)**(1/2.4)-.055),0,1)
     idx=np.array([l.vertex_index for l in d.loops]); lay.data.foreach_set('color',np.c_[s[idx],np.ones(len(idx))].astype('f').ravel())
     m=bpy.data.materials.new('fur'); m.use_nodes=True; n=m.node_tree; b=n.nodes['Principled BSDF']; a=n.nodes.new('ShaderNodeVertexColor'); a.layer_name='coat'; n.links.new(a.outputs[0],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.62; b.inputs['Sheen Weight'].default_value=.12; b.inputs['Specular IOR Level'].default_value=.35
@@ -58,9 +88,12 @@ def build():
         if s_: w*=(np.sign(R[:,2]+1e-9)==s_)|(abs(R[:,2])<.02); w*=np.where(R[:,0]>1.25,1.0,0) if leg else np.where(R[:,0]<1.25,1.0,0)
         if a_ in('neck','head'): w*=R[:,0]>2.6
         if a_=='head': w*=(R[:,0]-REST['neck'][0])*.77+(R[:,1]-REST['neck'][1])*.64>.42
-        if a_ in('hip','shoulder'): w*=np.clip((2.35-R[:,1])/.5,0,1)
+        if a_ in('hip','shoulder'): w*=np.clip((2.12-R[:,1])/.7,0,1)
         if a_[0]=='t' and a_!='toe' or b_=='t0': w*=R[:,0]<-.1
         W_[:,i]=w
+    # what is next to each other moves alike, so nothing folds where a leg meets the body
+    W_/=W_.sum(1,keepdims=True); E=np.array([e.vertices[:] for e in d.edges]); E=np.r_[E,E[:,::-1]]; near=np.bincount(E[:,0],minlength=len(R))[:,None]; soft=np.clip((R[:,1:2]-.7)/.6,0,1)
+    for _ in range(64): S=np.zeros_like(W_); np.add.at(S,E[:,0],W_[E[:,1]]); W_+=(S/near-W_)*.7*soft
     return o,R,seg,W_/W_.sum(1,keepdims=True)
 def turn(a,b,P,s):
     """how a bone got from where it rests to where it is in the pose"""
@@ -90,89 +123,124 @@ def pose(pelvis=(0,2.3),back=0,chest=(2.35,2.3),front=0,arch=0,neck=40,look=-12,
     for i,a in enumerate(tail): a=math.radians(a); q=add(q,(math.cos(a)*.55,math.sin(a)*.55)); P[f't{i+1}']=q
     return P
 def lerp_pose(A,B,t): return {k:lerp(A[k],B[k],t) for k in A}
-EYE=(3.83,3.2,.235)
-def head_parts(yaw=0,shut=0,ears=0):
-    """eyes, ears, nose and whiskers, where they rest"""
-    skin=mat('ear','#8f7470',.7,sheen=.3); back=mat('earb','#5d5c62',.8,sheen=.3); eye=mat('eye','#9fbf6a',.08,coat=1,noise=(9,'#c4cf7a')); pupil=mat('pupil','#050506',.05,coat=1); rim=mat('rim','#161517',.4); nose=mat('nose','#8a5f59',.45); wh=mat('whisk','#f2f0ec',.5); L=[]
+def patch(name,E,axis,size,rings,m,tilt=0):
+    """a piece of a ball around E. rings: how far from the axis it goes, in degrees, as a function of the direction"""
+    a=axis.normalized(); right=Vector((0,1,0)).cross(a).normalized(); up=a.cross(right); n=40; v=[]; f=[]
+    rings=[(lambda t,p=p,q=q,k=k:p(t)+(q(t)-p(t))*k/6) for p,q in zip(rings,rings[1:]) for k in range(6)]+[rings[-1]] # it follows the ball
+    for ring in rings:
+        for i in range(n):
+            t=2*math.pi*i/n; g=math.radians(ring(t)); q=right*math.cos(t+tilt)+up*math.sin(t+tilt); v.append(tuple(E+(a*math.cos(g)+q*math.sin(g))*size))
+    for k in range(len(rings)-1):
+        for i in range(n): f.append((k*n+i,k*n+(i+1)%n,(k+1)*n+(i+1)%n,(k+1)*n+i))
+    return mesh(name,v,f,m)
+def oval_(w,h,p=2): return lambda t:1/((abs(math.cos(t))/w)**p+(abs(math.sin(t))/h)**p)**(1/p)
+def bez(a,b,c,t): return tuple((1-t)**2*x+2*t*(1-t)*y+t*t*z for x,y,z in zip(a,b,c))
+def head_parts(yaw=0,shut=0,ears=0,wide=0):
+    """eyes, ears, nose, mouth and whiskers, where they rest. shut: how far the lids close. ears: how far they are laid
+    back. wide: how large the pupils are"""
+    rnd=random.Random(3); skin=mat('ear','#7f6a63',.8,sheen=.3); back=mat('earb','#4a4546',.85,sheen=.3); down=mat('down','#a3958f',.8); eye=mat('eye','#86a552',.06,coat=1,noise=(12,'#aac06a')); pupil=mat('pupil','#040405',.05,coat=1); rim=mat('rim','#191718',.45); lid=mat('lid','#3d3837',.9); nose=mat('nose','#4a3534',.42); pink=mat('pink','#a26a5d',.45); wh=mat('whisk','#cfcac4',.5); L=[]
     for s in SIDES:
-        # an ear is a leaf that is bent into half a cone
-        for m,g,k in((back,0,1),(skin,.012,.84)):
-            v=[];f=[];nu,nv=12,10
-            for j in range(nv+1):
-                q=j/nv; w=.3*k*(1-q**1.7)**.8+.004
-                for i in range(nu+1):
-                    a=(i/nu-.5)*2.5; o_=math.radians(38)*s; fx,fz=-math.cos(a)*w*.55+g*1.5,math.sin(a)*w; c=(3.3+.02*q-ears*.16*q+fx*math.cos(o_)-fz*math.sin(o_), 3.5+.6*k*q+(1-k)*.05-ears*.14*q, s*(.3+.12*q)+fx*math.sin(o_)+fz*math.cos(o_)); v.append(c)
-            for j in range(nv):
-                for i in range(nu): p=j*(nu+1)+i; f.append((p,p+1,p+nu+2,p+nu+1))
-            o=mesh('ear',v,f,m); o.modifiers.new('s','SOLIDIFY').thickness=.018; L.append(o)
-        E=Vector((*EYE[:2],s*EYE[2])); out=Vector((.84,.12,s*.52)).normalized(); R=out.to_track_quat('Z','Y')
-        r=ball(E-out*.014,.137,(1,1,1)); r.data.materials.append(rim); L.append(r); e=ball(E+out*.012,.12,(1,1,1)); e.data.materials.append(eye); L.append(e)
-        for o in(r,e): o.scale=(1,.9*(1-shut*.8),1); add(o)
-        u=ball(E+out*.104,.058,(1,1,1)); u.scale=(1.35*(1-shut*.8),.6,.62); u.rotation_mode='QUATERNION'; u.rotation_quaternion=R; u.data.materials.append(pupil); add(u); L.append(u)
-        g=ball(E+out*.118+Vector((0,.04,-s*.02)),.014); g.data.materials.append(mat('gl','#ffffff',.1,emit=2)); L.append(g)
-        for i in range(6): a=(-.3+.13*i); L.append(tube('w',[(3.92,2.97,s*.15),(4.0,2.97+a*.35,s*.45),(3.92,2.93+a*.8,s*.82)],.0055,wh,res=1,radii=[1,.8,.2]))
-    n=ball((4.035,3.045,0),.052,(.7,.72,1)); n.data.materials.append(nose); add(n); L.append(n); return L
-def render(name,P,cat,yaw=0,shut=0,ears=0,puff=0):
+        # An ear starts at the crown and goes down to half way the side of the skull. Its outer edge stands upright, the
+        # inner one slants. Between them it is hollow, and it is open to the front and a little to the side
+        tip=(3.17-.26*ears,3.95-.22*ears,s*(.545+.1*ears)); I=[(3.4,3.47,s*.13),(3.36-.08*ears,3.83-.06*ears,s*.3),tip]; O=[(3.2,3.2,s*.47),(3.14-.12*ears,3.72-.08*ears,s*(.62+.03*ears)),tip]
+        for m,g,k in((back,0,0),(skin,.014,.07)):
+            v=[];f=[];nu,nv=14,14
+            for a in range(nv+1):
+                q=(a/nv)**.9; A=Vector(bez(*I,q*(1-k*.6))); B=Vector(bez(*O,q*(1-k*.6))); deep=.19*(1-q**1.8)*(1-k)
+                for i in range(nu+1): u=k+(1-2*k)*i/nu; v.append(tuple(A.lerp(B,u)+Vector((-.9,0,-s*.25))*deep*math.sin(math.pi*u)**.8+Vector((g,0,s*g*.4))))
+            for a in range(nv):
+                for i in range(nu): p=a*(nu+1)+i; f.append((p,p+1,p+nu+2,p+nu+1))
+            o=mesh('ear',v,f,m); o.modifiers.new('s','SOLIDIFY').thickness=.012; L.append(o)
+        for i in range(5): t=rnd.uniform(-.02,.02); a,b,c=tip; L.append(tube('tuft',[(a,b-.02,c),(a+t,b+.03,c+s*(.012+t)),(a+t*2,b+.075+t,c+s*(.02+t*2))],.004,back,res=1,radii=[1,.7,.15]))
+        for i in range(16): # the down inside, from the inner edge
+            q=rnd.uniform(.12,.55); A=Vector(bez(*I,q)); B=Vector(bez(*O,min(q+.16,1))); L.append(tube('down',[tuple(A+Vector((.012,0,0))),tuple(A.lerp(B,.25)+Vector((.015,.03,0))),tuple(A.lerp(B,rnd.uniform(.4,.6))+Vector((-.02,.05,0)))],.0028,down,res=1,radii=[1,.8,.2]))
+        # an eye: the ball, the pupil on it, and the lids, which leave an almond open that slants down to the nose
+        E,out=EYES[s]; ahead=(out*.82+Vector((.18,-.01,0))).normalized(); e=ball(E,BALL); e.data.materials.append(eye); add(e); L.append(e)
+        L.append(patch('pupil',E,ahead,BALL*1.006,[lambda t:0.01,oval_(9+17*wide,25+3*wide,2)],pupil))
+        tilt=math.radians(-15)*s; open_=oval_(56,max(41*(1-shut),1.5),1.6); L.append(patch('rim',E,out,BALL*1.035,[open_,lambda t:open_(t)+8,lambda t:open_(t)+20],rim,tilt)); L.append(patch('lid',E,out,BALL*1.05,[lambda t:open_(t)+13,lambda t:max(open_(t)+24,72),lambda t:105],lid,tilt))
+        if shut<.3: g=ball(E+(ahead+Vector((0,.3,.12))).normalized()*BALL,.011); g.data.materials.append(mat('gl','#ffffff',.1,emit=2)); L.append(g)
+        for i in range(5): a=-.2+.11*i; L.append(tube('w',[(3.98,2.93+a*.12,s*.15),(4.03,2.95+a*.5,s*.42),(3.9,2.84+a*1.0,s*.8)],.0032,wh,res=1,radii=[1,.8,.2]))
+        # its nostril, and its half of the mouth
+        o=ball((4.066,3.0,s*.042),.017,(.7,.75,1.2)); o.data.materials.append(rim); add(o); L.append(o)
+        L.append(tube('mouth',[(p.x+.014,p.y,s*p.z) for p in MOUTH],.0075,rim,res=2,radii=[1,1,1,1,.8,.4]))
+    o=ball((4.028,3.022,0),.06,(.62,.62,1.35)); o.data.materials.append(nose); add(o); L.append(o); o=ball((4.045,2.985,0),.037,(.7,.95,.85)); o.data.materials.append(pink); add(o); L.append(o); return L
+def render(name,P,cat,yaw=0,shut=0,ears=0,puff=0,wide=0):
     o,R,seg,W_=cat; yaw=math.radians(yaw); out=np.zeros_like(R)
     for i,(a,b,s) in enumerate(seg): out+=W_[:,i:i+1]*move(R,turn(a,b,P,s),{'head':yaw,'neck':yaw*.4}.get(a,0))
     # the chest and hips follow half way, or the sides would fold
     o.data.vertices.foreach_set('co',out.astype('f').ravel()); o.data.update()
-    t=turn('head','nose',P,0); A0,A1,th=t; H=head_parts(yaw,shut,ears); e=bpy.data.objects.new('h',None); bpy.context.collection.objects.link(e)
+    t=turn('head','nose',P,0); A0,A1,th=t; H=head_parts(yaw,shut,ears,wide); e=bpy.data.objects.new('h',None); bpy.context.collection.objects.link(e)
     M=Matrix.Translation((*A1,0))@Matrix.Rotation(th,4,'Z')@Matrix.Translation((.05,0,0))@Matrix.Rotation(-yaw,4,'Y')@Matrix.Translation((-A0[0]-.05,-A0[1],0))
     for q in H: q.matrix_world=M@q.matrix_basis
     if not o.particle_systems:
-        o.modifiers.new('fur','PARTICLE_SYSTEM'); p=o.particle_systems[0].settings; p.type='HAIR'; p.count=26000; p.hair_length=.1; p.hair_step=3; p.child_type='INTERPOLATED'; p.child_percent=1; p.rendered_child_count=5; p.child_length=1; p.clump_factor=.25; p.roughness_2=.012; p.root_radius=.6; p.tip_radius=.1; p.radius_scale=.011; p.tangent_factor=0; p.brownian_factor=.012; p.object_align_factor=(-.04,-.014,0); p.length_random=.4
+        o.modifiers.new('fur','PARTICLE_SYSTEM'); p=o.particle_systems[0].settings; p.type='HAIR'; p.count=30000; p.hair_length=.1; p.hair_step=3; p.child_type='INTERPOLATED'; p.child_percent=1; p.rendered_child_count=6; p.child_length=1; p.clump_factor=.25; p.roughness_2=.006; p.root_radius=.6; p.tip_radius=.1; p.radius_scale=.009; p.tangent_factor=0; p.brownian_factor=.005; p.object_align_factor=(-.03,-.011,0); p.length_random=.4
         # it is shorter on its face and legs, and there is none on the eyes and nose
         ramp=lambda x,a,b:np.clip((x-a)/(b-a),0,1); far=lambda p,q:np.sqrt(((p-np.array(q))**2).sum(1)); Z=np.c_[R[:,:2],abs(R[:,2])]
-        long=np.minimum(1-.6*ramp(R[:,0],3.35,3.75),.5+.5*ramp(R[:,1],.5,1.7)); long=np.where(R[:,0]<-.9,np.maximum(long,.85),long)*ramp(far(Z,EYE),.125,.23)*ramp(far(Z,(4.035,3.045,0)),.05,.13)
+        long=np.minimum(1-(.5*ramp(R[:,0],2.9,3.3)+.2*ramp(R[:,0],3.6,3.9)),.5+.5*ramp(R[:,1],.5,1.7)); long=np.where(R[:,0]<-.9,np.maximum(long,.85),long)*ramp(far(Z,[*(EYES[1][0]+EYES[1][1]*BALL)]),.108,.165)*ramp(far(Z,(4.05,3.0,0)),.07,.14)
         g=o.vertex_groups.new(name='long'); steps=np.round(long*12).astype(int)
         for k in range(13): g.add(np.where(steps==k)[0].tolist(),k/12,'REPLACE')
         o.particle_systems[0].vertex_group_length='long'
-    o.particle_systems[0].settings.normal_factor=.062+.035*puff # after hair_length, which changes it
+    o.particle_systems[0].settings.normal_factor=.05+.05*puff # after hair_length, which changes it
     return H,e
 # --- what it does. Each returns the pose of a frame, and how it holds its head
 STAND=lambda **k:pose(**k)
 def gallop(t):
     """a bound: it gathers, pushes off with both hind legs, stretches, and lands on the front ones"""
     w=2*math.pi*t; g=math.cos(w) # 1: gathered, -1: stretched
-    px=.22*g; py=2.12+.16*math.sin(w+.5); cy=2.12-.2*math.sin(w+.2); cx=2.5-.32*g
-    def paw(home,far,back,ph,lift):
+    px=.24*g; py=2.2+.17*math.sin(w+.5); cy=2.2-.19*math.sin(w+.2); cx=2.52-.34*g
+    def paw(home,far,back,ph,lift,bend=66):
         u=(t+ph)%1
-        if u<.36: q=u/.36; return ((home+far-(far+back)*q,.12),0)       # on the ground, going back under its
-        q=(u-.36)/.64; e=q*q*(3-2*q); return ((home-back+(far+back)*e,.12+lift*math.sin(math.pi*q)**.8),-70*math.sin(math.pi*q)*(1-q*.4))
-    f=[paw(.15,1.25,1.25,.05,.75),paw(.15,1.1,1.35,-.03,.75),paw(2.5,1.35,1.15,.52,.85),paw(2.5,1.15,1.25,.42,.85)]
-    return pose(pelvis=(px,py),back=10*g,chest=(cx,cy),front=-7*g,arch=.2*g+.02,neck=24-6*math.sin(w),look=-6+5*math.sin(w),feet=f,tail=(172-10*g,176,182+12*g,184+14*g)),dict(yaw=14,ears=.35)
+        if u<.36: q=u/.36; return ((home+far-(far+back)*q,.12),-12*max(0,q-.7)/.3)       # on the ground, going back under it
+        q=(u-.36)/.64; e=q*q*(3-2*q); return ((home-back+(far+back)*e,.12+lift*math.sin(math.pi*q)**.8),-12*(1-q)-bend*math.sin(math.pi*q)*(1-q*.4))
+    f=[paw(.15,1.25,1.25,.05,.36,30),paw(.15,1.1,1.35,-.03,.36,30),paw(2.5,1.35,1.15,.52,.95),paw(2.5,1.15,1.25,.42,.95)]
+    return pose(pelvis=(px,py),back=15*g,chest=(cx,cy),front=-9*g,arch=.24*g+.02,neck=20-6*math.sin(w),look=-8+5*math.sin(w),feet=f,tail=(168-14*g,174-6*g,182+10*g,188+18*g)),dict(yaw=14,ears=.45,wide=.6)
 def walk(t):
+    """a stalk: low, with the head level"""
     w=2*math.pi*t
     def paw(home,ph):
         u=(t+ph)%1
-        if u<.62: return ((home+.55-1.1*u/.62,.12),0)
-        q=(u-.62)/.38; e=q*q*(3-2*q); return ((home-.55+1.1*e,.12+.32*math.sin(math.pi*q)),-42*math.sin(math.pi*q))
-    return pose(pelvis=(0,1.98+.04*math.sin(2*w)),back=2,chest=(2.35,1.86+.04*math.sin(2*w+1.6)),front=-4,arch=.03,neck=8,look=-12,feet=[paw(.1,0),paw(.1,.5),paw(2.5,.25),paw(2.5,.75)],tail=(200,194,182,170+8*math.sin(w))),dict(yaw=20)
-FEET=[((.12,.12),0),((.02,.12),0),((2.55,.12),0),((2.42,.12),0)]
-CROUCH=lambda s=0,tail=0:pose(pelvis=(.05+.07*s,1.72),back=8,chest=(2.3,1.22),front=-10,arch=.05,neck=16,look=2,feet=[((.35,.12),0),((.2,.12),0),((2.95,.12),0),((2.75,.12),0)],tail=(196,190,178+tail,160+tail*1.6))
-READY=lambda tail=0:pose(pelvis=(.0,1.95),back=4,chest=(2.3,1.95),front=-2,arch=.05,neck=14,look=-34,feet=FEET,tail=(196,190,182+tail,165+tail*1.5))
-def bat(u,v):
-    """one front paw: up, out and down. u, v: where it is"""
-    f=list(FEET); f[2]=((u,v),-55 if v>.5 else -10); return pose(pelvis=(-.05,1.95),back=5,chest=(2.22,2.02),front=3,arch=.05,neck=16,look=-36,feet=f,tail=(194,188,176,158))
-SIT=lambda tail=0,neck=66,look=-12:pose(pelvis=(.55,1.0),back=52,chest=(1.75,2.35),front=38,arch=.12,neck=neck,look=look,feet=[((.98,.12),0),((.86,.12),0),((2.12,.12),0),((1.98,.12),0)],tail=(186,182,176+tail,166+tail*2))
-FRIGHT=pose(pelvis=(.2,2.75),back=6,chest=(2.2,2.7),front=-6,arch=.5,neck=40,look=-10,feet=[((.35,.75),-30),((.15,.6),-35),((2.5,.8),-30),((2.3,.62),-40)],tail=(125,112,100,92))
+        if u<.62: return ((home+.55-1.1*u/.62,.12),-14*max(0,u-.5)/.12)
+        q=(u-.62)/.38; e=q*q*(3-2*q); return ((home-.55+1.1*e,.12+.34*math.sin(math.pi*q)),-14*(1-q)-42*math.sin(math.pi*q))
+    return pose(pelvis=(0,2.1+.04*math.sin(2*w)),back=2,chest=(2.35,1.98+.05*math.sin(2*w+1.6)),front=-4,arch=.04,neck=2,look=-14,feet=[paw(.1,0),paw(.1,.5),paw(2.5,.25),paw(2.5,.75)],tail=(206,200,186+4*math.sin(w),168+12*math.sin(w-.8))),dict(yaw=20,wide=.45)
+FEET=[((.16,.12),0),((-.06,.12),0),((2.5,.12),0),((2.34,.12),0)]
+def swish(k,u): """a wave that runs to the tip of the tail"""; return [k*n*math.sin(2*math.pi*u-n*.7) for n in(.1,.3,.7,1.2)]
+def tail(base,k=0,u=0): return tuple(a+b for a,b in zip(base,swish(k,u)))
+# flat on its front paws, hind quarters up, and those tread from side to side before it goes
+CROUCH=lambda s=0,u=0:pose(pelvis=(.0+.05*s,1.86+.05*s),back=-6,chest=(2.2,1.36),front=-10,arch=.02,neck=26,look=-4,feet=[((.3,.12),0),((.06,.12),0),((3.0,.12),0),((2.8,.12),0)],tail=tail((172,182,176,160),18,u))
+READY=lambda u=0:pose(pelvis=(0,2.2),back=3,chest=(2.3,2.16),front=-2,arch=.05,neck=26,look=-38,feet=FEET,tail=tail((206,198,178,150),10,u))
+def bat(u,v,a,dip):
+    """one front paw: up, out and down. u, v: where it is, a: how it is turned"""
+    f=list(FEET); f[2]=((u,v),a); return pose(pelvis=(-.08,2.16),back=5,chest=(2.24+.1*dip,2.18-.16*dip),front=4-8*dip,arch=.06,neck=24-8*dip,look=-42,feet=f,tail=tail((204,196,176,150),12,u))
+# up on its hind legs, through the air, and down with both front paws on the ball. The page moves it on
+POUNCE=[pose(pelvis=(.1,1.75),back=22,chest=(2.05,2.45),front=22,arch=.06,neck=30,look=-22,feet=[((-.05,.12),-8),((-.2,.12),-8),((2.75,1.5),-70),((2.6,1.3),-70)],tail=(196,190,180,168)),
+    pose(pelvis=(-.05,2.55),back=10,chest=(2.2,3.05),front=8,arch=.05,neck=18,look=-38,feet=[((-.95,1.05),-60),((-1.1,1.2),-60),((3.3,2.05),-35),((3.15,1.85),-40)],tail=(182,186,190,192)),
+    pose(pelvis=(.05,2.9),back=-14,chest=(2.2,2.55),front=-22,arch=.3,neck=8,look=-50,feet=[((-.3,1.35),-70),((-.45,1.5),-70),((3.35,1.0),-20),((3.2,.85),-25)],tail=(158,166,178,188)),
+    pose(pelvis=(.1,2.45),back=-14,chest=(2.15,1.6),front=-20,arch=.2,neck=12,look=-46,feet=[((.35,.5),-40),((.15,.7),-45),((3.2,.35),-10),((3.05,.3),-10)],tail=(150,158,172,184)),
+    pose(pelvis=(.1,2.0),back=-4,chest=(2.2,1.5),front=-10,arch=.1,neck=22,look=-44,feet=[((.3,.12),0),((.08,.12),0),((3.05,.2),0),((2.85,.2),0)],tail=(166,170,172,170))]
+SIT=lambda k=0,u=0,neck=70,look=-14:pose(pelvis=(.55,1.0),back=52,chest=(1.72,2.42),front=40,arch=.1,neck=neck,look=look,feet=[((.98,.12),0),((.86,.12),0),((2.06,.12),0),((1.94,.12),0)],tail=tail((222,196,174,156),k,u))
+FRIGHT=pose(pelvis=(.2,2.75),back=6,chest=(2.2,2.7),front=-6,arch=.45,neck=40,look=-10,feet=[((.35,.75),-30),((.15,.6),-35),((2.5,.8),-30),((2.3,.62),-40)],tail=(130,112,100,96))
 def frames():
-    F=[]; add=lambda n,P,k:F.append((n,P,k))
-    for i in range(10): add('run',*gallop(i/10))
-    for i in range(10): add('walk',*walk(i/10))
-    add('ready',READY(),dict(yaw=26)); add('ready',READY(14),dict(yaw=26))
-    for i in range(4): add('crouch',CROUCH([0,1,0,-1][i],[0,12,20,8][i]),dict(yaw=22,ears=.1))
-    for u,v in((2.7,.55),(2.95,1.05),(3.35,1.0),(3.62,.55),(3.4,.2),(2.95,.14)): add('bat',bat(u,v),dict(yaw=22))
-    A,B=READY(),SIT()
-    for t in(.35,.7): add('down',lerp_pose(A,B,t),dict(yaw=30))
-    for i in range(6): add('sit',SIT([0,10,20,26,18,8][i]),dict(yaw=42))
-    add('blink',SIT(),dict(yaw=42,shut=.9)); add('up',SIT(0,78,24),dict(yaw=30)); add('up',SIT(12,80,34),dict(yaw=24))
-    add('fright',lerp_pose(A,FRIGHT,.5),dict(yaw=30,ears=.5,puff=.6)); add('fright',FRIGHT,dict(yaw=30,ears=.9,puff=1)); add('fright',lerp_pose(FRIGHT,gallop(.1)[0],.6),dict(yaw=20,ears=.8,puff=.8))
+    """name, pose, and how it holds its head. round: how far it is turned towards who looks at it"""
+    F=[]; add=lambda n,P,**k:F.append((n,P,k)); A,B=READY(),SIT()
+    for i in range(12): P,k=gallop(i/12); add('run',P,**k)
+    for i in range(12): P,k=walk(i/12); add('walk',P,**k)
+    for i in range(2): add('ready',READY(i*.3),yaw=26,wide=.4)
+    for i in range(6): add('crouch',CROUCH(math.sin(i/3*math.pi),i/6),yaw=22,ears=.1,wide=1)
+    for v in((2.6,.6,-45,0),(2.8,1.25,-60,0),(3.25,1.3,-40,.3),(3.6,.7,-20,.8),(3.45,.22,-5,1),(2.95,.14,0,.5)): add('bat',bat(*v),yaw=22,wide=.8)
+    for i,P in enumerate(POUNCE): add('pounce',P,yaw=16,ears=.2,wide=1)
+    for a in(36,64,90): add('turn',READY(),yaw=[30,20,0][a//30-1],round=a,wide=.4) # the page has them again, the other way around
+    for t in(.3,.6,.85): add('down',lerp_pose(A,B,t),yaw=32)
+    for i in range(8): add('sit',SIT(16,i/8),yaw=40,wide=.35)
+    for y in(56,72): add('look',SIT(),yaw=y,wide=.55)
+    for q in(.5,1): add('blink',SIT(),yaw=72,shut=q,wide=.55)
+    for i in range(2): add('up',SIT(0,0,[80,84][i],[22,34][i]),yaw=30,wide=.6)
+    add('fright',lerp_pose(A,FRIGHT,.55),yaw=30,ears=.5,puff=.6,wide=1); add('fright',FRIGHT,yaw=30,ears=.9,puff=1,wide=1); add('fright',lerp_pose(FRIGHT,A,.6),yaw=28,ears=.8,puff=.8,wide=1)
     return F
 if __name__=='__main__':
     # which of the frames, as from:to. All of them share one picture area and one light, so that they fit together
     F=frames(); a,b=[int(v) for v in(sys.argv[1] if len(sys.argv)>1 else f'0:{len(F)}').split(':')]
     if len(sys.argv)>2: print(' '.join(f[0] for f in F)); raise SystemExit
     for i in range(a,min(b,len(F))):
-        random.seed(5); start(); cat=build(); n,P,k=F[i]; render(n,P,cat,**k); group((4,-13,0)); shoot(f'cat{i:02d}',1.35,pad=1,rim=1.6,box=(Vector((-3.2,-.12,-1.2)),Vector((4.9,5.15,1.2))))
+        random.seed(5); start(); cat=build(); n,P,k=F[i]; round_=k.pop('round',13); render(n,P,cat,**k)
+        mid=Vector((1.3,0,0)); a=math.radians(round_); group((4,-round_,0),at=mid-Vector((mid.x*math.cos(a),0,mid.x*math.sin(a)))) # around its middle
+        shoot(f'cat{i:02d}',1.35,pad=1,rim=2,box=(Vector((-3.2,-.12,-1.2)),Vector((4.9,5.15,1.2))))
