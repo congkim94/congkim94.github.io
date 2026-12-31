@@ -1,13 +1,14 @@
 <!DOCTYPE html>
-<html lang="en"{% if page.split %} data-theme="{{ page.theme | default: site.data.themes.first }}"{% endif %}>
+<html lang="en"{% if page.split %} data-theme="{{ site.data.themes.first }}" data-experience="{{ site.data.experiences.first.id }}"{% endif %}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>Cong Kim</title>
-    <link href="/assets/stylesheets/main.css?v=558" rel="stylesheet">
+    {% unless page.legacy %}{% include font.html %}{% endunless %}
+    <link href="/assets/stylesheets/main.css?v=562" rel="stylesheet">
     {% if page.oval or page.gate or page.day or page.split %}
-    {% if page.theme %}{% elsif page.split %}
+    {% if page.split %}
     <script>
       // The one in the address (?theme=ember), or the one the visitor chose, before the first paint.
       (function (themes) {
@@ -15,9 +16,23 @@
         try { if (!known()) chosen = localStorage.getItem("theme"); } catch (e) {}
         if (known()) document.documentElement.dataset.theme = chosen;
       })({{ site.data.themes | jsonify }});
+      // And the same for the experience (?experience=tear).
+      (function (experiences) {
+        var chosen = new URLSearchParams(location.search).get("experience"), known = function () { return experiences.some(function (one) { return one.id === chosen; }); };
+        try { if (!known()) chosen = localStorage.getItem("experience"); } catch (e) {}
+        if (known()) document.documentElement.dataset.experience = chosen;
+        var here = document.documentElement.dataset, one = experiences.filter(function (one) { return one.id === here.experience; })[0];
+        if (one.wears) here.theme = one.wears;
+        // What it needs starts to load at once.
+        [one.script].concat(one.parts || []).forEach(function (href) { document.head.appendChild(Object.assign(document.createElement("link"), { rel: "modulepreload", href: href })); });
+        if (one.control !== "day") return;
+        // The time of day has to color the page before it is painted. The others do without the script.
+        delete here.theme;
+        document.write('<script src="/assets/javascripts/home-day.js?v=76"><\/script>');
+      })({{ site.data.experiences | jsonify }});
     </script>
     {% else %}
-    <script src="/assets/javascripts/home-day.js?v=75"></script>
+    <script src="/assets/javascripts/home-day.js?v=76"></script>
     {% endif %}
     <style>
       /* Theme color from the first paint, before the script reaches body. */
@@ -28,12 +43,6 @@
     <meta name="robots" content="noindex">
     <link rel="preconnect" href="https://use.typekit.net" crossorigin>
     <link rel="stylesheet" href="https://use.typekit.net/xip4vko.css">
-    {% else %}
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    {% comment %} Loads without holding back the first paint, which stays white until then. {% endcomment %}
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:GRAD,ROND,opsz,slnt,wdth,wght@0..100,0..100,6..144,-10..0,25..151,1..1000&display=swap" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:GRAD,ROND,opsz,slnt,wdth,wght@0..100,0..100,6..144,-10..0,25..151,1..1000&display=swap"></noscript>
     {% endif %}
     <link rel="icon" type="image/png" href="/favicon.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">

@@ -140,8 +140,8 @@ function put(gl, { made, at }, values) {
 	}
 }
 
-// colors: one for each of the parts, "#rrggbb".
-export function mountFlame({ canvas, words, colors }) {
+// colors: one for each of the parts, "#rrggbb". signal: ends it, when something else takes its place.
+export function mountFlame({ canvas, words, colors, signal }) {
 	const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
 	if (!gl) return null;
 	const root = document.documentElement, panel = canvas.parentElement, stirred = new Float32Array(WIDE * HIGH * 2), before = new Float32Array(WIDE * HIGH * 2), bent = new Float32Array(WIDE * HIGH * 2);
@@ -312,24 +312,26 @@ export function mountFlame({ canvas, words, colors }) {
 	const resized = new ResizeObserver(measure);
 	resized.observe(panel);
 	resized.observe(words); // which can wrap anew in a panel that stays as tall, when the font comes in late
-	new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); }).observe(canvas);
-	document.addEventListener("visibilitychange", run);
+	const inView = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); });
+	inView.observe(canvas);
+	document.addEventListener("visibilitychange", run, { signal });
 	let wasCovered = covered();
-	new MutationObserver(() => { if (covered() !== wasCovered) { wasCovered = !wasCovered; run(); } }).observe(root, { attributeFilter: ["class"] });
+	const behind = new MutationObserver(() => { if (covered() !== wasCovered) { wasCovered = !wasCovered; run(); } });
+	behind.observe(root, { attributeFilter: ["class"] });
 	// A phone can take the graphics away while the page is in the background. It gives them back if asked.
-	canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); cancelAnimationFrame(raf); });
-	canvas.addEventListener("webglcontextrestored", () => { build(); size = null; measure(); run(); });
+	canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); cancelAnimationFrame(raf); }, { signal });
+	canvas.addEventListener("webglcontextrestored", () => { build(); size = null; measure(); run(); }, { signal });
 	const hold = ({ clientX, clientY }) => {
 		const edge = canvas.getBoundingClientRect(), at = [clientX - edge.left, clientY - edge.top];
 		held = at[0] > 0 && at[1] > 0 && at[0] < edge.width && at[1] < edge.height ? at : null;
 	};
 	const letGo = () => { held = finger = null; pressed = false; };
 	const unlessTouch = (then) => (event) => { if (event.pointerType !== "touch") then(event); };
-	window.addEventListener("pointermove", unlessTouch(hold), { passive: true });
-	window.addEventListener("pointerdown", unlessTouch((event) => { hold(event); pressed = !!held; }), { passive: true });
-	window.addEventListener("pointerup", unlessTouch((event) => { pressed = false; if (event.pointerType !== "mouse") letGo(); }));
-	window.addEventListener("pointercancel", unlessTouch(letGo));
-	root.addEventListener("pointerleave", unlessTouch(letGo));
+	window.addEventListener("pointermove", unlessTouch(hold), { passive: true, signal });
+	window.addEventListener("pointerdown", unlessTouch((event) => { hold(event); pressed = !!held; }), { passive: true, signal });
+	window.addEventListener("pointerup", unlessTouch((event) => { pressed = false; if (event.pointerType !== "mouse") letGo(); }), { signal });
+	window.addEventListener("pointercancel", unlessTouch(letGo), { signal });
+	root.addEventListener("pointerleave", unlessTouch(letGo), { signal });
 	// A finger goes by its touches: they keep coming when the page scrolls, where the pointer is cancelled.
 	panel.addEventListener("touchstart", ({ touches }) => {
 		clearTimeout(lingering);
@@ -337,7 +339,7 @@ export function mountFlame({ canvas, words, colors }) {
 		hold(touches[0]);
 		pressed = !!held;
 		finger = { x: touches[0].clientX, y: touches[0].clientY, since: performance.now(), tap: true };
-	}, { passive: true });
+	}, { passive: true, signal });
 	panel.addEventListener("touchmove", ({ touches }) => {
 		if (!finger) return;
 		hold(touches[0]);
@@ -345,15 +347,19 @@ export function mountFlame({ canvas, words, colors }) {
 		if (!finger.tap || Math.hypot(across, down) < 10) return;
 		finger.tap = false;
 		if (down > across) pressed = false; // it is there to scroll
-	}, { passive: true });
+	}, { passive: true, signal });
 	panel.addEventListener("touchend", () => {
 		if (!finger?.tap || !held || performance.now() - finger.since > 500) return letGo();
 		// Not for the words and links above it
 		if (held[1] > size.end + 16) flares = [{ at: spot(held), age: 0 }, ...flares].slice(0, FLARES);
 		pressed = false;
 		lingering = setTimeout(letGo, 450); // or the light would hardly have set out
+	}, { signal });
+	panel.addEventListener("touchcancel", letGo, { signal });
+	signal?.addEventListener("abort", () => {
+		cancelAnimationFrame(raf);
+		for (const one of [resized, inView, behind]) one.disconnect();
 	});
-	panel.addEventListener("touchcancel", letGo);
 	measure();
 	run();
 	return {

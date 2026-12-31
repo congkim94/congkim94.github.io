@@ -37,7 +37,7 @@ body.home-split {
 		}
 	}
 
-	// Of streaks.html, where there is nothing to see until it is torn open.
+	// Rift, where there is nothing to see until it is torn open.
 	.home-split__panel.home-split__panel--plain {
 		background: var(--flame-room);
 		touch-action: auto;
@@ -82,6 +82,37 @@ body.home-split {
 		pointer-events: none;
 	}
 
+	// Light veil: light that pours down from the top edge of the panel, and gets weaker on its way to the
+	// words at its foot. This one stands still, for where it can't be drawn.
+	.home-split__panel.home-split__panel--curtain {
+		gap: 0;
+		padding-bottom: 20px;
+		touch-action: auto;
+		background:
+			radial-gradient(46% 14px at 50% 0, color-mix(in srgb, var(--flame-gold) 70%, transparent), transparent),
+			radial-gradient(50% 66% at 50% 0, color-mix(in srgb, var(--flame-hot) 55%, transparent), color-mix(in srgb, var(--flame-smoke) 45%, transparent) 45%, transparent),
+			var(--flame-room);
+
+		// Beside the projects the panel is as tall as the window, and the light takes what the words leave. Above
+		// them it needs some room of its own.
+		@include tablet1 {
+			min-height: 680px;
+		}
+
+		@include phone {
+			padding-top: 180px;
+			padding-bottom: 12px;
+		}
+
+		.home-split__copy {
+			margin-top: auto;
+		}
+
+		.home-split__foot {
+			display: none;
+		}
+	}
+
 	// A contrast mode puts the visitor's own colors on the page in place of the theme's. A picture under
 	// the words would stay as it is, and there is nothing to switch.
 	@media (forced-colors: active) {
@@ -91,8 +122,7 @@ body.home-split {
 
 		.home-split__panel.is-still::before,
 		.home-split__shader,
-		.home-split__things,
-		.theme-switch {
+		.home-split__things {
 			display: none;
 		}
 	}

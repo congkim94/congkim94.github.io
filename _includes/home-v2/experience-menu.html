@@ -1,0 +1,32 @@
+{%- comment -%}
+	A button that unfolds the experiences the panel can be (_data/experiences.yml), and under them what the one that
+	is on lets you change: its theme, or the time of day. experiences.js opens it and changes between them.
+{%- endcomment -%}
+<div class="experiences" data-control="themes">
+	<button class="experiences__button" type="button" aria-expanded="false" aria-controls="experiences-menu" aria-label="Change the experience" title="Experiences">
+		<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false">
+			<path d="M9 2.2 15.8 5.9 9 9.6 2.2 5.9Z" />
+			<path d="M2.8 9.4 9 12.7l6.2-3.3" />
+			<path d="M2.8 12.6 9 15.9l6.2-3.3" />
+		</svg>
+	</button>
+	<div class="experiences__menu" id="experiences-menu">
+		<ul class="experiences__list" aria-label="Experiences">
+			{%- for one in site.data.experiences %}
+			<li>
+				<button class="experiences__option type-label" type="button" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}" data-experience="{{ one.id }}" data-panel="{{ one.panel }}" data-control="{{ one.control }}" data-script="{{ one.script }}"{% if one.wears %} data-wears="{{ one.wears }}"{% endif %}{% if one.intro %} data-intro="{{ one.intro }}"{% endif %}>
+					<span class="experiences__picture experiences__picture--{{ one.id }}" aria-hidden="true"></span>
+					{{ one.name }}
+				</button>
+			</li>
+			{%- endfor %}
+		</ul>
+		<div class="experiences__control experiences__control--themes">
+			{% include home-v2/theme-switch.html %}
+		</div>
+		<div class="experiences__control experiences__control--day">
+			{% include home-v2/day-scrub.html type="type-label" %}
+		</div>
+	</div>
+	<p class="screen-reader-text" role="status"></p>
+</div>

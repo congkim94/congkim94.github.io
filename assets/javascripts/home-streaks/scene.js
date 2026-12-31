@@ -1,7 +1,7 @@
 // Draws the panel of the home page as a plain surface with light behind it. Where it is pulled it tears
 // (pull.js), and the light comes out. Nothing is drawn while it is whole.
 import { createPull, MOST, POINTS, APART, PART, STAYS } from "./pull.js?v=7";
-import { createWords } from "./words.js?v=4";
+import { createWords } from "./words.js?v=5";
 
 export const parts = ["room", "smoke", "haze", "hot", "gold", "white", "ink"]; // --flame-… of the theme: darker to hotter, then the words
 // The light is a little out of focus, so it is drawn with fewer dots than the screen has, and with fewer
@@ -269,7 +269,8 @@ function put(gl, { made, at }, values) {
 
 // colors: one for each of the parts, "#rrggbb".
 // words: which of the panel's words and icons there are, see words.js.
-export function mountStreaks({ canvas, words: chosen, colors }) {
+// signal: ends it, when something else takes its place.
+export function mountStreaks({ canvas, words: chosen, colors, signal }) {
 	const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
 	if (!gl) return null;
 	const panel = canvas.parentElement, pull = createPull(), words = createWords({ panel, ...chosen });
@@ -400,19 +401,20 @@ export function mountStreaks({ canvas, words: chosen, colors }) {
 	// It only runs while there is something to see.
 	function wake() {
 		if (!motionOk) {
+			if (signal?.aborted) return;
 			const now = performance.now();
 			pull.step(2, (now - last) / 1000); // long enough for it to be done
 			last = now;
 			return draw();
 		}
-		if (raf || document.hidden) return;
+		if (raf || document.hidden || signal?.aborted) return;
 		last = counted = performance.now();
 		frames = 0;
 		raf = requestAnimationFrame(tick);
 	}
 	const resized = new ResizeObserver(measure);
 	resized.observe(panel);
-	document.addEventListener("visibilitychange", () => { cancelAnimationFrame(raf); raf = 0; if (!pull.isIdle()) wake(); });
+	document.addEventListener("visibilitychange", () => { cancelAnimationFrame(raf); raf = 0; if (!pull.isIdle()) wake(); }, { signal });
 	// A phone can take the graphics away while the page is in the background. It gives them back if asked.
 	canvas.addEventListener("webglcontextlost", (event) => {
 		event.preventDefault();
@@ -420,8 +422,14 @@ export function mountStreaks({ canvas, words: chosen, colors }) {
 		raf = 0;
 		printed = false;
 		panel.classList.remove("is-torn"); // the page's own letters are all there is now
+	}, { signal });
+	canvas.addEventListener("webglcontextrestored", () => { build(); size = null; measure(); if (!pull.isIdle()) wake(); }, { signal });
+	signal?.addEventListener("abort", () => {
+		cancelAnimationFrame(raf);
+		resized.disconnect();
+		printed = false;
+		panel.classList.remove("is-torn");
 	});
-	canvas.addEventListener("webglcontextrestored", () => { build(); size = null; measure(); if (!pull.isIdle()) wake(); });
 	measure();
 	return {
 		press(at) { read(); pull.press(at); wake(); },

@@ -7,7 +7,6 @@
 		<p class="type-body-lg">Beamer sends files from my Pixel to my Mac over Wi-Fi, just like AirDrop.</p>
 		<div class="wallo__meta">
 			<span class="type-label wallo__tag">Android and Mac app</span>
-			<button type="button" class="type-label wallo__toggle" data-film-toggle>Play</button>
 		</div>
 	</div>
 
@@ -28,22 +27,14 @@
 		</video>
 	</figure>
 	<script>
-	// The film loops, so it needs a way to stop. The label follows the video,
-	// and closing the window rewinds it, so it always opens on the phone.
+	// Closing the window rewinds the film, so it always opens on the phone.
 	(function () {
 		var video = document.querySelector("[data-film]");
-		var toggle = document.querySelector("[data-film-toggle]");
-		if (!video || !toggle) return;
-		var win = video.closest("[data-case-window]");
+		var win = video && video.closest("[data-case-window]");
+		if (!win) return;
 
-		toggle.addEventListener("click", function () {
-			if (video.paused) video.play().catch(function () {});
-			else video.pause();
-		});
-		video.addEventListener("play", function () { toggle.textContent = "Pause"; });
 		video.addEventListener("pause", function () {
-			toggle.textContent = "Play";
-			if (win && (win.hidden || win.classList.contains("is-closing"))) video.currentTime = 0;
+			if (win.hidden || win.classList.contains("is-closing")) video.currentTime = 0;
 		});
 	})();
 	</script>
