@@ -330,6 +330,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk, sign
 		left = 0;
 		raf = requestAnimationFrame(tick);
 	}
+	const theBall = () => things.findLast((thing) => thing.name === "ball" && !thing.leaving);
 	const resized = new ResizeObserver(measure);
 	resized.observe(panel);
 	document.addEventListener("visibilitychange", () => { cancelAnimationFrame(raf); raf = 0; wake(); }, { signal });
@@ -338,6 +339,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk, sign
 
 	return {
 		load,
+		canvas,
 		// Lets the next one out at a point, px. way: how fast the hand goes there, px/s. It takes some of that along.
 		drop([x, y], way = [0, 0]) {
 			const which = next % THINGS.length, [name, long, jumps, flip = false, air = 0] = THINGS[which];
@@ -382,6 +384,20 @@ export function createThings({ panel, after, ledge, under, light, motionOk, sign
 			hand = null;
 			cancelAnimationFrame(raf);
 			raf = 0;
+			wake();
+		},
+		// For the cat: where the ball is, and a tap that sends it this fast, px/s.
+		room: () => room,
+		isStill: () => !raf,
+		ball() {
+			const thing = theBall();
+			return thing ? { x: thing.x, y: thing.y, vx: thing.vx, vy: thing.vy, rests: thing.rests, held: hand?.thing === thing } : null;
+		},
+		tap(vx, vy) {
+			const thing = theBall();
+			if (!thing || !motionOk) return;
+			rouse([thing]);
+			Object.assign(thing, { vx, vy, spin: vx / (thing.size / 2), from: null, since: 0, awake: 0 });
 			wake();
 		},
 		rouse, // for the tests, as is what follows

@@ -9,12 +9,13 @@
   panel: plain
   control: none
   wears: pearl
-  script: /assets/javascripts/home-split-streaks.js?v=29
+  script: /assets/javascripts/home-split-streaks.js?v=30
   parts:
     - /assets/javascripts/home-streaks/scene.js?v=13
     - /assets/javascripts/home-streaks/pull.js?v=7
     - /assets/javascripts/home-streaks/words.js?v=5
-    - /assets/javascripts/home-streaks/things.js?v=16
+    - /assets/javascripts/home-streaks/things.js?v=17
+    - /assets/javascripts/home-streaks/cat.js?v=1
     - /assets/javascripts/home-streaks/shapes.js?v=8
     - /assets/javascripts/home-streaks/cloth.js?v=6
     - /assets/javascripts/home-streaks/drape.js?v=1

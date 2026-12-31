@@ -82,6 +82,21 @@ body.home-split {
 		pointer-events: none;
 	}
 
+	// The cat that plays with the ball (home-streaks/cat.js). It stays behind the words and the things.
+	.home-split__cat {
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		overflow: hidden;
+		pointer-events: none;
+
+		canvas {
+			display: block;
+			max-width: none;
+			will-change: transform;
+		}
+	}
+
 	// Light veil: light that pours down from the top edge of the panel, and gets weaker on its way to the
 	// words at its foot. This one stands still, for where it can't be drawn.
 	.home-split__panel.home-split__panel--curtain {
@@ -122,7 +137,8 @@ body.home-split {
 
 		.home-split__panel.is-still::before,
 		.home-split__shader,
-		.home-split__things {
+		.home-split__things,
+		.home-split__cat {
 			display: none;
 		}
 	}

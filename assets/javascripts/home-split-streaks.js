@@ -1,7 +1,9 @@
 // Rift: the panel is plain, until someone presses it and tears it open. In the colors of the page's theme (_themes.scss).
-// The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done.
+// The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done, and
+// the cat comes to play with what falls out of that.
 import { mountStreaks, parts } from "./home-streaks/scene.js?v=13";
-import { createThings } from "./home-streaks/things.js?v=16";
+import { createThings } from "./home-streaks/things.js?v=17";
+import { createCat } from "./home-streaks/cat.js?v=1";
 
 // signal: ends it, when another experience takes its place (experiences.js).
 export function enter({ panel, canvas, signal }) {
@@ -23,7 +25,8 @@ export function enter({ panel, canvas, signal }) {
 		motionOk: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, signal,
 	});
 	const loaded = things.load();
-	Object.assign(window, { __streaks: streaks, __things: things });
+	const cat = createCat({ panel, before: things.canvas, things, signal });
+	Object.assign(window, { __streaks: streaks, __things: things, __cat: cat });
 
 	// One for every so many px that are torn.
 	const FIRST = 58, EVERY = 96;
@@ -36,7 +39,10 @@ export function enter({ panel, canvas, signal }) {
 		torn += Math.hypot(at[0] - before[0], at[1] - before[1]);
 		if (torn >= EVERY) {
 			torn %= EVERY; // no more than one at a time
-			things.drop([(at[0] + before[0]) / 2, (at[1] + before[1]) / 2], way);
+			const from = [(at[0] + before[0]) / 2, (at[1] + before[1]) / 2];
+			things.drop(from, way);
+			if (drawing) cat.come();
+			else cat.flee(from);
 		}
 		before = at;
 		streaks.drag(at);
@@ -92,7 +98,7 @@ export function enter({ panel, canvas, signal }) {
 		stopHint();
 		pulling = true;
 		carrying = things.take(place(event), isFinger);
-		if (carrying) cursor("carrying");
+		if (carrying) { cursor("carrying"); cat.wake(); }
 		else tear(place(event));
 	};
 	const pull = (event) => (carrying ? things.carry(place(event)) : tearOn(place(event)));
