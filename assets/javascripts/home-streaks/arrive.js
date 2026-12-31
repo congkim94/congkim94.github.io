@@ -55,6 +55,7 @@ export function arrive(thing, { door, hand, room, floor, around, spot = null }) 
 		if (!tear) return tear;
 		const { at: [atX, atY], n, along } = tear, isUp = n[1] < -0.25, steep = 1 - Math.abs(n[1]);
 		const narrow = Array.from({ length: 24 }, (_, k) => (k / 24) * Math.PI).reduce((best, angle) => (long(thing, angle, along) < long(thing, best, along) - 0.5 ? angle : best));
+		if (door((long(thing, leans ? 0 : narrow, along) / 2) * (leans ? Math.cos(swings) : isSoft ? 0.6 : 1), width / 2, isOther) === null) return null; // too large for it, whichever way it comes
 		let isTaken = false, isLow = false;
 		for (const isNarrow of leans || isRound ? [false] : [false, true]) {
 			// Where there is room for it

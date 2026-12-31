@@ -6,7 +6,7 @@ import { SETTLES, closest, createLies, nearest, ways } from "./lies.js?v=2";
 import { createCloth } from "./cloth.js?v=8";
 import { CM, RISES, TILT, createFloor, fits, nearness, seats } from "./floor.js?v=3";
 import { SLOWS, draw as drawThrough } from "./through.js?v=3";
-import { SLIMMEST, arrive, lasting, lowest } from "./arrive.js?v=1";
+import { SLIMMEST, arrive, lasting, lowest } from "./arrive.js?v=2";
 import { sized } from "./pictures.js?v=1";
 
 // How long the longer side of each really is, cm, and how much it jumps. So next to each other they have the sizes they have in a room. The first is

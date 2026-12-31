@@ -58,32 +58,29 @@ precision highp float;
 in vec2 vCoat; in vec3 vOut, vRest; in float vOpen, vLong;
 uniform highp sampler2D uCoat, uHairs; uniform vec4 uHead[3]; uniform vec3 uGaze; uniform float uPupil, uLids;
 out vec4 color;
-const vec3 AT = vec3(2.6457, 2.8612, 0.2013); const float HALF = 0.083; // dm
+const vec3 AT = vec3(2.6457, 2.8612, 0.2013); const float HALF = 0.0746; // dm
 const vec2 UP = vec2(0.0, -0.0195); // the way up there in the picture of her coat
 ${LIGHT}
-const vec2 OPEN = vec2(0.87, 0.85); // how far its lids are apart, up and down from its middle
-float upper(float x) { return OPEN.x * sqrt(max(1.0 - x * x, 0.0)); }
-// What is at p. shine: where the light mirrors in it. fur: what is around it, lid: what is on its upper lid.
+float upper(float x) { return 0.86 * pow(max(1.0 - x * x, 0.0), 0.55); }
+float lower(float x) { return -0.76 * pow(max(1.0 - x * x, 0.0), 0.62); }
+// What is at p. shine: where the light mirrors in it. lid: the fur of its upper lid.
 vec3 eye(vec2 p, vec2 looks, vec2 shine, vec3 fur, vec3 lid) {
-	float top = upper(p.x), low = -OPEN.y * sqrt(max(1.0 - p.x * p.x, 0.0)), under = mix(top, low + 0.05, uLids) - p.y, over = p.y - low;
-	// around it: a dark line, broader above and in the inner corner. A lid that closes takes that down with it
-	const vec3 LINE = vec3(0.028, 0.024, 0.024);
-	float far = length(p / vec2(1.0, p.y > 0.0 ? OPEN.x : OPEN.y)) - 1.0, inner = 1.0 - smoothstep(0.55, 1.0, length((p - vec2(-1.04, -0.2)) / vec2(0.3, 0.2)));
+	float top = upper(p.x), low = lower(p.x), under = mix(top, low + 0.05, uLids) - p.y, over = p.y - low;
+	// a lid that closes takes the dark line along it down with it
 	vec3 around = mix(fur, lid, uLids * smoothstep(-0.15, 0.1, p.y) * (1.0 - smoothstep(0.2, 0.45, p.y - top)) * (1.0 - smoothstep(1.1, 1.45, abs(p.x))));
-	around = mix(LINE, around, max(smoothstep(0.03, mix(0.15, 0.27, smoothstep(-0.2, 0.7, p.y)), far) * (1.0 - inner * 0.85), uLids * smoothstep(-0.45, 0.05, p.y)));
-	// the iris fills nearly all of it: darker under the upper lid and yellower at the lower one, with fine lines, and dark at its edge
+	// the iris: darker under the upper lid and yellower at the lower one, with fine lines, and dark at its edge
 	vec2 q = (p - looks) / 0.98;
 	float r = length(q), a = atan(q.y, q.x + 1e-5), lines = sin(a * 37.0 + sin(a * 8.0) * 2.0) * 0.5 + sin(a * 19.0 + 1.7) * 0.5;
-	vec3 c = mix(vec3(0.58, 0.69, 0.31), vec3(0.36, 0.45, 0.2), smoothstep(-0.6, 0.8, p.y)) * (1.0 + lines * 0.07 * smoothstep(0.3, 0.6, r));
-	c = mix(c, vec3(0.1, 0.11, 0.05), smoothstep(0.8, 1.0, r));
-	// the pupil: nearly round, and wider when she plays. There is always a broad ring of green around it
-	c = mix(vec3(0.02, 0.018, 0.022), c, smoothstep(0.88, 1.12, length((q - vec2(0.0, 0.03)) / vec2(mix(0.3, 0.55, uPupil), mix(0.46, 0.57, uPupil)))));
+	vec3 c = mix(vec3(0.6, 0.7, 0.3), vec3(0.3, 0.36, 0.16), smoothstep(-0.7, 0.75, p.y)) * (1.0 + lines * 0.07 * smoothstep(0.3, 0.6, r));
+	c = mix(c, vec3(0.1, 0.11, 0.05), smoothstep(0.84, 1.03, r));
+	// the pupil: large and nearly round, as in a dim room, and a little wider still when she plays
+	c = mix(vec3(0.02, 0.018, 0.022), c, smoothstep(0.86, 1.12, length((q - vec2(0.0, 0.04)) / mix(vec2(0.53, 0.68), vec2(0.62, 0.7), uPupil))));
 	// the upper lid throws a shadow on it, and it is wet
-	c *= mix(0.34, 1.0, smoothstep(0.0, 0.42, under));
-	c += vec3(0.95, 1.0, 1.05) * (1.0 - smoothstep(0.08, 0.19, length(p - shine)));
-	c = mix(LINE, c, smoothstep(0.0, 0.1, min(under, over * 1.3)));
-	c = under > 0.0 ? c : lid * mix(0.1, 0.86, smoothstep(0.02, 0.24, -under));
-	return far > 0.0 ? around : c;
+	c *= mix(0.42, 1.0, smoothstep(0.0, 0.42, under));
+	c += vec3(0.95, 1.0, 1.05) * (1.0 - smoothstep(0.09, 0.21, length(p - shine)));
+	c = mix(vec3(0.03, 0.027, 0.028), c, smoothstep(0.0, 0.1, min(under, over * 1.4)));
+	c = under > 0.0 ? c : lid * mix(0.16, 0.86, smoothstep(0.03, 0.2, -under));
+	return abs(p.x) > 1.0 || p.y > top || p.y < low ? around : c;
 }
 void main() {
 	vec3 coat = pow(texture(uCoat, vCoat).rgb, vec3(2.2)), n = normalize(vOut), c = lit(coat * mix(1.0, 0.62, smoothstep(0.03, 0.2, vLong)), n, vOpen);

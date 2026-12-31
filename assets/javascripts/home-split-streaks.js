@@ -2,8 +2,8 @@
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done, and
 // the cat comes to play with what falls out of that.
 import { mountStreaks, parts } from "./home-streaks/scene.js?v=16";
-import { createThings } from "./home-streaks/things.js?v=21";
-import { createCat } from "./home-streaks/cat.js?v=11";
+import { createThings } from "./home-streaks/things.js?v=22";
+import { createCat } from "./home-streaks/cat.js?v=12";
 
 // signal: ends it, when another experience takes its place (experiences.js).
 export function enter({ panel, canvas, signal }) {

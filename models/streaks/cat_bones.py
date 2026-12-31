@@ -69,15 +69,3 @@ class Skin: # what is next to what
         f = np.cross(V[s.F[:, 1]] - V[s.F[:, 0]], V[s.F[:, 2]] - V[s.F[:, 0]]); m = np.stack([np.bincount(s.F.ravel(), np.repeat(f[:, k], 3), s.n) for k in range(3)], 1); return m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-12)
     def ways(s, V): # how it is turned in each point
         m = s.out(V); t = V[s.ref] - V; t -= m * (t * m).sum(1, keepdims=True); t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-12); return np.stack([t, m, np.cross(t, m)], 2)
-
-# --- Cong's cat has large, round eyes. In the model they lie deep in their sockets, so what is between the lids is moved out, to a dome that
-# begins where the lids are. `at` in dm, as on the page, where EYE is the middle of one and HALF half as wide as it is (cat-draw.js).
-EYE, HALF, DOME = np.array([2.6457, 2.8612, .2013]), .083, .16
-def round_eyes(at):
-    at = at.copy()
-    for s in (1, -1):
-        ahead, side = np.array([.9901, .0436, .1339 * s]), np.array([-.134, 0, .991 * s]); up = np.array([0, 1, 0]) - ahead * ahead[1]; up /= np.linalg.norm(up)
-        q = at - EYE * [1, 1, s]; x, y, deep = q @ side / HALF, q @ up / HALF, q @ ahead / HALF; r = np.hypot(x, y); face = (at[:, 0] > 2.4) & (deep > -1) & (r < 1.6)
-        rim = face & (r > 1.05) & (r < 1.35); a, b, c = np.linalg.lstsq(np.c_[x, y, np.ones(len(x))][rim], deep[rim], rcond=None)[0] # the plane that the lids lie in
-        t = np.clip((r - .95) / .45, 0, 1); w = np.where(face, 1 - t * t * (3 - 2 * t), 0); at += (w * (a * x + b * y + c + DOME * np.maximum(1 - r * r, 0) - deep) * HALF)[:, None] * ahead
-    return at
