@@ -9,7 +9,7 @@ const BODY = "/assets/images/streaks/cat.bin?v=3", COAT = "/assets/images/streak
 const LONG = 32, SMALLEST = 0.68; // px that a decimeter of her is, next to the other things, and how small she gets
 const WIDE = 9, HIGH = 7.6, UNDER = 1.8; // what her canvas shows, dm, and how much of that is below her feet, as she comes nearer when she turns around. It goes where she goes
 const DOWN = 0.5; // how far from above she is seen, radians, as the floor is (floor.js)
-const COMES = 1100; // ms after the ball
+const COMES = 800; // ms after the ball
 const STEP = 1 / 110; // seconds. Between two pictures she is worked out in steps no longer than this
 const between = (low, high) => low + Math.random() * (high - low), clamp = (x, low, high) => Math.min(Math.max(x, low), high);
 

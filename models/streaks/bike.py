@@ -55,4 +55,10 @@ for x,y,a in((352,310,-1),(872,300,1)):
     for z in(.13,-.13): tube('brk',[P(x+a*4,y+24,z),P(x+a*2,y,z*1.35),P(x+a*8,y-28,z*.9)],.035,blk)
     T(P(x+a*8,y-30,-.16),P(x+a*8,y-30,.16),.02,ch)
 text('Brilliant',.085,wh,(*P(752,201.5)[:2],.082),(0,0,math.radians(3.3)),SANS,.001,1.05)
+if LIE: # when it falls on its side its front wheel turns, and its fork and its bar with it
+    a,b=Vector(P(784,172)),Vector(P(817,258)); turn=Matrix.Translation(a)@Matrix.Rotation(math.radians(float(os.environ.get('STEER','-38'))),4,(b-a).normalized())@Matrix.Translation(-a); bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get()
+    for o in list(bpy.context.scene.objects):
+        if o.type not in('MESH','CURVE','FONT') or o.hide_render: continue
+        e=o.evaluated_get(dg); me=e.to_mesh(); x=[(o.matrix_world@v.co).x for v in me.vertices]; e.to_mesh_clear()
+        if x and (min(x)+max(x))/2>1.2: o.matrix_world=turn@o.matrix_world
 group((8,-20,0)); shoot('bike',1.15,rim=1.5)

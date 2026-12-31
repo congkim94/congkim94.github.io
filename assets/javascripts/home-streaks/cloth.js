@@ -7,6 +7,7 @@ const TIMES = 6; // how often everything is put right in a step
 const DEEP = 16; // px, to the front and back
 const SKIN = 1.5; // px between it and what it touches
 const PAD = 4; // px around it
+const CRUSHED = 0.58; // when it hits the floor each point of it stays at least this high above that, in parts of where it belongs
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
 
@@ -64,12 +65,12 @@ export function createCloth({ picture, width, height, middle, flip, size, cells:
 	const canvas = document.createElement("canvas");
 	let age = 0, stirs = 1, box = null, drawnAt = 0;
 
-	function collide(circles, room) {
+	function collide(circles, room, pose) {
 		for (const one of nodes) {
-			const { x, y } = one;
+			const { x, y } = one, lowest = room.height - SKIN - Math.max(room.height - goal(one, pose)[1], 0) * CRUSHED;
 			let hit = false;
 			one.x = clamp(one.x, SKIN, room.width - SKIN);
-			if (one.y > room.height - SKIN) { one.y = room.height - SKIN; hit = true; }
+			if (one.y > lowest) { one.y = lowest; hit = true; }
 			if (one.x > room.ledge.left && one.y > room.ledge.top) {
 				if (one.x - room.ledge.left < one.y - room.ledge.top) one.x = room.ledge.left; else one.y = room.ledge.top;
 				hit = true;
@@ -128,12 +129,12 @@ export function createCloth({ picture, width, height, middle, flip, size, cells:
 						a.x -= ex; a.y -= ey; b.x += ex; b.y += ey;
 					}
 				}
-				if (n === 2 || n === TIMES - 1) collide(circles, room);
+				if (n === 2 || n === TIMES - 1) collide(circles, room, pose);
 			}
 			for (const one of nodes) one.z = clamp(one.z, -DEEP, DEEP);
 		},
 		isAt: (x, y, near) => cells.some((cell) => { const xs = cell.map((one) => nodes[one].x), ys = cell.map((one) => nodes[one].y); return x > Math.min(...xs) - near && x < Math.max(...xs) + near && y > Math.min(...ys) - near && y < Math.max(...ys) + near; }),
-		isCalm: () => stirs < 0.12,
+		isCalm: () => stirs < 0.07,
 		top: () => Math.min(...nodes.map((one) => one.y)),
 		// flat: how high it looks when it lies on the floor, which is at foot.
 		draw(on, dots, alpha, isNew, flat = 1, foot = 0) {

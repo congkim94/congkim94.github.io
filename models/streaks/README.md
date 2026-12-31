@@ -9,6 +9,29 @@ They are drawn after the real products, and no product photo is in them. The sti
 3. `<python> shapes.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks/shapes.js` makes the
    pictures for the page and the circles they bump into each other with. It needs all of them.
 
+### How they look when they lie on the floor
+
+What is flat falls over and lies there. The floor is seen from above, so those have pictures of their own, with the shadow that they throw:
+
+1. `LIE=<angles> OUT=<folder> PX=<px> SPP=56 <python> macbook.py` lays a model down the way it would come to rest, turned clockwise by so many
+   degrees from upright. `FLIP=1` is for the other shoe of a pair, and `LIGHT` makes it brighter or darker:
+
+   | | `PX` | `LIGHT` | `LIE` |
+   | --- | --- | --- | --- |
+   | bike | 376 | | -14,12 |
+   | racket | 376 | .95 | 62,118,-70,-125 |
+   | tabi | 200 | 1.1 | 110,-75,150 |
+   | tabi, `FLIP=1` | 200 | 1.1 | 75,-110,-150 |
+   | sony | 216 | | 0,62,-58,170 |
+   | macbook | 256 | .72 | -28,9,34 |
+   | passport | 108 | | 10,-24,40 |
+   | pixel | 120 | .8 | 35,-50,80 |
+
+2. The bomber is cloth, so it crumples. `bomber_drop.py` makes it anew with a back, sleeves and a hood and lets it fall, and `bomber_lies.py`
+   draws what becomes of that: both say how, at their top. It needs `scikit-image` and `pymeshlab` as well.
+3. `<python> lying.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks/lying.js` puts all of them into one picture,
+   and writes down where they are in it.
+
 ## The cat
 
 She is drawn live by the page (`cat-draw.js`), so there are no pictures of her here. Two files are made for that:

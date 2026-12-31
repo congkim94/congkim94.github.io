@@ -1,9 +1,9 @@
 // Rift: the panel is plain, until someone presses it and tears it open. In the colors of the page's theme (_themes.scss).
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done, and
 // the cat comes to play with what falls out of that.
-import { mountStreaks, parts } from "./home-streaks/scene.js?v=14";
-import { createThings } from "./home-streaks/things.js?v=19";
-import { createCat } from "./home-streaks/cat.js?v=8";
+import { mountStreaks, parts } from "./home-streaks/scene.js?v=15";
+import { createThings } from "./home-streaks/things.js?v=20";
+import { createCat } from "./home-streaks/cat.js?v=9";
 
 // signal: ends it, when another experience takes its place (experiences.js).
 export function enter({ panel, canvas, signal }) {
@@ -37,13 +37,10 @@ export function enter({ panel, canvas, signal }) {
 		way = way.map((one, k) => one + ((at[k] - before[k]) / passed - one) * part);
 		when = now;
 		torn += Math.hypot(at[0] - before[0], at[1] - before[1]);
-		if (torn >= EVERY) {
-			torn %= EVERY; // no more than one at a time
-			const from = [(at[0] + before[0]) / 2, (at[1] + before[1]) / 2];
-			const long = Math.hypot(at[0] - before[0], at[1] - before[1]) || 1, turn = at.map((one, k) => (one - before[k]) / long), room = things.drop(from, way, turn);
-			if (room) streaks.gape(from, room.wide, room.high, turn);
+		if (torn >= EVERY && things.drop(streaks.door, way)) {
+			torn = Math.min(torn - EVERY, EVERY - 1); // no more than one at a time
 			if (drawing) cat.come();
-			else cat.flee(from);
+			else cat.flee(at);
 		}
 		before = at;
 		streaks.drag(at);
