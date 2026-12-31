@@ -1,7 +1,7 @@
 // Rift: the panel is plain, until someone presses it and tears it open. In the colors of the page's theme (_themes.scss).
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done.
 import { mountStreaks, parts } from "./home-streaks/scene.js?v=13";
-import { createThings } from "./home-streaks/things.js?v=15";
+import { createThings } from "./home-streaks/things.js?v=16";
 
 // signal: ends it, when another experience takes its place (experiences.js).
 export function enter({ panel, canvas, signal }) {
@@ -27,13 +27,16 @@ export function enter({ panel, canvas, signal }) {
 
 	// One for every so many px that are torn.
 	const FIRST = 58, EVERY = 96;
-	let torn = 0, before = null;
-	const tear = (at) => { torn = EVERY - FIRST; before = at; streaks.press(at); };
+	let torn = 0, before = null, when = 0, way = [0, 0]; // way: how fast the hand goes, px/s
+	const tear = (at) => { torn = EVERY - FIRST; before = at; when = performance.now(); way = [0, 0]; streaks.press(at); };
 	const tearOn = (at) => {
+		const now = performance.now(), passed = Math.max((now - when) / 1000, 0.004), part = 1 - Math.exp(-passed / 0.05);
+		way = way.map((one, k) => one + ((at[k] - before[k]) / passed - one) * part);
+		when = now;
 		torn += Math.hypot(at[0] - before[0], at[1] - before[1]);
 		if (torn >= EVERY) {
 			torn %= EVERY; // no more than one at a time
-			things.drop([(at[0] + before[0]) / 2, (at[1] + before[1]) / 2], Math.sign(at[0] - before[0]));
+			things.drop([(at[0] + before[0]) / 2, (at[1] + before[1]) / 2], way);
 		}
 		before = at;
 		streaks.drag(at);
