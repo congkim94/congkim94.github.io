@@ -3,7 +3,7 @@
 // the cat comes to play with what falls out of that.
 import { mountStreaks, parts } from "./home-streaks/scene.js?v=14";
 import { createThings } from "./home-streaks/things.js?v=19";
-import { createCat } from "./home-streaks/cat.js?v=7";
+import { createCat } from "./home-streaks/cat.js?v=8";
 
 // signal: ends it, when another experience takes its place (experiences.js).
 export function enter({ panel, canvas, signal }) {

@@ -1,13 +1,13 @@
 // The cat on the page. When the hint has let the ball out, she runs in from the edge of the panel and plays with it, and
 // as soon as something else falls out of a tear she takes fright and runs off. What she does is in cat-mind.js, how she
 // moves in cat-body.js, and how she looks in cat-draw.js. She is drawn live, as often as the screen can show it.
-import { createBody } from "./cat-body.js?v=3";
-import { createMind } from "./cat-mind.js?v=4";
+import { createBody } from "./cat-body.js?v=4";
+import { createMind } from "./cat-mind.js?v=5";
 import { createDrawing } from "./cat-draw.js?v=3";
 
 const BODY = "/assets/images/streaks/cat.bin?v=3", COAT = "/assets/images/streaks/cat-coat.webp?v=2";
 const LONG = 32, SMALLEST = 0.68; // px that a decimeter of her is, next to the other things, and how small she gets
-const WIDE = 9, HIGH = 6.8, UNDER = 1; // what her canvas shows, dm. It goes where she goes
+const WIDE = 9, HIGH = 7.6, UNDER = 1.8; // what her canvas shows, dm, and how much of that is below her feet, as she comes nearer when she turns around. It goes where she goes
 const DOWN = 0.5; // how far from above she is seen, radians, as the floor is (floor.js)
 const COMES = 1100; // ms after the ball
 const STEP = 1 / 110; // seconds. Between two pictures she is worked out in steps no longer than this

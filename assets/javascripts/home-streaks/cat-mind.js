@@ -1,11 +1,11 @@
 // What the cat does, and when. Each thing it does is told from beginning to end, and asks the body for a little at a
 // time (cat-body.js). Lengths are in decimeters: x along the floor, y up, z towards who looks at it.
-import { HELD, clamp, mix, smooth } from "./cat-body.js?v=3";
+import { HELD, clamp, mix, smooth } from "./cat-body.js?v=4";
 
 const HALF = Math.PI / 2;
 const TURNED = 0.1; // it always faces a little towards who looks at it
 const PAW = 2.45, SPRINGS = [4.6, 7.4], CLOSE = 3; // how far ahead of its middle it taps the ball best, from how far it pounces, and how near it can still do that
-const WHIRLS = 2.3; // how far it gets when it turns around its hind legs
+const BEHIND = 3.4; // how far behind it the ball is when it turns around. That takes it 2 back
 const SEAT = 1.9; // the room it needs on both sides when it sits
 const ROUNDS = 5, AGAIN = 3; // how often it plays with the ball, the first time and after someone moved it
 const between = (low, high) => low + Math.random() * (high - low);
@@ -36,8 +36,14 @@ export function createMind(cat, world) {
 			const ball = world.ball();
 			if (!ball || ball.held) return false;
 			const f = far(ball, clamp(Math.abs(ball.x - body.x) / 26, 0, 0.35)), left = f - ahead;
-			// A ball that lies right behind it would do so again after a turn around its hind legs.
-			if (f < -0.4 && Math.abs(body.speed) < 9) { yield* turn(-way(), f < -WHIRLS || !quiet(ball)); continue; }
+			// Behind it: it turns around, as soon as the ball is far enough away to be in front of it then. Until that it looks after
+			// it, and when the ball lies still it goes on a little. From one that lies under it, it steps back.
+			if (f < -0.4 && Math.abs(body.speed) < 9) {
+				const w = way(), isAway = f < -BEHIND, goesOn = quiet(ball) && f < -1.2 && (w > 0 ? world.right - body.x : body.x) > SEAT;
+				if (isAway || (quiet(ball) && f < -1.2 && !goesOn)) { yield* turn(-w, !quiet(ball)); continue; }
+				t += yield { speed: goesOn ? 5 : quiet(ball) ? -5 : 0, yaw: facing(w), held: HELD.go, look: ballAt(ball), pupil: 0.6, gains: 40, brakes: 62, quick: 10, follows: !quiet(ball) };
+				continue;
+			}
 			if (f > 1.4 && f < 3 && Math.abs(body.speed) < 7 && reachable(ball)) return "near";
 			// A ball that lies still won't get any further away.
 			if (left < 0.4 && (left > -0.4 || (f > CLOSE && quiet(ball))) && Math.abs(body.speed) < 3) return "there";
@@ -48,23 +54,29 @@ export function createMind(cat, world) {
 		return false;
 	}
 
-	// --- Turns around. Calmly on its feet, or with its front paws off the floor, around its hind legs.
+	// --- Turns around, towards who looks at it. Its head goes first, then its front paws walk around its hind legs, so that its
+	// back bends, and its hips come last. A paw is put down where the body will be over it, and not where the body is.
+	// When each leg is lifted and comes down, as parts of the turn: the front one on the inside, the other one, the hind one on the outside, and the other.
+	const PACES = [[[0.02, 0.18], [0.32, 0.47], [0.6, 0.74]], [[0.16, 0.33], [0.46, 0.61], [0.74, 0.9]], [[0.25, 0.4], [0.58, 0.73]], [[0.42, 0.57], [0.77, 0.93]]];
 	function* turn(side, isQuick = false) {
-		const goal = facing(side), from = body.yaw.x;
-		const fore = legs.slice(2), done = () => Math.abs(goal - body.yaw.x) < 0.3;
-		if (isQuick) for (const leg of fore) leg.free = { quick: 24, to: [0, 0, 0], folds: 1.2, rolls: 0.5 };
-		for (let t = 0; t < 1.6 && !done();) {
-			const ball = world.ball(), part = clamp((body.yaw.x - from) / (goal - from), 0, 1), lifts = isQuick ? Math.sin(Math.PI * clamp(part * 1.05, 0, 1)) : 0;
-			if (isQuick) for (const leg of fore) {
-				const { chest } = spot, c = Math.cos(body.front.x), s = Math.sin(body.front.x), w = leg.side * 0.22;
-				if (chest) leg.free.to = [chest[0] + c * 0.95 - s * w, 0.45 + lifts * 0.75, chest[2] + s * 0.95 + c * w];
+		const goal = facing(side), from = body.yaw.x, front = body.front.x, inside = Math.sign(goal - from), lasts = isQuick ? 0.74 : 1.2;
+		const start = cat.bent(from, front).hips, end = cat.bent(goal, goal).hips, hips = [[body.x + start[0], body.z + start[1]], [body.x + start[0] + Math.cos(from) * 0.4, -end[1]]];
+		const at = (u) => ({ yaw: mix(from, goal, smooth((u - 0.26) / 0.74)), front: mix(front, goal, smooth((u - 0.03) / 0.72)), hips: [0, 1].map((k) => mix(hips[0][k], hips[1][k], smooth(u))) });
+		const belongs = (leg, u) => { const { yaw, front: ahead, hips: [x, z] } = at(u), [bx, bz] = cat.bent(yaw, ahead).hips; return cat.home(leg, x - bx, z - bz, 0, yaw, ahead); };
+		const order = [[1, inside], [1, -inside], [0, -inside], [0, inside]].map(([isFore, s], k) => ({ leg: legs.find((leg) => Number(leg.isFore) === isFore && leg.side === s), paces: [...PACES[k]] }));
+		for (let t = 0; t < lasts;) {
+			const ball = world.ball(), u = t / lasts, deep = Math.sin(Math.PI * u);
+			for (const { leg, paces } of order) {
+				if (!paces.length || u < paces[0][0]) continue;
+				const [[lifted, lands], next] = paces, over = next ? (lands + next[0]) / 2 : 1; // it stands there until then
+				paces.shift();
+				cat.lift(leg, (lands - lifted) * lasts, leg.isFore ? 0.42 : 0.3, belongs(leg, over), leg.isFore ? at(over).front : at(over).yaw);
 			}
 			t += yield {
-				speed: 0, yaw: goal, front: goal, held: isQuick ? { ...HELD.go, hip: 1.86, top: 2.1 + lifts * 0.34, round: 8, hind: 0.35, head: 2.5 } : HELD.go, turns: isQuick ? 7.5 : 4.2, pivot: isQuick ? 1 : 0.2, quick: 13,
-				look: ball ? ballAt(ball) : null, follows: true, pupil: 0.6, tailTurn: (side > 0 ? 1 : -1) * 0.12, fussy: 0.3,
+				speed: 0, yaw: goal, at: at(Math.min(u, 1)), held: { ...HELD.stalk, hip: 1.96 - deep * 0.08, top: 2.08 - deep * 0.14, head: 2.24, round: 7 }, quick: 12,
+				look: ball && [ball.x, ball.y, Math.max(spot.headAt[2], 0) + 0.35], follows: true, pupil: 0.6, roll: inside * deep * 0.1, tailTurn: -inside * deep * 0.2,
 			};
 		}
-		if (isQuick) for (const leg of fore) cat.place(leg, 0.13 + (leg.side > 0 ? 0.04 : 0));
 	}
 
 	// --- Lies in wait: low, still but for the tip of its tail. Then it treads with its hind legs, to find a grip.
