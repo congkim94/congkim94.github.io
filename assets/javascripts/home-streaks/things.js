@@ -11,9 +11,9 @@ import { sized } from "./pictures.js?v=1";
 
 // How long the longer side of each really is, cm, and how much it jumps. So next to each other they have the sizes they have in a room. The first is
 // what the hint lets out. The last number is how much the air holds it up, for what is light (the soft ones are in cloth.js).
-// The shirt is put aside for now. This brings it back: ["shirt", 104, 0.02, false, 5]
+// The bike and the shirt are put aside for now. This brings them back: ["bike", 162, 0.24] and ["shirt", 104, 0.02, false, 1.1]
 const THINGS = [
-	["ball", 6.7, 0.66], ["passport", 12.6, 0.2, false, 0.8], ["macbook", 30.5, 0.2], ["cap", 25.5, 0.1, false, 1], ["bike", 162, 0.24], ["ball", 6.7, 0.66], ["racket", 68.4, 0.3],
+	["ball", 6.7, 0.66], ["passport", 12.6, 0.2, false, 0.8], ["macbook", 30.5, 0.2], ["cap", 25.5, 0.1, false, 1], ["racket", 68.4, 0.3], ["ball", 6.7, 0.66],
 	["boot", 27.5, 0.18], ["pixel", 14.75, 0.28], ["aer", 56.5, 0.12], ["manta", 20, 0.1, false, 1.2], ["tabi", 29, 0.18], ["roller", 34.5, 0.34],
 	["boot", 27.5, 0.18, true], ["bomber", 106, 0.05, false, 1.1], ["sony", 19.2, 0.18], ["suitcase", 72.4, 0.2], ["tabi", 29, 0.18, true], ["ball", 6.7, 0.66],
 ];
@@ -107,8 +107,9 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 		Object.assign(canvas, { width: Math.round(width * dots), height: Math.round(height * dots) });
 		const inPanel = (element) => { const { left: x, top, right, bottom } = element.getBoundingClientRect(); return { left: x - foot.left, top: top - foot.top, right: right - foot.left, bottom: bottom - foot.top }; };
 		const top = inPanel(under).bottom + 14, year = inPanel(ledge);
-		const { box: [wide, high] } = shapes.bike, largest = THINGS.find(([name]) => name === "bike")[1] * CM;
-		const scale = Math.max(fits(wide * largest, high * largest, width, height - top), SMALLEST);
+		// As large as there is room for: the widest of them has to fit between the sides, and the tallest that stands under the words.
+		const wide = Math.max(...THINGS.map(([name, long]) => long * (MADE[name].lies ? 1 : shapes[name].box[0]))), high = Math.max(...THINGS.map(([name, long]) => (MADE[name].lies ? 0 : long * shapes[name].box[1])));
+		const scale = Math.max(fits(wide * CM, high * CM, width, height - top), SMALLEST);
 		const lines = room && things.map((thing) => floor.line(thing.back));
 		room = { width, height, dots, top, scale, falls: FALLS * scale, ledge: { left: year.left - 9, right: width + 200, top: year.top - 9 } };
 		floor.measure({ width, height, scale, year: room.ledge });
