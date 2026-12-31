@@ -11,7 +11,8 @@ const between = (low, high) => low + Math.random() * (high - low);
 // world: ball() says where it is, tap() sends it off, and it goes from 0 to `width`, with something in its way from `right` on.
 export function createMind(cat, world) {
 	const { body, legs, spot } = cat;
-	let act = null, rounds = ROUNDS, held = HELD.go, lids = 0, blinks = 2, isGone = false, wasMoved = false, still = 0, name = "", stirs = 0, flicks = 0;
+	let act = null, rounds = ROUNDS, held = HELD.go, lids = 0, blinks = 2, isGone = false, wasMoved = false, still = 0, name = "", stirs = 0, flicks = 0, hears = 2;
+	const ears = [0, 0]; // how far each is turned
 
 	const way = () => (body.yaw.x > HALF ? -1 : 1);
 	const facing = (side, more = 0) => (side > 0 ? TURNED + more : Math.PI - TURNED - more);
@@ -186,8 +187,8 @@ export function createMind(cat, world) {
 			if (t > glance + 7) glance = t + between(5, 9);
 			still = isBored ? still + 1 : 0;
 			t += yield {
-				speed: 0, yaw: facing(w, more), front: facing(w, more * 1.4), held: t < 0.42 ? HELD.sink : HELD.sit, quick: t < 0.42 ? 7 : 5.4, turns: 3, look: isBored ? [body.x + w * 3.4, 3.1, 14] : ballAt(ball), glances: isBored ? 9 : 14, still: !ball.held, follows: ball.held, pupil: isBored ? 0.5 : 0.62,
-				tailTurn: -w * smooth((t - 0.5) / 1.2) * 0.4, breath: 0.4, fussy: 0.24, twitch: isBored ? flicks * Math.sin(Math.PI * clamp(stirs / 1.5, 0, 1)) * Math.sin(stirs * 8) * 0.9 : Math.max(Math.sin(t * 1.1), 0) ** 6 * Math.sin(t * 7) * 0.8,
+				speed: 0, yaw: facing(w, more), front: facing(w, more * 1.4), held: t < 0.42 ? HELD.sink : HELD.sit, quick: t < 0.42 ? 7 : 5.4, turns: 3, look: isBored ? [body.x + w * 3.4, 3.1, 14] : ballAt(ball), glances: isBored ? 9 : 14, still: !ball.held, follows: ball.held, pupil: isBored ? 0.5 : 0.62, tilt: ball.held ? Math.sin(t * 0.9) * 0.13 : 0,
+				tailTurn: -w * smooth((t - 0.5) / 1.2) * 0.4, breath: mix(1.2, 0.4, smooth(t / 9)), fussy: 0.24, twitch: isBored ? flicks * Math.sin(Math.PI * clamp(stirs / 1.5, 0, 1)) * Math.sin(stirs * 8) * 0.9 : Math.max(Math.sin(t * 1.1), 0) ** 6 * Math.sin(t * 7) * 0.8,
 			};
 		}
 	}
@@ -260,6 +261,16 @@ export function createMind(cat, world) {
 		lids = t < 0 ? 0 : slow ? smooth(t / 0.28) * (1 - smooth((t - 0.5) / 0.4)) : smooth(t / 0.06) * (1 - smooth((t - 0.09) / 0.1));
 	}
 
+	// Now and then it turns an ear to something, and back again.
+	function listen(dt) {
+		hears -= dt;
+		if (hears > 0) return;
+		const isTurned = ears[0] + ears[1] > 0;
+		ears.fill(0);
+		if (!isTurned) ears[Math.random() < 0.5 ? 0 : 1] = between(0.3, 0.75);
+		hears = isTurned ? between(1.4, 5) : between(0.18, 0.8);
+	}
+
 	return {
 		// It comes in at a run, from this side.
 		comeIn(side) {
@@ -271,17 +282,18 @@ export function createMind(cat, world) {
 		flee(at) { if (isGone) return; isGone = true; set(fright(at), "fright"); },
 		think(dt) {
 			blink(dt);
+			listen(dt);
 			stirs -= dt;
 			let { value, done } = act.next(dt);
 			for (let i = 0; done && i < 4; i++) { set(next(), "next"); ({ value, done } = act.next(dt)); }
 			if (done || !value) value = { speed: 0, yaw: body.yaw.x, held };
-			return cat.move(dt, value);
+			return cat.move(dt, { ...value, earTurn: ears });
 		},
 		// for the tests: one thing at a time
 		test(what) { set({ turn: () => turn(-way()), whirl: () => turn(-way(), true), tap, sit, pounce, fright: () => fright([body.x + 2, 6]) }[what](), what); },
 		// Nothing goes on but its breath.
-		isCalm: () => still > 200 && blinks > 0.4 && stirs <= 0 && Math.abs(body.gazeYaw.v) + Math.abs(body.yaw.v) + Math.abs(body.top.v) < 0.02,
-		stir() { stirs = 1.5; blinks = Math.random() < 0.7 ? between(0.05, 0.4) : 3; flicks = Math.random() < 0.6 ? 1 : 0; },
+		isCalm: () => still > 200 && blinks > 0.4 && stirs <= 0 && ears[0] + ears[1] === 0 && hears > 0.3 && Math.abs(body.gazeYaw.v) + Math.abs(body.yaw.v) + Math.abs(body.top.v) < 0.02,
+		stir() { stirs = 1.5; blinks = Math.random() < 0.7 ? between(0.05, 0.4) : 3; flicks = Math.random() < 0.6 ? 1 : 0; hears = Math.random() < 0.5 ? between(0.1, 0.9) : 3; },
 		lids: () => lids,
 		look: () => ({ name, rounds, isGone, still }),
 	};

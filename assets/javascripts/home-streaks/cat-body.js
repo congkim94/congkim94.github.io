@@ -14,7 +14,7 @@ const frac = (x) => x - Math.floor(x);
 const around = (a) => a - TAU * Math.round(a / TAU); // the short way around
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], times = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const size = (a) => Math.hypot(a[0], a[1], a[2]), unit = (a) => times(a, 1 / (size(a) || 1)), between = (a, b, t) => a.map((one, k) => mix(one, b[k], t));
+const size = (a) => Math.hypot(a[0], a[1], a[2]), unit = (a) => times(a, 1 / (size(a) || 1));
 const look = (points, x) => { // on the line through these points
 	let k = 1;
 	while (k < points.length - 1 && x > points[k][0]) k++;
@@ -48,10 +48,10 @@ const STANDS = [[0, 0.76], [3.5, 0.72], [6.8, 0.63], [11, 0.53], [16, 0.44], [22
 // When each paw comes down, as a part of the stride. In a walk they come down one by one, and the front paw a quarter
 // after the hind one of its side. In a trot that is a half, so that they go in pairs. In a gallop the hind ones land
 // almost together, and the front ones after each other, the other way around.
-const CURLS = [0.35, 1.3, 1.5, 1.4, 1.2, 0.8, 0.55, 0.4, 0.3]; // where along the tail it bends when it lays it around itself
-const HIND_L = 0, HIND_R = 1, FORE_L = 2, FORE_R = 3;
+const HIND_L = 0, FORE_L = 2; // the legs go: left hind, right hind, left front, right front
 const HEADS = 1.07, NODS = 0.13; // her head is a little larger than that of the model, and she carries it with her nose lower
 const GALLOP = [0, 0.1, 0.7, 0.5];
+const CURLS = [0.35, 1.3, 1.5, 1.4, 1.2, 0.8, 0.55, 0.4, 0.3]; // where along the tail it bends when it lays it around itself
 
 // How the body is held. hip and top: how high its hips and its shoulder blades are. round: how far the back is
 // rounded. head: how high it is. fore and hind: how far the paws stand from where they stand at rest. track: how far
@@ -85,7 +85,7 @@ export function createBody(bones) {
 			isFore: Boolean(isFore), side: side === "R" ? 1 : -1, parts, lengths: v.map((_, k) => flat(k)), pivot: bones[parts[0]].a, ball: bones[parts.at(-1)].a, toe: bones[parts.at(-1)].b,
 			opens: angle(last) - angle(v[0]), wrist: isFore ? angle(v[3]) - angle(v[2]) : 0,
 			// how it is now. When it is down its toes stay at `toe`, else the ball of the foot goes from `from` to `goal`
-			down: true, toeAt: [0, 0, 0], ballAt: [0, 0, 0], from: [0, 0, 0], goal: null, s: 0, lasts: 0.2, lift: 0.3, rolls: 0, rolled: 0, folds: 0, stood: 1, off: 0, yaw: 0, free: null, points: [],
+			down: true, toeAt: [0, 0, 0], ballAt: [0, 0, 0], from: [0, 0, 0], goal: null, s: 0, lasts: 0.2, lift: 0.3, rolls: 0, rolled: 0, folds: 0, stood: 1, drifts: [0, 0, 0], off: 0, yaw: 0, free: null, points: [],
 		};
 	});
 
@@ -93,7 +93,7 @@ export function createBody(bones) {
 		x: 0, z: 0, speed: 0, gain: 0, yaw: new Spring(), front: new Spring(), hip: new Spring(HELD.stand.hip), top: new Spring(HELD.stand.top), round: new Spring(HELD.stand.round * RAD),
 		headY: new Spring(HELD.stand.head), neck: new Spring(), fore: new Spring(), hind: new Spring(), track: new Spring(1), heel: new Spring(), lean: new Spring(), sway: new Spring(), roll: new Spring(),
 		gazeYaw: new Spring(), gazePitch: new Spring(), tilt: new Spring(), ears: new Spring(), earTurn: [new Spring(), new Spring()], fur: new Spring(), pupil: new Spring(0.35), eyeYaw: new Spring(), eyePitch: new Spring(),
-		phase: 0, gallops: new Spring(), pairs: new Spring(0.25), moves: new Spring(), clocked: false, breath: 0, time: 0, air: null, pitch: 0, y: 0, bob: new Spring(1),
+		phase: 0, gallops: new Spring(), pairs: new Spring(0.25), moves: new Spring(), clocked: false, breath: 0, full: 0, time: 0, air: null, pitch: 0, y: 0, bob: new Spring(1),
 		tail: TAIL.map(() => ({ up: 0, upV: 0, turn: 0, turnV: 0 })), tailHeld: HELD.stand.tail.map((one) => new Spring(one * RAD)), tailTurn: new Spring(), was: null,
 	};
 	const spot = {}; // where things are now: head, nose, eyes and paws
@@ -122,6 +122,12 @@ export function createBody(bones) {
 	};
 	const toeOf = (leg, ball, rolled, yaw) => sub(ball, sub(rolledBall(leg, [0, 0, 0], rolled, yaw), [0, 0, 0]));
 
+	// How far a leg reaches when it has to go this far. Towards the end it gives in more and more: a joint that is almost
+	// straight would snap open otherwise.
+	function soften(far, least, most) {
+		const from = most * 0.92, room = most * 0.077;
+		return far < from ? Math.max(far, least * 1.02) : from + room * (1 - Math.exp((from - far) / room));
+	}
 	// Folds a leg between its pivot and the ball of its foot. way0: how that end of the body faces.
 	function fold(leg, pivot, ball, way0, heel) {
 		const side = way0[2];
@@ -135,22 +141,23 @@ export function createBody(bones) {
 		}
 		const reach = sub(ball, pivot), far = size(reach), first = lengths[0], middle = lengths[1];
 		const both = Math.sqrt(first * first + last * last + 2 * first * last * Math.cos(opens)), leans = Math.atan2(last * Math.sin(opens), first + last * Math.cos(opens));
-		const d = clamp(far, Math.abs(both - middle) * 1.02, (both + middle) * 0.997), down = unit(reach), ahead = unit(cross(side, down));
+		const d = soften(far, Math.abs(both - middle), both + middle), down = unit(reach), ahead = unit(cross(side, down));
 		const open = Math.acos(clamp((both * both + d * d - middle * middle) / (2 * both * d), -1, 1)), way = (a) => add(times(down, Math.cos(a)), times(ahead, Math.sin(a)));
 		let distal = way(open - leans + opens);
 		let foot = add(pivot, times(down, Math.max(d, 0)));
 		if (heel > 0.001) distal = unit(add(times(distal, 1 - heel), times(unit([side[2], -0.06, -side[0]]), heel)));
 		let second = sub(foot, times(distal, last)), knee = add(pivot, times(way(open - leans), first));
 		if (heel > 0.001) { // with its heel down, the rest folds between the hip and the heel
-			const to = sub(second, pivot), l = clamp(size(to), Math.abs(first - middle) * 1.02, (first + middle) * 0.997), e = unit(to), f = unit(cross(side, e)), a = Math.acos(clamp((first * first + l * l - middle * middle) / (2 * first * l), -1, 1));
+			const to = sub(second, pivot), l = soften(size(to), Math.abs(first - middle), first + middle), e = unit(to), f = unit(cross(side, e)), a = Math.acos(clamp((first * first + l * l - middle * middle) / (2 * first * l), -1, 1));
 			second = add(pivot, times(e, l));
 			knee = add(pivot, add(times(e, first * Math.cos(a)), times(f, first * Math.sin(a))));
 		}
-		if (isFore) { // a shoulder blade swings about 30 degrees either way, and the elbow does the rest
-			const still = unit(turned(way0, sub(bones[leg.parts[0]].b, leg.pivot))), onward = unit(cross(side, still)), now = unit(sub(knee, pivot)), swung = Math.atan2(dot(now, onward), dot(now, still)), held = clamp(swung, -0.5, 0.52);
-			if (held !== swung) {
-				knee = add(pivot, times(add(times(still, Math.cos(held)), times(onward, Math.sin(held))), first));
-				const to = sub(foot, knee), l = clamp(size(to), Math.abs(middle - last) * 1.02, (middle + last) * 0.997), e = unit(to), f = unit(cross(side, e)), a = Math.acos(clamp((middle * middle + l * l - last * last) / (2 * middle * l), -1, 1));
+		if (isFore) { // a shoulder blade swings about 30 degrees either way, and a little to the side, and the elbow does the rest
+			const still = turned(way0, unit(sub(bones[leg.parts[0]].b, leg.pivot))), out = dot(still, side), straight = unit(sub(still, times(side, out))), onward = cross(side, straight), now = unit(sub(knee, pivot));
+			const swung = Math.atan2(dot(now, onward), dot(now, straight)), aside = dot(now, side), held = clamp(swung, -0.5, 0.52), kept = clamp(aside, out - 0.3, out + 0.3);
+			if (held !== swung || kept !== aside) {
+				knee = add(pivot, times(add(times(add(times(straight, Math.cos(held)), times(onward, Math.sin(held))), Math.sqrt(1 - kept * kept)), times(side, kept)), first));
+				const to = sub(foot, knee), l = soften(size(to), Math.abs(middle - last), middle + last), e = unit(to), f = unit(cross(side, e)), a = Math.acos(clamp((middle * middle + l * l - last * last) / (2 * middle * l), -1, 1));
 				second = add(knee, sub(times(e, middle * Math.cos(a)), times(f, middle * Math.sin(a))));
 				foot = add(knee, times(e, l));
 				distal = unit(sub(foot, second));
@@ -216,7 +223,7 @@ export function createBody(bones) {
 	}
 	function lift(leg, lasts, high) {
 		const { points } = leg;
-		Object.assign(leg, { down: false, from: [...(points.at(-1) || leg.ballAt)], s: 0, lasts, lift: high, rolls: leg.rolled, stood: 0, goal: null });
+		Object.assign(leg, { down: false, from: [...(points.at(-1) || leg.ballAt)], s: 0, lasts, lift: high, rolls: leg.rolled, stood: 0, goal: null, drifts: [0, 0, 0] });
 	}
 	function land(leg) {
 		Object.assign(leg, { down: true, s: 0, stood: 0, toeAt: toeOf(leg, [leg.ballAt[0], leg.ball[1], leg.ballAt[2]], 0, leg.yaw), rolled: 0, folds: 0 });
@@ -256,13 +263,15 @@ export function createBody(bones) {
 			const reaches = leg.isFore ? g : 0, t = eased(leg.s / (1 - 0.16 * reaches)), top = mix(leg.isFore ? 0.42 : 0.4 - 0.1 * g, 0.56, reaches), high = leg.s < top ? smooth(leg.s / top) : smooth((1 - leg.s) / (1 - top));
 			const over = reaches * 0.55 * Math.sin(Math.PI * clamp((leg.s - 0.5) / 0.5, 0, 1));
 			leg.ballAt = [mix(leg.from[0], goal[0], t) + f[0] * over, mix(leg.from[1], goal[1], t) + leg.lift * high, mix(leg.from[2], goal[2], t) + f[1] * over];
+			// It takes along the speed that it had, for a moment.
+			leg.ballAt = leg.ballAt.map((one, k) => one + leg.drifts[k] * leg.s * leg.lasts * (1 - leg.s) ** 3);
 			// In a gallop a leg is folded up on its way: the front paws are under the chest until the hind ones have pushed off.
 			if (g > 0.01 && leg.points.length) {
 				const pivot = leg.points[0], v = sub(leg.ballAt, pivot), far = size(v), most = leg.full * mix(1.02, leg.isFore ? 0.64 : 0.68, g * smooth(leg.s / 0.25) * (1 - smooth((leg.s - (leg.isFore ? 0.42 : 0.5)) / 0.36)));
 				if (far > most) leg.ballAt = add(pivot, times(v, most / far));
 			}
 			// The paw hangs from the wrist when it is lifted, and opens again before it comes down.
-			const hangs = Math.sin(Math.PI * clamp(leg.s * (1.25 + reaches * 0.4), 0, 1)), much = clamp(leg.lift / 0.5, 0.3, 1.5);
+			const h = clamp(leg.s * (1.25 + reaches * 0.4), 0, 1), hangs = smooth(h / 0.45) * smooth((1 - h) / 0.55), much = clamp(leg.lift / 0.5, 0.3, 1.5);
 			leg.folds = leg.isFore ? hangs * (0.9 + g * 0.5) * much : 0;
 			leg.rolled = mix(leg.rolls, 0, smooth(leg.s * 1.6)) + hangs * (leg.isFore ? 0.8 : 0.9) * much - 0.14 * smooth((leg.s - 0.6) / 0.25) * smooth((1 - leg.s) / 0.15);
 			if (leg.s >= 1) land(leg);
@@ -286,10 +295,11 @@ export function createBody(bones) {
 	// Gives the paw back to the floor.
 	function place(leg, lasts = 0.2) {
 		if (!leg.free) return;
+		const drifts = leg.free.at?.map((one) => one.v) || [0, 0, 0];
 		leg.free = null;
-		const folds = leg.folds;
+		const { folds } = leg;
 		lift(leg, lasts, 0.02);
-		leg.folds = folds;
+		Object.assign(leg, { folds, drifts });
 	}
 
 	// want: how fast it goes, which way it faces (yaw, front), how it is held, and what it looks at.
@@ -347,7 +357,7 @@ export function createBody(bones) {
 
 	// Each part of the tail follows the one before it, a little later, so a movement runs through to the tip.
 	function tail(dt, held, want) {
-		const n = Math.max(Math.ceil(dt / 0.004), 1), h = dt / n, wag = want.wag || 0;
+		const n = Math.max(Math.ceil(dt / 0.004), 1), h = dt / n;
 		held.tail.forEach((one, k) => body.tailHeld[k].to(one * RAD, 7, dt));
 		body.tailTurn.to(want.tailTurn || 0, 6, dt);
 		const hips = body.tailBase || { up: 0, turn: body.yaw.x };
@@ -355,7 +365,7 @@ export function createBody(bones) {
 			let up = hips.up * 0.75, turn = hips.turn;
 			body.tail.forEach((part, k) => {
 				const stiff = (26 - k * 1.7) ** 2, calms = 2 * 0.62 * (26 - k * 1.7), beat = body.time * TAU;
-				const sways = Math.sin(beat * 0.32 - k * 0.55) * 0.05 * (0.4 + k * 0.12) + wag * Math.sin(beat * 1.9 - k * 0.8) * (k > 4 ? (k - 4) * 0.09 : 0), nods = Math.sin(beat * 0.21 - k * 0.5) * 0.03 + (want.twitch || 0) * (k > 5 ? (k - 5) * 0.16 : 0);
+				const sways = Math.sin(beat * 0.32 - k * 0.55) * 0.05 * (0.4 + k * 0.12), nods = Math.sin(beat * 0.21 - k * 0.5) * 0.03 + (want.twitch || 0) * (k > 5 ? (k - 5) * 0.16 : 0);
 				const upTo = up - body.tailHeld[k].x + nods, turnTo = turn + body.tailTurn.x * CURLS[k] + sways;
 				part.upV += ((upTo - part.up) * stiff - part.upV * calms) * h; part.up += part.upV * h;
 				part.turnV += ((turnTo - part.turn) * stiff - part.turnV * calms) * h; part.turn += part.turnV * h;
@@ -365,9 +375,11 @@ export function createBody(bones) {
 	}
 
 	function pose(dt, want) {
-		body.breath += dt * (want.breath || 0.45);
-		const { ways, where } = trunk(osc);
-		TRUNK.forEach((k, i) => put(k, ways[i], where[i]));
+		// Its flanks and its belly go out when it breathes in, and there is a short rest after it has breathed out.
+		body.breath = frac(body.breath + dt * (want.breath || 0.45));
+		body.full = body.breath < 0.42 ? smooth(body.breath / 0.42) : 1 - smooth((body.breath - 0.42) / 0.48);
+		const { ways, where } = trunk(osc), wide = [0, 0.6, 1, 1, 0.7, 0.3].map((much) => 1 + much * body.full * 0.032);
+		TRUNK.forEach((k, i) => put(k, [ways[i][0], times(ways[i][1], wide[i]), times(ways[i][2], wide[i])], where[i]));
 		const [hips, chest] = [ways[0], ways[5]];
 		body.tailBase = { up: Math.asin(clamp(hips[0][1], -1, 1)), turn: Math.atan2(hips[0][2], hips[0][0]) };
 
@@ -375,7 +387,7 @@ export function createBody(bones) {
 		const base = add(where[5], turned(chest, sub(rest("neck1"), rest("chest")))), first = sub(rest("neck2"), rest("neck1")), second = sub(rest("head"), rest("neck2")), whole = add(first, second), long = size(whole);
 		const chestPitch = Math.asin(clamp(chest[0][1], -1, 1)), chestYaw = Math.atan2(chest[0][2], chest[0][0]);
 		if (body.air) body.headY.set(spot.headAt?.[1] ?? 2.5);
-		else body.headY.to(want.headY ?? want.held.head, want.quick || 9, dt);
+		else body.headY.to(want.held.head, want.quick || 9, dt);
 		const level = Math.asin(clamp((body.headY.x - base[1]) / long, -0.93, 0.93)) - angle(whole);
 		const rises = body.neck.to(clamp(body.air ? chestPitch * 0.35 + (want.headUp ?? 0) : level, chestPitch - 1.35, chestPitch + 1.1), body.air ? 13 : 26, dt);
 		const eyes = aim(dt, want, base, chestYaw, rises), neckYaw = chestYaw + around(body.gazeYaw.x - chestYaw) * 0.45;
@@ -430,7 +442,7 @@ export function createBody(bones) {
 	// it follows with its eyes alone.
 	function aim(dt, want, base, chestYaw, rises) {
 		const from = spot.headAt || add(base, [0, 0.5, 0]);
-		let yaw = chestYaw, pitch = (want.nod ?? 0) - NODS / 2;
+		let yaw = chestYaw, pitch = -NODS / 2;
 		if (want.look) {
 			const v = sub(want.look, from), flat = Math.hypot(v[0], v[2]);
 			yaw = Math.atan2(v[2], v[0]);

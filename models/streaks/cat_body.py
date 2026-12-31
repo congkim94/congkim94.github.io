@@ -151,11 +151,11 @@ G/=np.maximum(np.linalg.norm(G,axis=1,keepdims=True),1e-9)
 face=lo(x,2.95,3.55)*lo(y,3.0,3.3); L=.78+.25*(1-lo(y,1.6,2.6))*lo(y,1.2,1.5); L*=1-.5*(1-lo(y,.7,1.7)); L=np.where(y<.25,L*.8,L); L=L*(1-face)+face*(.42-.26*lo(x,3.8,4.05)); L+=.3*np.exp(-((x-2.6)/.42)**2-((y-2.95)/.5)**2); L*=1-.72*ear; onTail=W[:,ix(*[f'tail{i}' for i in range(9)])].sum(1); L=L*(1-onTail)+onTail*.95
 eye=np.minimum(*[np.linalg.norm(V-np.array([3.86,3.81,.285*s]),axis=1) for s in(1,-1)]); L*=lo(eye,.09,.2)*lo(np.linalg.norm(V-np.array([4.16,3.66,0]),axis=1),.05,.16); L=smooth(L[:,None],2,.5)[:,0]
 
-# --- How much of the light around it reaches the skin.
-tree=BVHTree.FromPolygons([tuple(v) for v in V],F.tolist()); m=120; k=np.arange(m)+.5; ph=np.pi*(1+5**.5)*k; r=np.sqrt(k/m); S=np.c_[r*np.cos(ph),r*np.sin(ph),np.sqrt(1-k/m)]; AO=np.zeros(n)
+# --- How much of the light around it reaches the skin. A leg is not always in the way, so it counts for less.
+isLeg=W[F][:,:,[k for k,q in enumerate(names) if q[:-1] in('thigh','shin','foot','toes','arm','forearm','hand','fingers')]].sum(2).mean(1); tree=BVHTree.FromPolygons([tuple(v) for v in V],F.tolist()); m=120; k=np.arange(m)+.5; ph=np.pi*(1+5**.5)*k; r=np.sqrt(k/m); S=np.c_[r*np.cos(ph),r*np.sin(ph),np.sqrt(1-k/m)]; AO=np.zeros(n)
 for i in range(n):
     e=np.array([1,0,0]) if abs(N[i][0])<.8 else np.array([0,1,0]); tx=np.cross(e,N[i]); tx/=np.linalg.norm(tx); ty=np.cross(N[i],tx); o=Vector(V[i]+N[i]*.03)
-    for v in S@np.stack([tx,ty,N[i]]): hit=tree.ray_cast(o,Vector(v),1.6); AO[i]+=0 if hit[0] is None else 1-hit[3]/1.6
+    for v in S@np.stack([tx,ty,N[i]]): hit=tree.ray_cast(o,Vector(v),1.6); AO[i]+=0 if hit[0] is None else (1-hit[3]/1.6)*(1-.65*isLeg[hit[2]])
 AO=smooth(1-AO[:,None]/m,2,.5)[:,0]
 np.savez(f'{OUT}/body.npz',V=V,N=N,G=G,inv=inv,UV=UV,T=T)
 V[:,1]-=.07*ramp(V[:,0],3.68,4.0)*(1-ramp(V[:,1],3.7,3.88))*ramp(V[:,1],3.0,3.2) # last, so that her face still fits: her nose is lower under her eyes

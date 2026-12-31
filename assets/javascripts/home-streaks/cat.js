@@ -14,7 +14,7 @@ const between = (low, high) => low + Math.random() * (high - low), clamp = (x, l
 
 // things: what lies in the panel (things.js), and with it the ball.
 export function createCat({ panel, before, things, signal }) {
-	let files = null, drawing = null, cat = null, mind = null, box = null, canvas = null, raf = 0, timer = 0, last = 0, rests = 0, isGone = false, isSeen = true;
+	let files = null, drawing = null, cat = null, mind = null, box = null, canvas = null, raf = 0, timer = 0, last = 0, isGone = false, isSeen = true;
 
 	const unit = () => LONG * clamp(things.room().scale, SMALLEST, 1);
 	// The panel as she knows it: in decimeters, from its floor up.
@@ -52,6 +52,7 @@ export function createCat({ panel, before, things, signal }) {
 		cat = createBody(drawing.bones);
 		mind = createMind(cat, world);
 		mind.comeIn(ball.x > 4 ? 1 : -1); // from the left, as the year is on the right, unless the ball lies there
+		mind.think(STEP); // so that she can be drawn, however soon that is
 		wake();
 	}
 
@@ -77,16 +78,16 @@ export function createCat({ panel, before, things, signal }) {
 		const { width } = things.room(), at = cat.body.x * unit();
 		if (mind.look().isGone && (at < -4.5 * unit() || at > width + 4.5 * unit())) return end();
 		draw();
-		// She sits still in the end. Then nothing is worked out, and every now and then she blinks, or moves the tip of her tail.
-		rests = mind.isCalm() && things.isStill() ? rests + 1 : 0;
+		// In the end she sits, and does little more than breathe. Then she is drawn half as often, and between two breaths not at all.
 		raf = 0;
-		if (rests > 90) { rests = 0; timer = setTimeout(() => { mind.stir(); wake(); }, between(1800, 5200)); }
-		else wake();
+		if (!mind.isCalm() || !things.isStill()) wake(true);
+		else if (cat.body.full > 0.01) timer = setTimeout(wake, 20, true);
+		else timer = setTimeout(() => { mind.stir(); wake(); }, between(400, 1500));
 	}
-	function wake() {
+	function wake(goesOn) {
 		if (!mind || raf || !isSeen || document.hidden) return;
 		clearTimeout(timer);
-		last = performance.now();
+		if (goesOn !== true) last = performance.now();
 		raf = requestAnimationFrame(tick);
 	}
 	function flee([x, y]) {

@@ -97,7 +97,9 @@ void main() {
 	float x = b.z * uSide, above = mix(0.55 - x * x * 0.85 + x * 0.22, -0.38 + x * 0.12, uLids), below = -0.6 + x * x * 0.6 + x * 0.2 + uLids * 0.2;
 	float lid = max(smoothstep(-0.03, 0.05, b.y - above), smoothstep(-0.03, 0.05, below - b.y)), edge = max(smoothstep(-0.12, -0.02, b.y - above), smoothstep(-0.12, -0.02, below - b.y));
 	c = mix(c, vec3(0.012, 0.01, 0.01), edge);
-	c = mix(c, lit(vec3(0.085, 0.075, 0.072), n, 0.9), lid * uLids);
+	// There is fur on them, as on the rest of her face, and a dark line where they meet.
+	vec3 ahead = normalize(vec3(uHead[0].x, uHead[1].x, uHead[2].x));
+	c = mix(c, lit(vec3(0.088, 0.08, 0.077) * (1.0 + sin(x * 31.0 + b.y * 7.0) * 0.14) * mix(0.12, 1.0, smoothstep(0.05, 0.2, abs(b.y + 0.4 - x * 0.12 - x * x * 0.3))), normalize(mix(n, ahead, 0.65)), 0.8), lid * uLids);
 	color = vec4(seen(c), 1.0);
 }`;
 const THIN = `#version 300 es
