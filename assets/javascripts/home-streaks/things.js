@@ -151,7 +151,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 				add(a, null, 1, 0, x - r, y, r - x, n, 0);
 				add(a, null, -1, 0, x + r, y, x + r - width, n, 1);
 				add(a, null, 0, -1, x, y + r, y + r - height, n, 2);
-				if (a.wasHeld) add(a, null, 0, 1, x, y - r, r - y, n, 3); // it can be thrown, but not out at the top
+				if (a.age > COMES) add(a, null, 0, 1, x, y - r, r - y, n, 3); // it can be thrown, but not out at the top
 				// The year, which is a box in the corner.
 				const nx = Math.max(from - x, 0), ny = Math.max(top - y, 0), far = Math.hypot(nx, ny);
 				if (far > 0 && far < r) add(a, null, -nx / far, -ny / far, x + nx, y + ny, r - far, n, 4);
@@ -232,7 +232,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 			if (speed > FASTEST) { thing.vx *= FASTEST / speed; thing.vy *= FASTEST / speed; }
 			thing.x += thing.vx * STEP; thing.y += thing.vy * STEP; thing.angle += thing.spin * STEP;
 			// However hard it is thrown, its middle never leaves the panel.
-			const inside = [clamp(thing.x, 4, room.width - 4), clamp(thing.y, thing.wasHeld ? 4 : -Infinity, room.height - 4)];
+			const inside = [clamp(thing.x, 4, room.width - 4), clamp(thing.y, 4, room.height - 4)];
 			if (thing.x !== inside[0]) { thing.x = inside[0]; thing.vx = 0; }
 			if (thing.y !== inside[1]) { thing.y = inside[1]; thing.vy = 0; }
 			if (hand?.thing === thing) thing.spin *= 0.97; // it doesn't swing for long
@@ -346,7 +346,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 			const thing = {
 				which, name, long, jumps, flip, air, shape: shapes[name], color: light, x, y, angle: (Math.random() - 0.5) * (air > 3 ? 0.7 : 1.5),
 				vx: clamp(way[0] * 0.24, -300, 300) + (Math.random() - 0.5) * 90, vy: clamp(way[1] * 0.2, -260, 160) - 50, spin: (Math.random() - 0.5) * (air > 3 ? 0.8 : air ? 2.5 : 5), age: 0, grown: 0.24, leaving: 0, pressed: 0, pressing: 0, pressedBy: [0, -1],
-				cloth: null, wasHeld: false, rests: false, since: 0, awake: 0, slept: 0, from: null,
+				cloth: null, rests: false, since: 0, awake: 0, slept: 0, from: null,
 			};
 			fit(thing);
 			place(thing);
@@ -368,7 +368,6 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 			const dx = at[0] - thing.x, dy = at[1] - thing.y, cos = Math.cos(thing.angle), sin = Math.sin(thing.angle);
 			hand = { thing, at: [dx * cos + dy * sin, dy * cos - dx * sin], to: at };
 			things = [...things.filter((one) => one !== thing), thing]; // to the front
-			thing.wasHeld = true;
 			rouse([thing]);
 			rouse(beside(thing));
 			wake();
