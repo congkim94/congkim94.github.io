@@ -2,7 +2,7 @@
 	A button that unfolds the experiences the panel can be (_data/experiences.yml), and under them what the one that
 	is on lets you change: its theme, or the time of day. experiences.js opens it and changes between them.
 {%- endcomment -%}
-<div class="experiences" data-control="themes">
+<div class="experiences" data-control="{{ site.data.experiences.first.control }}">
 	<button class="experiences__button" type="button" aria-expanded="false" aria-controls="experiences-menu" aria-label="Change the experience" title="Experiences">
 		<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false">
 			<path d="M9 2.2 15.8 5.9 9 9.6 2.2 5.9Z" />
