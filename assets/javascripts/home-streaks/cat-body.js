@@ -1,0 +1,488 @@
+// How the cat moves. None of it is a recording, or was taken from an animation: it is worked out anew for every
+// picture, from what is known about how cats move (models/streaks/cat-movement.md). A paw stands where it was put
+// down until it is lifted. The spine, the shoulder blades and the joints follow from where the paws and the body are,
+// and what has to get somewhere goes there on a spring, so that nothing ever jumps.
+// Lengths are in decimeters, angles in radians. x is along the floor, y is up, z comes towards who looks at it.
+const TAU = Math.PI * 2, RAD = Math.PI / 180;
+export const GRAVITY = 98; // dm/s²
+
+export const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
+export const mix = (a, b, t) => a + (b - a) * t;
+export const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const eased = (t) => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); }; // as a limb goes: no jerk at either end
+const frac = (x) => x - Math.floor(x);
+const around = (a) => a - TAU * Math.round(a / TAU); // the short way around
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], times = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const size = (a) => Math.hypot(a[0], a[1], a[2]), unit = (a) => times(a, 1 / (size(a) || 1)), between = (a, b, t) => a.map((one, k) => mix(one, b[k], t));
+const look = (points, x) => { // on the line through these points
+	let k = 1;
+	while (k < points.length - 1 && x > points[k][0]) k++;
+	return mix(points[k - 1][1], points[k][1], clamp((x - points[k - 1][0]) / (points[k][0] - points[k - 1][0]), 0, 1));
+};
+
+// Goes to where it should be, and takes its speed along. quick: per second.
+export class Spring {
+	constructor(x = 0) { this.x = x; this.v = 0; }
+	to(goal, quick, dt) {
+		const off = this.x - goal, push = this.v + off * quick, less = Math.exp(-quick * dt);
+		this.x = goal + (off + push * dt) * less;
+		this.v = (this.v - push * quick * dt) * less;
+		return this.x;
+	}
+	set(x, v = 0) { this.x = x; this.v = v; }
+}
+
+// The way something faces: where its x, y and z go. yaw turns it to its right, pitch lifts its front, roll drops its right side.
+function facing(yaw, pitch = 0, roll = 0) {
+	const x = [Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw)], side = [-Math.sin(yaw), 0, Math.cos(yaw)], up = cross(side, x);
+	if (!roll) return [x, up, side];
+	const c = Math.cos(roll), s = Math.sin(roll);
+	return [x, add(times(up, c), times(side, s)), sub(times(side, c), times(up, s))];
+}
+const turned = ([x, y, z], v) => [x[0] * v[0] + y[0] * v[1] + z[0] * v[2], x[1] * v[0] + y[1] * v[1] + z[1] * v[2], x[2] * v[0] + y[2] * v[1] + z[2] * v[2]];
+
+// --- What was measured of cats, by how fast they go, dm/s. A walk is 7, a trot 16, and from about 20 on they gallop.
+const STRIDES = [[0, 0.7], [2, 0.85], [3.5, 1.05], [6.8, 1.5], [11, 2.1], [16, 2.55], [22, 2.95], [35, 3.4]]; // per second
+const STANDS = [[0, 0.76], [3.5, 0.72], [6.8, 0.63], [11, 0.53], [16, 0.44], [22, 0.37], [35, 0.3]]; // the part of a stride that a paw is down
+// When each paw comes down, as a part of the stride. In a walk they come down one by one, and the front paw a quarter
+// after the hind one of its side. In a trot that is a half, so that they go in pairs. In a gallop the hind ones land
+// almost together, and the front ones after each other, the other way around.
+const CURLS = [0.35, 1.3, 1.5, 1.4, 1.2, 0.8, 0.55, 0.4, 0.3]; // where along the tail it bends when it lays it around itself
+const HIND_L = 0, HIND_R = 1, FORE_L = 2, FORE_R = 3;
+const HEADS = 1.07, NODS = 0.13; // her head is a little larger than that of the model, and she carries it with her nose lower
+const GALLOP = [0, 0.1, 0.7, 0.5];
+
+// How the body is held. hip and top: how high its hips and its shoulder blades are. round: how far the back is
+// rounded. head: how high it is. fore and hind: how far the paws stand from where they stand at rest. track: how far
+// they are apart, 1 is as at rest. heel: 1 when the hind feet lie flat. tail: how it goes on from part to part.
+export const HELD = {
+	stand: { hip: 2.16, top: 2.46, round: 3, head: 2.86, fore: 0, hind: 0, track: 0.9, heel: 0, tail: [6, -4, -4, -5, -7, -9, -11, -12, -12] },
+	go: { hip: 2.06, top: 2.27, round: 5, head: 2.42, fore: -0.08, hind: 0.05, track: 0.5, heel: 0, tail: [-8, -4, -3, -2, 0, 2, 6, 9, 11] },
+	run: { hip: 1.98, top: 2.16, round: 6, head: 2.2, fore: 0.18, hind: 0.35, track: 0.5, heel: 0, tail: [-8, 1, 2, 3, 4, 4, 4, 3, 2] },
+	stalk: { hip: 1.8, top: 1.86, round: 5, head: 1.98, fore: 0.1, hind: 0.12, track: 0.55, heel: 0, tail: [2, 0, 0, 2, 5, 7, 8, 7, 5] },
+	crouch: { hip: 1.62, top: 1.5, round: 7, head: 1.62, fore: 0.3, hind: 0.3, track: 0.85, heel: 0.2, tail: [4, 0, 0, 4, 8, 9, 8, 6, 4] },
+	sink: { hip: 1.42, top: 2.42, round: 16, head: 2.9, fore: -0.1, hind: 1.35, track: 0.8, heel: 0.45, tail: [30, -1, -1, 0, 2, 2, 3, 2, 0] },
+	sit: { hip: 0.72, top: 2.5, round: 16, head: 3.2, fore: -0.3, hind: 1.92, track: 0.72, heel: 1, tail: [76, -1, 2, 9, 8, -2, 0, -6, -6] },
+	arch: { hip: 2.42, top: 2.42, round: 30, head: 2.5, fore: -0.3, hind: 0.42, track: 1, heel: 0, tail: [92, 12, 8, 6, 8, 6, 2, -4, -10] },
+};
+
+export function createBody(bones) {
+	const at = Object.fromEntries(bones.map((bone, k) => [bone.n, k])), rest = (name) => bones[at[name]].a, end = (name) => bones[at[name]].b;
+	const TRUNK = ["pelvis", "loin1", "loin2", "back1", "back2", "chest"].map((name) => at[name]), BENDS = [0, 0.3, 0.62, 0.82, 0.93, 1], ROOT = 3;
+	const NECK = [at.neck1, at.neck2], HEAD = at.head, TAIL = Array.from({ length: 9 }, (_, k) => at[`tail${k}`]);
+	const step = (k) => sub(bones[TRUNK[k + 1]].a, bones[TRUNK[k]].a); // from one part of the trunk to the next
+	const origin = bones[TRUNK[ROOT]].a, HIPS = origin[0] - rest("thighR")[0]; // how far its hips are behind its middle
+
+	// The legs. In the plane that it swings in each has three parts that fold like a Z, and the first and the last of
+	// them stay about parallel. That holds for a thigh and a foot, and for a shoulder blade and a forearm.
+	const angle = (v) => Math.atan2(v[1], v[0]);
+	const legs = [["L", 0], ["R", 0], ["L", 1], ["R", 1]].map(([side, isFore]) => {
+		const names = isFore ? ["blade", "arm", "forearm", "hand", "fingers"] : ["thigh", "shin", "foot", "toes"], parts = names.map((name) => at[name + side]);
+		const v = parts.map((k) => sub(bones[k].b, bones[k].a)), flat = (k) => Math.hypot(v[k][0], v[k][1], v[k][2]);
+		const last = isFore ? add(v[2], v[3]) : v[2];
+		return {
+			isFore: Boolean(isFore), side: side === "R" ? 1 : -1, parts, lengths: v.map((_, k) => flat(k)), pivot: bones[parts[0]].a, ball: bones[parts.at(-1)].a, toe: bones[parts.at(-1)].b,
+			opens: angle(last) - angle(v[0]), wrist: isFore ? angle(v[3]) - angle(v[2]) : 0,
+			// how it is now. When it is down its toes stay at `toe`, else the ball of the foot goes from `from` to `goal`
+			down: true, toeAt: [0, 0, 0], ballAt: [0, 0, 0], from: [0, 0, 0], goal: null, s: 0, lasts: 0.2, lift: 0.3, rolls: 0, rolled: 0, folds: 0, stood: 1, off: 0, yaw: 0, free: null, points: [],
+		};
+	});
+
+	const body = {
+		x: 0, z: 0, speed: 0, gain: 0, yaw: new Spring(), front: new Spring(), hip: new Spring(HELD.stand.hip), top: new Spring(HELD.stand.top), round: new Spring(HELD.stand.round * RAD),
+		headY: new Spring(HELD.stand.head), neck: new Spring(), fore: new Spring(), hind: new Spring(), track: new Spring(1), heel: new Spring(), lean: new Spring(), sway: new Spring(), roll: new Spring(),
+		gazeYaw: new Spring(), gazePitch: new Spring(), tilt: new Spring(), ears: new Spring(), earTurn: [new Spring(), new Spring()], fur: new Spring(), pupil: new Spring(0.35), eyeYaw: new Spring(), eyePitch: new Spring(),
+		phase: 0, gallops: new Spring(), pairs: new Spring(0.25), moves: new Spring(), clocked: false, breath: 0, time: 0, air: null, pitch: 0, y: 0, bob: new Spring(1),
+		tail: TAIL.map(() => ({ up: 0, upV: 0, turn: 0, turnV: 0 })), tailHeld: HELD.stand.tail.map((one) => new Spring(one * RAD)), tailTurn: new Spring(), was: null,
+	};
+	const spot = {}; // where things are now: head, nose, eyes and paws
+	const matrices = new Float32Array(bones.length * 12);
+
+	// Puts the bone there: its start goes to `where`, and it is turned like this.
+	function put(k, [x, y, z], where) {
+		const a = bones[k].a, o = k * 12;
+		for (let r = 0; r < 3; r++) {
+			matrices[o + r * 4] = x[r]; matrices[o + r * 4 + 1] = y[r]; matrices[o + r * 4 + 2] = z[r];
+			matrices[o + r * 4 + 3] = where[r] - (x[r] * a[0] + y[r] * a[1] + z[r] * a[2]);
+		}
+	}
+	// The same for a bone that goes from one point to another. side: where its right side shows.
+	function span(k, from, to, side) {
+		const was = unit(sub(bones[k].b, bones[k].a)), wasSide = unit(sub([0, 0, 1], times(was, was[2]))), wasUp = cross(wasSide, was);
+		const now = unit(sub(to, from)), nowSide = unit(sub(side, times(now, dot(side, now)))), nowUp = cross(nowSide, now);
+		const column = (r) => add(add(times(now, was[r]), times(nowUp, wasUp[r])), times(nowSide, wasSide[r]));
+		put(k, [column(0), column(1), column(2)], from);
+	}
+
+	// Where the ball of a foot is when its toes stay here and its heel is lifted this far.
+	const rolledBall = (leg, toe, rolled, yaw) => {
+		const v = sub(leg.ball, leg.toe), c = Math.cos(-rolled), s = Math.sin(-rolled);
+		return add(toe, turned(facing(yaw), [v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2]]));
+	};
+	const toeOf = (leg, ball, rolled, yaw) => sub(ball, sub(rolledBall(leg, [0, 0, 0], rolled, yaw), [0, 0, 0]));
+
+	// Folds a leg between its pivot and the ball of its foot. way0: how that end of the body faces.
+	function fold(leg, pivot, ball, way0, heel) {
+		const side = way0[2];
+		const { isFore, lengths } = leg;
+		let last = lengths[2], opens = leg.opens, fromForearm = 0;
+		if (isFore) { // the forearm and the hand count as one, with the wrist in between
+			const bend = leg.wrist - leg.folds, across = lengths[2] + lengths[3] * Math.cos(bend), aside = lengths[3] * Math.sin(bend);
+			last = Math.hypot(across, aside);
+			fromForearm = Math.atan2(aside, across);
+			opens = leg.opens + fromForearm - Math.atan2(lengths[3] * Math.sin(leg.wrist), lengths[2] + lengths[3] * Math.cos(leg.wrist));
+		}
+		const reach = sub(ball, pivot), far = size(reach), first = lengths[0], middle = lengths[1];
+		const both = Math.sqrt(first * first + last * last + 2 * first * last * Math.cos(opens)), leans = Math.atan2(last * Math.sin(opens), first + last * Math.cos(opens));
+		const d = clamp(far, Math.abs(both - middle) * 1.02, (both + middle) * 0.997), down = unit(reach), ahead = unit(cross(side, down));
+		const open = Math.acos(clamp((both * both + d * d - middle * middle) / (2 * both * d), -1, 1)), way = (a) => add(times(down, Math.cos(a)), times(ahead, Math.sin(a)));
+		let distal = way(open - leans + opens);
+		let foot = add(pivot, times(down, Math.max(d, 0)));
+		if (heel > 0.001) distal = unit(add(times(distal, 1 - heel), times(unit([side[2], -0.06, -side[0]]), heel)));
+		let second = sub(foot, times(distal, last)), knee = add(pivot, times(way(open - leans), first));
+		if (heel > 0.001) { // with its heel down, the rest folds between the hip and the heel
+			const to = sub(second, pivot), l = clamp(size(to), Math.abs(first - middle) * 1.02, (first + middle) * 0.997), e = unit(to), f = unit(cross(side, e)), a = Math.acos(clamp((first * first + l * l - middle * middle) / (2 * first * l), -1, 1));
+			second = add(pivot, times(e, l));
+			knee = add(pivot, add(times(e, first * Math.cos(a)), times(f, first * Math.sin(a))));
+		}
+		if (isFore) { // a shoulder blade swings about 30 degrees either way, and the elbow does the rest
+			const still = unit(turned(way0, sub(bones[leg.parts[0]].b, leg.pivot))), onward = unit(cross(side, still)), now = unit(sub(knee, pivot)), swung = Math.atan2(dot(now, onward), dot(now, still)), held = clamp(swung, -0.5, 0.52);
+			if (held !== swung) {
+				knee = add(pivot, times(add(times(still, Math.cos(held)), times(onward, Math.sin(held))), first));
+				const to = sub(foot, knee), l = clamp(size(to), Math.abs(middle - last) * 1.02, (middle + last) * 0.997), e = unit(to), f = unit(cross(side, e)), a = Math.acos(clamp((middle * middle + l * l - last * last) / (2 * middle * l), -1, 1));
+				second = add(knee, sub(times(e, middle * Math.cos(a)), times(f, middle * Math.sin(a))));
+				foot = add(knee, times(e, l));
+				distal = unit(sub(foot, second));
+			}
+		}
+		const points = [pivot, knee, second];
+		if (isFore) {
+			const turnedBack = Math.cos(-fromForearm), s = Math.sin(-fromForearm), upright = unit(sub(ahead, times(distal, dot(ahead, distal))));
+			points.push(add(second, times(add(times(distal, turnedBack), times(upright, s)), lengths[2])));
+		}
+		points.push(foot);
+		leg.full = both + middle;
+		leg.stretch = far / leg.full;
+		return points;
+	}
+
+	// How the parts of the trunk are turned, and where they are, for hips and shoulder blades at these heights.
+	function trunk(more) {
+		const { yaw, front, round, roll } = body, turnFront = around(front.x - yaw.x), bent = round.x + more.round;
+		const pitches = BENDS.map((b) => mix(bent, -bent, b)), yaws = BENDS.map((b) => yaw.x + turnFront * b + mix(more.yawHind, more.yawFore, b)), rolls = BENDS.map((b) => roll.x + mix(more.rollHind, more.rollFore, b));
+		const hip = legs[HIND_L].pivot, top = legs[FORE_L].pivot;
+		// up: how much higher the shoulder blades are than the hips, for a body that is pitched by this much
+		const way = [[sub(bones[TRUNK[1]].a, hip), 0], [step(1), 1], [step(2), 2], [step(3), 3], [step(4), 4], [sub(top, bones[TRUNK[5]].a), 5]];
+		let along = 0, up = 0;
+		for (const [v, k] of way) { const c = Math.cos(pitches[k]), s = Math.sin(pitches[k]); along += v[0] * c - v[1] * s; up += v[0] * s + v[1] * c; }
+		const { air } = body, hipY = body.hip.x + more.hip, topY = body.top.x + more.top;
+		const pitch = air ? body.pitch : Math.asin(clamp((topY - hipY) / Math.hypot(along, up), -0.98, 0.98)) - Math.atan2(up, along);
+		const ways = BENDS.map((_, k) => facing(yaws[k], pitches[k] + pitch, rolls[k])), where = [];
+		where[ROOT] = [0, 0, 0];
+		for (let k = ROOT; k < 5; k++) where[k + 1] = add(where[k], turned(ways[k], step(k)));
+		for (let k = ROOT - 1; k >= 0; k--) where[k] = sub(where[k + 1], turned(ways[k], step(k)));
+		const hipAt = add(where[0], turned(ways[0], sub(hip, bones[TRUNK[0]].a)));
+		body.pitch = pitch;
+		if (!air) body.y = hipY - hipAt[1];
+		body.heights = { hip: hipAt[1] + body.y, top: where[5][1] + turned(ways[5], sub(top, bones[TRUNK[5]].a))[1] + body.y };
+		const base = [body.x + body.lean.x * Math.cos(yaw.x), body.y, body.z + body.sway.x + more.sway];
+		return { ways, where: where.map((one) => add(one, base)) };
+	}
+
+	const osc = { hip: 0, top: 0, round: 0, yawHind: 0, yawFore: 0, rollHind: 0, rollFore: 0, sway: 0 };
+	// What the stride does to the body. It rides up over a leg in a walk and down on it in a trot, at both ends twice in a
+	// stride. In a gallop the back coils before the hind paws land and uncoils when they push off, and while the hips are
+	// low the chest is high, and the other way around.
+	function strides() {
+		const { phase: p, speed } = body, moves = body.moves.x * body.bob.x, g = body.gallops.x, calm = (1 - g) * moves, run = g * moves, stands = look(STANDS, Math.abs(speed)), lag = body.pairs.x, wave = (t) => Math.cos(TAU * t);
+		const rides = look([[0, 0.035], [6.8, 0.05], [10, 0], [16, -0.1], [24, -0.1]], Math.abs(speed));
+		osc.hip = calm * rides * wave(2 * (p - stands / 2)) + run * 0.3 * wave(p - 0.67);
+		osc.top = calm * rides * 0.9 * wave(2 * (p - lag - stands / 2)) + run * 0.3 * wave(p - 0.3);
+		osc.round = run * (0.05 + 0.4 * wave(p + 0.05)) + calm * 0.025 * wave(2 * p);
+		osc.yawHind = calm * 0.085 * wave(p); osc.yawFore = calm * 0.07 * wave(p - lag);
+		osc.rollHind = calm * 0.055 * wave(p - 0.3); osc.rollFore = calm * 0.045 * wave(p - lag - 0.3);
+		osc.sway = calm * 0.05 * wave(p - stands / 2);
+		return stands;
+	}
+
+	// Where a paw belongs when the body will be here: its ball, on the floor.
+	function home(leg, x, z, ahead = 0) {
+		const { isFore, side } = leg, yaw = isFore ? body.front.x : body.yaw.x, off = isFore ? body.fore.x : body.hind.x;
+		// each end turns about the middle of the body
+		const along = leg.ball[0] - origin[0] + off, across = Math.abs(leg.ball[2]) * side * body.track.x, middle = mix(body.yaw.x, body.yaw.x + around(body.front.x - body.yaw.x), isFore ? 0.75 : 0.25);
+		const f = [Math.cos(middle), 0, Math.sin(middle)], r = [-Math.sin(yaw), 0, Math.cos(yaw)];
+		return [x + f[0] * (along + ahead) + r[0] * across, leg.ball[1], z + f[2] * (along + ahead) + r[2] * across];
+	}
+	function lift(leg, lasts, high) {
+		const { points } = leg;
+		Object.assign(leg, { down: false, from: [...(points.at(-1) || leg.ballAt)], s: 0, lasts, lift: high, rolls: leg.rolled, stood: 0, goal: null });
+	}
+	function land(leg) {
+		Object.assign(leg, { down: true, s: 0, stood: 0, toeAt: toeOf(leg, [leg.ballAt[0], leg.ball[1], leg.ballAt[2]], 0, leg.yaw), rolled: 0, folds: 0 });
+	}
+
+	function walk(dt, stands) {
+		const { speed, gain } = body, fast = Math.abs(speed), pace = look(STRIDES, fast), g = body.gallops.x;
+		if (body.clocked) body.phase = frac(body.phase + pace * dt);
+		legs.forEach((leg, i) => {
+			const isRight = i % 2, lag = body.pairs.x, wanted = body.gait === "gallop" ? GALLOP[i] : (isRight ? 0.5 : 0) + (leg.isFore ? lag : 0);
+			leg.off = frac(leg.off + clamp(((frac(wanted - leg.off + 0.5) - 0.5)), -dt * 2.4, dt * 2.4));
+			leg.stood += dt;
+			const p = frac(body.phase - leg.off), swings = Math.max((1 - stands) / pace, 0.13), yaw = leg.isFore ? body.front.x : body.yaw.x;
+			if (leg.free) return reachOut(leg, dt, yaw);
+			if (leg.down) {
+				const back = body.clocked ? smooth((p / stands - 0.7) / 0.3) * clamp(fast / 6, 0, 1) : 0, late = smooth(((leg.stretch || 0) - 0.93) / 0.07);
+				leg.rolled += (Math.max(back * (leg.isFore ? 0.5 : 0.75), late * 0.9) - leg.rolled) * (1 - Math.exp(-dt * 34));
+				const goes = body.clocked ? p > stands && p < 0.97 && leg.stood > 0.05 : false, belongs = home(leg, body.x, body.z), off = Math.hypot(leg.points.at(-1)?.[0] - belongs[0], leg.points.at(-1)?.[2] - belongs[2]);
+				const partner = legs[i ^ 1], twisted = Math.abs(around(leg.yaw - yaw)) > 0.5;
+				// When it brakes it doesn't leave a leg behind, but puts it down in front of itself once more.
+				const trails = body.clocked && gain * Math.sign(speed) < -25 && (belongs[0] - (leg.points.at(-1)?.[0] ?? belongs[0])) * Math.cos(yaw) * Math.sign(speed) > 0.7 && partner.down && partner.stood > 0.04;
+				if (trails && !goes) lift(leg, 0.16, 0.34);
+				else if (goes) lift(leg, swings, look([[0, 0.24], [7, 0.34], [16, 0.5], [24, leg.isFore ? 1.05 : 0.85]], fast) * (body.low || 1));
+				else if (!body.clocked && !body.air && (off > (body.fussy || 0.16) || twisted) && partner.down && partner.stood > 0.06 && legs.filter((one) => !one.down).length < 2 && leg.stood > 0.12) lift(leg, clamp(0.17 + off * 0.05, 0.17, 0.26), clamp(0.12 + off * 0.16, 0.14, 0.42));
+				else if (!body.air && (leg.stretch || 0) > 1.03 && partner.down) lift(leg, 0.16, 0.3);
+				if (leg.down) return;
+			}
+			leg.s += dt / leg.lasts;
+			// It comes down where the body will be by then, and half of what it will pass over it further on.
+			const left = Math.max(1 - leg.s, 0) * leg.lasts, stops = gain * speed < 0 ? Math.min(left, -speed / gain) : left, gone = speed * stops + (gain * stops * stops) / 2, then = body.clocked ? speed + gain * stops : 0;
+			const f = [Math.cos(body.yaw.x), Math.sin(body.yaw.x)], aims = home(leg, body.x + f[0] * gone, body.z + f[1] * gone, (then * stands) / pace / 2 - clamp(gain, -80, 40) * (leg.isFore ? 0.007 : 0.006));
+			// When it changes its mind on the way, the paw is not in another place at once.
+			if (!leg.goal) leg.goal = aims.map((one) => new Spring(one));
+			const goal = leg.goal.map((one, k) => one.to(aims[k], 26, dt));
+			leg.yaw = yaw + around(leg.yaw - yaw) * Math.exp(-dt * 18);
+			// In a gallop a front paw stays up until it has reached out as far as it can, and comes down backwards.
+			const reaches = leg.isFore ? g : 0, t = eased(leg.s / (1 - 0.16 * reaches)), top = mix(leg.isFore ? 0.42 : 0.4 - 0.1 * g, 0.56, reaches), high = leg.s < top ? smooth(leg.s / top) : smooth((1 - leg.s) / (1 - top));
+			const over = reaches * 0.55 * Math.sin(Math.PI * clamp((leg.s - 0.5) / 0.5, 0, 1));
+			leg.ballAt = [mix(leg.from[0], goal[0], t) + f[0] * over, mix(leg.from[1], goal[1], t) + leg.lift * high, mix(leg.from[2], goal[2], t) + f[1] * over];
+			// In a gallop a leg is folded up on its way: the front paws are under the chest until the hind ones have pushed off.
+			if (g > 0.01 && leg.points.length) {
+				const pivot = leg.points[0], v = sub(leg.ballAt, pivot), far = size(v), most = leg.full * mix(1.02, leg.isFore ? 0.64 : 0.68, g * smooth(leg.s / 0.25) * (1 - smooth((leg.s - (leg.isFore ? 0.42 : 0.5)) / 0.36)));
+				if (far > most) leg.ballAt = add(pivot, times(v, most / far));
+			}
+			// The paw hangs from the wrist when it is lifted, and opens again before it comes down.
+			const hangs = Math.sin(Math.PI * clamp(leg.s * (1.25 + reaches * 0.4), 0, 1)), much = clamp(leg.lift / 0.5, 0.3, 1.5);
+			leg.folds = leg.isFore ? hangs * (0.9 + g * 0.5) * much : 0;
+			leg.rolled = mix(leg.rolls, 0, smooth(leg.s * 1.6)) + hangs * (leg.isFore ? 0.8 : 0.9) * much - 0.14 * smooth((leg.s - 0.6) / 0.25) * smooth((1 - leg.s) / 0.15);
+			if (leg.s >= 1) land(leg);
+		});
+	}
+	// A paw that does something else: it goes to a point, on springs.
+	function reachOut(leg, dt, yaw) {
+		const { free } = leg;
+		leg.yaw = yaw + around(leg.yaw - yaw) * Math.exp(-dt * 18);
+		free.at ||= (leg.points.at(-1) || leg.ballAt).map((one) => new Spring(one));
+		free.fold ||= new Spring(leg.folds); free.roll ||= new Spring(leg.rolled);
+		// While it flies its paws go along with it, and so does what they go to.
+		if (body.air) { free.at[0].x += body.air.vx * dt; free.at[1].x += body.air.vy * dt; }
+		leg.ballAt = free.at.map((one, k) => one.to(free.to[k], free.quick || 20, dt));
+		// It can't be folded up any further than this.
+		if (leg.points.length) { const v = sub(leg.ballAt, leg.points[0]), far = size(v), least = leg.full * 0.5; if (far < least) leg.ballAt = add(leg.points[0], times(v, least / Math.max(far, 0.05))); }
+		leg.folds = free.fold.to(free.folds || 0, free.quick || 20, dt);
+		leg.rolled = free.roll.to(free.rolls || 0, free.quick || 20, dt);
+		leg.down = false;
+	}
+	// Gives the paw back to the floor.
+	function place(leg, lasts = 0.2) {
+		if (!leg.free) return;
+		leg.free = null;
+		const folds = leg.folds;
+		lift(leg, lasts, 0.02);
+		leg.folds = folds;
+	}
+
+	// want: how fast it goes, which way it faces (yaw, front), how it is held, and what it looks at.
+	function move(dt, want) {
+		body.time += dt;
+		const { held } = want, quick = want.quick || 9;
+		// speed. gain is how fast that changes
+		const push = clamp((want.speed - body.speed) * (want.eager || 9), body.speed < 0 && want.speed <= 0 ? -30 : -(want.brakes || 60), want.gains || 60), before = body.speed;
+		body.speed += push * dt;
+		if (Math.sign(want.speed - before) !== Math.sign(want.speed - body.speed)) body.speed = want.speed;
+		body.gain = (body.speed - before) / dt;
+		const fast = Math.abs(body.speed);
+		// The gait changes with the speed, but not back and forth. When it stops, the paws come to rest one by one.
+		if (body.gait === "gallop" ? fast < 13 : fast > 18.5) body.gait = body.gait === "gallop" ? "walk" : "gallop";
+		if (fast > 0.8 || Math.abs(want.speed) > 0.8) {
+			if (!body.clocked) startStride();
+			body.clocked = true;
+		}
+		else if (body.clocked) body.clocked = false;
+		body.gallops.to(body.gait === "gallop" ? 1 : 0, 14, dt);
+		body.pairs.to(look([[7, 0.25], [13, 0.5]], fast), 10, dt);
+		body.moves.to(body.clocked ? clamp(fast / 4, 0, 1) : 0, 9, dt);
+		const stands = strides();
+
+		body.fussy = want.fussy;
+		if (body.air) fly(dt, want);
+		else {
+			body.x += Math.cos(body.yaw.x) * body.speed * dt;
+			body.z += Math.sin(body.yaw.x) * body.speed * dt;
+			// It leans back on its hind legs when it brakes, and into it when it sets off.
+			const brakes = clamp(-body.gain / 60, -0.7, 1);
+			body.hip.to(held.hip - Math.max(brakes, 0) * 0.3 + Math.min(brakes, 0) * 0.16, quick, dt);
+			body.top.to(held.top + Math.max(brakes, 0) * 0.04 + Math.min(brakes, 0) * 0.12, quick, dt);
+			body.round.to((held.round + Math.max(brakes, 0) * 12) * RAD, quick, dt);
+		}
+		body.z += (0 - body.z) * (1 - Math.exp(-dt * (1.2 + fast * 0.25)));
+		// It can turn about its middle, or about its hips.
+		const was = body.yaw.x, about = HIPS * (want.pivot || 0);
+		body.yaw.to(body.yaw.x + around(want.yaw - body.yaw.x), want.turns || 7, dt);
+		body.x += about * (Math.cos(body.yaw.x) - Math.cos(was)); body.z += about * (Math.sin(body.yaw.x) - Math.sin(was));
+		body.front.to(body.front.x + around((want.front ?? want.yaw) - body.front.x), (want.turns || 7) * 1.5, dt);
+		body.fore.to(held.fore, quick, dt); body.hind.to(held.hind, quick, dt); body.track.to(held.track, quick, dt); body.heel.to(held.heel, quick, dt);
+		body.lean.to(want.lean || 0, want.leans || 12, dt); body.sway.to(want.sway || 0, 16, dt); body.roll.to(want.roll || 0, 14, dt);
+		body.fur.to(want.fur || 0, 12, dt); body.pupil.to(want.pupil ?? 0.35, 6, dt); body.ears.to(want.ears || 0, 14, dt);
+		walk(dt, stands);
+		tail(dt, held, want);
+		return pose(dt, want);
+	}
+	// The first stride begins with the leg that stands furthest back.
+	function startStride() {
+		const behind = legs.slice(0, 2).map((leg, i) => (leg.points.at(-1)?.[0] || 0) * Math.cos(body.yaw.x) + (leg.points.at(-1)?.[2] || 0) * Math.sin(body.yaw.x)), first = behind[0] < behind[1] ? 0 : 1, stands = look(STANDS, 6);
+		body.phase = frac((first ? 0.5 : 0) + stands - 0.02);
+		legs.forEach((leg, i) => { leg.off = (i % 2 ? 0.5 : 0) + (leg.isFore ? body.pairs.x : 0); });
+	}
+
+	// Each part of the tail follows the one before it, a little later, so a movement runs through to the tip.
+	function tail(dt, held, want) {
+		const n = Math.max(Math.ceil(dt / 0.004), 1), h = dt / n, wag = want.wag || 0;
+		held.tail.forEach((one, k) => body.tailHeld[k].to(one * RAD, 7, dt));
+		body.tailTurn.to(want.tailTurn || 0, 6, dt);
+		const hips = body.tailBase || { up: 0, turn: body.yaw.x };
+		for (let i = 0; i < n; i++) {
+			let up = hips.up * 0.75, turn = hips.turn;
+			body.tail.forEach((part, k) => {
+				const stiff = (26 - k * 1.7) ** 2, calms = 2 * 0.62 * (26 - k * 1.7), beat = body.time * TAU;
+				const sways = Math.sin(beat * 0.32 - k * 0.55) * 0.05 * (0.4 + k * 0.12) + wag * Math.sin(beat * 1.9 - k * 0.8) * (k > 4 ? (k - 4) * 0.09 : 0), nods = Math.sin(beat * 0.21 - k * 0.5) * 0.03 + (want.twitch || 0) * (k > 5 ? (k - 5) * 0.16 : 0);
+				const upTo = up - body.tailHeld[k].x + nods, turnTo = turn + body.tailTurn.x * CURLS[k] + sways;
+				part.upV += ((upTo - part.up) * stiff - part.upV * calms) * h; part.up += part.upV * h;
+				part.turnV += ((turnTo - part.turn) * stiff - part.turnV * calms) * h; part.turn += part.turnV * h;
+				up = part.up; turn = part.turn;
+			});
+		}
+	}
+
+	function pose(dt, want) {
+		body.breath += dt * (want.breath || 0.45);
+		const { ways, where } = trunk(osc);
+		TRUNK.forEach((k, i) => put(k, ways[i], where[i]));
+		const [hips, chest] = [ways[0], ways[5]];
+		body.tailBase = { up: Math.asin(clamp(hips[0][1], -1, 1)), turn: Math.atan2(hips[0][2], hips[0][0]) };
+
+		// The neck takes the head to its height, so that this stays level while the body goes up and down under it.
+		const base = add(where[5], turned(chest, sub(rest("neck1"), rest("chest")))), first = sub(rest("neck2"), rest("neck1")), second = sub(rest("head"), rest("neck2")), whole = add(first, second), long = size(whole);
+		const chestPitch = Math.asin(clamp(chest[0][1], -1, 1)), chestYaw = Math.atan2(chest[0][2], chest[0][0]);
+		if (body.air) body.headY.set(spot.headAt?.[1] ?? 2.5);
+		else body.headY.to(want.headY ?? want.held.head, want.quick || 9, dt);
+		const level = Math.asin(clamp((body.headY.x - base[1]) / long, -0.93, 0.93)) - angle(whole);
+		const rises = body.neck.to(clamp(body.air ? chestPitch * 0.35 + (want.headUp ?? 0) : level, chestPitch - 1.35, chestPitch + 1.1), body.air ? 13 : 26, dt);
+		const eyes = aim(dt, want, base, chestYaw, rises), neckYaw = chestYaw + around(body.gazeYaw.x - chestYaw) * 0.45;
+		const ways1 = facing(mix(chestYaw, neckYaw, 0.5), mix(chestPitch, rises, 0.55)), ways2 = facing(neckYaw, mix(chestPitch, rises, 1.1), body.tilt.x * 0.4);
+		const mid = add(base, turned(ways1, first)), headAt = add(mid, turned(ways2, second)), head = facing(body.gazeYaw.x, body.gazePitch.x, body.tilt.x).map((way) => times(way, HEADS));
+		put(NECK[0], ways1, base); put(NECK[1], ways2, mid); put(HEAD, head, headAt);
+		for (const [name, k, s] of [["earR", 0, 1], ["earL", 1, -1]]) {
+			const turn = body.earTurn[k].to((want.earTurn?.[k] || 0) + body.ears.x * 0.7, 16, dt), back = body.ears.x, a = rest(name);
+			// back and out, about its root
+			const c = Math.cos(turn * s), sn = Math.sin(turn * s), x = [c, 0, sn], z = [-sn, 0, c], cb = Math.cos(back * 0.75), sb = Math.sin(back * 0.75);
+			const lay = ([p, q, r]) => { const p2 = p * cb - q * sb, q2 = p * sb + q * cb, co = Math.cos(back * 0.5 * s), so = Math.sin(back * 0.5 * s); return [p2, q2 * co - r * so, q2 * so + r * co]; };
+			const all = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((axis) => { const v = lay(axis), w = [x[0] * v[0] + z[0] * v[2], v[1], x[2] * v[0] + z[2] * v[2]]; return turned(head, w); });
+			put(at[name], all, add(headAt, turned(head, sub(a, rest("head")))));
+		}
+		// tail
+		let from = add(where[0], turned(hips, sub(rest("tail0"), rest("pelvis"))));
+		body.tail.forEach((part, k) => {
+			const along = sub(end(`tail${k}`), rest(`tail${k}`)), thick = 0.22 - k * 0.009, lowest = Math.asin(clamp((thick - from[1]) / size(along), -1, 1)), slopes = Math.atan2(along[1], -along[0]) - part.up;
+			if (slopes < lowest) { part.up -= lowest - slopes; part.upV = Math.min(part.upV, 0); }
+			const way = facing(part.turn, part.up);
+			put(TAIL[k], way, from);
+			from = add(from, turned(way, along));
+		});
+		spot.tail = from;
+
+		legs.forEach((leg) => {
+			const girdle = leg.isFore ? 5 : 0, way = ways[girdle], base = leg.isFore ? rest("chest") : rest("pelvis"), local = sub(leg.pivot, base);
+			let ball = leg.down ? rolledBall(leg, leg.toeAt, leg.rolled, leg.yaw) : leg.ballAt;
+			if (leg.isFore) { // the shoulder blade glides: up when the leg is folded under it, and forward with the paw
+				const plain = add(where[5], turned(way, local)), ahead = dot(sub(ball, plain), way[0]), up = clamp((2.45 - (plain[1] - ball[1])) * 0.22, 0, 0.24);
+				local[0] += clamp(ahead * 0.1, -0.12, 0.14); local[1] += up;
+			}
+			const pivot = add(where[girdle], turned(way, local)), heel = leg.isFore ? 0 : body.heel.x * (leg.down ? 1 : 0.6);
+			let points = fold(leg, pivot, ball, way, heel);
+			// At the end of its reach it goes up on its toes.
+			let rolled = leg.rolled;
+			if (leg.down) for (let k = 0; k < 6 && leg.stretch > 0.985; k++) { rolled = Math.min(rolled + (leg.stretch - 0.985) * 4, 1.35); ball = rolledBall(leg, leg.toeAt, rolled, leg.yaw); points = fold(leg, pivot, ball, way, heel); }
+			const toe = leg.down && leg.stretch <= 1 ? leg.toeAt : toeOf(leg, points.at(-1), rolled, leg.yaw);
+			leg.points = points;
+			leg.ballAt = points.at(-1);
+			const all = [...points, toe];
+			leg.parts.forEach((k, i) => span(k, all[i], all[i + 1], i === leg.parts.length - 1 ? facing(leg.yaw)[2] : way[2]));
+		});
+		// What others need to know.
+		const inHead = (v) => add(headAt, turned(head, sub(v, rest("head"))));
+		Object.assign(spot, { headAt, head, nose: inHead(end("head")), eyes, inHead, chest: where[5], hips: where[0] });
+		body.hipY = body.hip.x + osc.hip;
+		return matrices;
+	}
+
+	// The head turns in quick moves with rests in between, and the eyes go ahead of it. What is near the middle of its view
+	// it follows with its eyes alone.
+	function aim(dt, want, base, chestYaw, rises) {
+		const from = spot.headAt || add(base, [0, 0.5, 0]);
+		let yaw = chestYaw, pitch = (want.nod ?? 0) - NODS / 2;
+		if (want.look) {
+			const v = sub(want.look, from), flat = Math.hypot(v[0], v[2]);
+			yaw = Math.atan2(v[2], v[0]);
+			pitch = Math.atan2(v[1], Math.max(flat, 0.4)) - NODS;
+		}
+		yaw = chestYaw + clamp(around(yaw - chestYaw), -1.45, 1.45);
+		pitch = clamp(pitch, -1.15, 0.95);
+		const bows = pitch < 0 ? pitch * 0.76 : pitch; // to look down it bows its head for the most part, and its eyes do the rest
+		body.gaze ||= { yaw, pitch: bows };
+		const off = Math.hypot(around(yaw - body.gaze.yaw), bows - body.gaze.pitch);
+		if (off > (want.still ? 0.3 : 0.12) || want.follows) body.gaze = { yaw, pitch: bows };
+		else { body.gaze.yaw += around(yaw - body.gaze.yaw) * (1 - Math.exp(-dt * 2)); body.gaze.pitch += (bows - body.gaze.pitch) * (1 - Math.exp(-dt * 2)); }
+		const quick = want.glances || 15;
+		body.gazeYaw.to(body.gazeYaw.x + around(body.gaze.yaw - body.gazeYaw.x), quick, dt);
+		body.gazePitch.to(body.gaze.pitch, quick, dt);
+		body.tilt.to(want.tilt || 0, 7, dt);
+		body.eyeYaw.to(clamp(around(yaw - body.gazeYaw.x), -0.42, 0.42), 32, dt);
+		body.eyePitch.to(clamp(pitch - body.gazePitch.x, -0.3, 0.3) + NODS / 2, 32, dt);
+		return { yaw: body.eyeYaw.x, pitch: body.eyePitch.x };
+	}
+
+	// Off the floor: from here on it flies. turns: how fast it pitches. While its legs still push it, ax and ay are what they add.
+	function leap(vx, vy, turns = 0) {
+		body.air = { vx, vy, turns, t: 0, ax: 0, ay: 0, pushes: 0 };
+		body.clocked = false;
+	}
+	function fly(dt, want) {
+		const { air } = body, isPushed = air.t < air.pushes;
+		air.t += dt;
+		air.vx += (isPushed ? air.ax : 0) * dt; air.vy += (isPushed ? air.ay : -GRAVITY) * dt;
+		body.x += air.vx * dt; body.y += air.vy * dt;
+		body.pitch += air.turns * dt;
+		body.round.to(want.bent ?? body.round.x, 16, dt);
+	}
+	// Down again. The springs take over how fast its hips and its shoulders came down, so it sinks in and comes up.
+	function alight() {
+		const { air, heights } = body, ahead = legs[FORE_L].pivot[0] - legs[HIND_L].pivot[0];
+		body.hip.set(heights.hip, clamp(air.vy - (air.turns * ahead) / 2, -20, 0)); body.top.set(heights.top, clamp(air.vy + (air.turns * ahead) / 2, -20, 0));
+		body.speed = air.vx * Math.cos(body.yaw.x) * 0.9;
+		body.air = null;
+	}
+
+	// Puts it somewhere at once, standing.
+	function stand(x, yaw, held = HELD.stand) {
+		Object.assign(body, { x, z: 0, speed: 0, air: null, clocked: false, gait: "walk" });
+		for (const [name, value] of Object.entries({ yaw, front: yaw, hip: held.hip, top: held.top, round: held.round * RAD, headY: held.head, fore: held.fore, hind: held.hind, track: held.track, heel: held.heel, gazeYaw: yaw, gazePitch: 0 })) body[name].set(value);
+		body.gaze = null;
+		held.tail.forEach((one, k) => body.tailHeld[k].set(one * RAD));
+		let up = 0;
+		body.tail.forEach((part, k) => { up -= held.tail[k] * RAD; Object.assign(part, { up, upV: 0, turn: yaw, turnV: 0 }); });
+		for (const leg of legs) { leg.free = null; leg.yaw = yaw; leg.ballAt = home(leg, x, 0); land(leg); }
+	}
+
+	return { body, legs, spot, matrices, move, stand, leap, alight, lift, place, at };
+}

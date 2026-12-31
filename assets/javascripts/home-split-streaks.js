@@ -3,7 +3,7 @@
 // the cat comes to play with what falls out of that.
 import { mountStreaks, parts } from "./home-streaks/scene.js?v=13";
 import { createThings } from "./home-streaks/things.js?v=17";
-import { createCat } from "./home-streaks/cat.js?v=2";
+import { createCat } from "./home-streaks/cat.js?v=3";
 
 // signal: ends it, when another experience takes its place (experiences.js).
 export function enter({ panel, canvas, signal }) {
@@ -72,6 +72,7 @@ export function enter({ panel, canvas, signal }) {
 		if (document.hidden || !seen || !document.body.classList.contains("is-landed")) return hintSoon();
 		const at = (t) => [from[0] + LONG * t, from[1] - 26 * t - 13 * Math.sin(t * Math.PI)];
 		let gone = 0, last = performance.now();
+		cat.load().catch(() => {}); // without her it goes on just the same
 		tear(at(0));
 		const draw = (now) => {
 			gone += Math.min(Math.max(now - last, 0) / 1000, 0.05);

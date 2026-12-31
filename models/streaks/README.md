@@ -8,6 +8,17 @@ They are drawn after the real products, and no product photo is in them. The sti
    pixel 180, cap 270, manta 260, boot 280, roller 280, macbook 420, tabi 320, sony 340, shirt 480, bomber 560, aer 350, suitcase 420, racket 620, bike 620.
 3. `<python> shapes.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks/shapes.js` makes the
    pictures for the page and the circles they bump into each other with. It needs all of them.
-4. The cat (`cat.py`) is drawn after Cong's own, from photos that are not in here. It has bones, so one model gives every picture of what it does (`frames()`):
-   `OUT=<folder> PX=440 SPP=36 <python> cat.py 0:66`, or a few at a time in several terminals. `<python> cat_sheet.py <folder> ../../assets/images/streaks/cat.webp`
-   puts them on one sheet. `cat.js` says which picture is where.
+
+## The cat
+
+She is drawn live by the page (`cat-draw.js`), so there are no pictures of her here. Two files are made for that:
+
+- **Her body**, `cat.bin`. Its shape is that of ["3d modelling my cat: Fripouille"](https://sketchfab.com/3d-models/3d-modelling-my-cat-fripouille-0ab14bf98e754f8d90fe1bf1c84ca66c)
+  by guillaume bolis, licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). It was changed: the pose, the bones, the ears, the face and
+  the coat are new. Download it as a `.glb`, then: `<python> cat_body.py <cat.glb> <folder>`
+- **Her coat**, `cat-coat.webp`, is that of Cong's own cat, from photos that are not in here: `<python> cat_coat.py <a photo of her face> <folder>`
+
+Put both in `assets/images/streaks/`, and change their `?v=` in `cat.js`.
+
+How she moves was worked out from how cats move, and no animation was copied: see [cat-movement.md](cat-movement.md). It is in `cat-body.js`,
+and what she does in `cat-mind.js`.
