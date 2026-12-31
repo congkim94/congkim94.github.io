@@ -6,6 +6,7 @@ import bpy,sys,os,json,struct,heapq,numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from scipy.spatial import cKDTree
+from scipy.interpolate import RBFInterpolator
 from scipy.sparse import csr_matrix,identity
 from scipy.optimize import nnls
 SRC,OUT=sys.argv[-2:]; SC=.71; FLOOR=-.152
@@ -71,6 +72,17 @@ for i in np.where(onTail>.3)[0]:
         ab=C[k+1]-C[k]; u=np.clip((V[i]-C[k])@ab/(ab@ab),0,1); q=C[k]+u*ab; e=np.linalg.norm(V[i]-q)
         if e<best[0]: best=(e,q,(along[k]+u*np.linalg.norm(ab))/along[-1])
     V[i]=best[1]+(V[i]-best[1])*(1-.42*lo(best[2],.15,1)**1.2*min(onTail[i]*1.2,1))
+# Its skull is lower than that of the model, its ears are longer and wider at their base, its nose and its mouth are further down, and it has more of a chin.
+x,y,z=V.T.copy(); before=ramp(x,3.35,3.8); chin=ramp(3.29-y,0,.17); V[:,2]*=1+.4*chin*ramp(x,3.55,3.85); V[:,1]-=.1*ramp(y,3.95,4.4)*ramp(x,2.9,3.2)+before*(.07*ramp(3.78-y,0,.25)+.08*chin); V[:,0]+=.06*chin*ramp(x,3.5,3.9)
+V[:,1]+=ramp(x,2.9,3.1)*(.07*ramp(y,4.45,4.85)*ramp(np.abs(z),.3,.45)-.2*ramp(np.abs(z),.48,.74)*ramp(y,3.72,4.12)*(1-ramp(y,4.3,4.8))) # they begin lower on the outside
+# In the file its eyes are balls in deep holes. Here the skin goes on over them, a little rounded, and the page draws them on that.
+EYE=dict(at=(3.7146, 3.79, 0.203),aside=np.radians(22),up=np.radians(11),tilt=np.radians(15),half=.117) # as in cat-draw.js. half: from one corner to the other
+def onEye(X,s): # along its corners (the outer one is 1), across them, and how far in front of it
+    a,b=EYE['aside'],EYE['up']; ahead=np.array([np.cos(b)*np.cos(a),np.sin(b),s*np.cos(b)*np.sin(a)]); out=np.array([-np.sin(a),0,s*np.cos(a)]); up_=np.array([0,1,0])-ahead*ahead[1]; up_/=np.linalg.norm(up_); d=X-np.array(EYE['at'])*np.array([1,1,s]); p,q=d@out,d@up_; c,z_=np.cos(EYE['tilt']),np.sin(EYE['tilt'])
+    return (p*c+q*z_)/EYE['half'],(q*c-p*z_)/EYE['half'],d@ahead,ahead
+for s in(1,-1):
+    u,v,deep,ahead=onEye(V,s); far=np.hypot(u+.05,(v-.15)*1.2); close=(np.linalg.norm(V-np.array(EYE['at'])*np.array([1,1,s]),axis=1)<.5)&(V[:,0]>3.4); ring=close&(far>1.5)&(far<2.9); hole=close&(far<=1.5)
+    goal=RBFInterpolator(np.c_[u,v][ring],deep[ring],kernel='thin_plate_spline',smoothing=.02)(np.c_[u,v][hole])+.026*np.clip(1-(far[hole]/1.25)**2,0,1); V[hole]+=ahead*(goal-deep[hole])[:,None]; print('eye',s,'filled',hole.sum(),'points, up to',np.abs(goal-deep[hole]).max().round(3))
 
 E=np.unique(np.sort(np.r_[F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]],1),axis=0); A2=np.r_[E,E[:,::-1]]; many=np.bincount(A2[:,0],minlength=n)[:,None]
 near=[[] for _ in range(n)]
@@ -78,6 +90,7 @@ for i,j in E: l=np.linalg.norm(V[i]-V[j]); near[i].append((j,l)); near[j].append
 def smooth(X,k,much,where=1): # what is next to each other gets alike
     for _ in range(k): S=np.zeros_like(X); np.add.at(S,A2[:,0],X[A2[:,1]]); X=X+(S/many-X)*much*where
     return X
+for s in(1,-1): u,v,_,_=onEye(V,s); V=smooth(V,5,.5,((1-ramp(np.hypot(u,(v-.15)*1.2),1.2,2.6))*(V[:,0]>3.4)*(V[:,2]*s>.06))[:,None]) # the skin around her eyes, without folds
 f=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); N=np.zeros_like(V); [np.add.at(N,F[:,k],f) for k in range(3)]; N/=np.linalg.norm(N,axis=1,keepdims=True)
 
 # --- The head, the feet and the ears stay firm. The chest and the belly are the trunk's: a leg only moves the skin that
@@ -148,8 +161,8 @@ a,b,c=V[F[:,0]],V[F[:,1]],V[F[:,2]]; u=np.cross(b-a,c-a); ar=np.linalg.norm(u,ax
 for _ in range(12): G/=np.maximum(np.linalg.norm(G,axis=1,keepdims=True),1e-9); G=smooth(G,1,.6); G-=N*(G*N).sum(1,keepdims=True)
 G/=np.maximum(np.linalg.norm(G,axis=1,keepdims=True),1e-9)
 # How long it is: 1 is 10 mm. Longer on its belly, behind its cheeks and on its tail, short on its face, its ears and its feet.
-face=lo(x,2.95,3.55)*lo(y,3.0,3.3); L=.78+.25*(1-lo(y,1.6,2.6))*lo(y,1.2,1.5); L*=1-.5*(1-lo(y,.7,1.7)); L=np.where(y<.25,L*.8,L); L=L*(1-face)+face*(.42-.26*lo(x,3.8,4.05)); L+=.3*np.exp(-((x-2.6)/.42)**2-((y-2.95)/.5)**2); L*=1-.72*ear; onTail=W[:,ix(*[f'tail{i}' for i in range(9)])].sum(1); L=L*(1-onTail)+onTail*.95
-eye=np.minimum(*[np.linalg.norm(V-np.array([3.86,3.81,.285*s]),axis=1) for s in(1,-1)]); L*=lo(eye,.09,.2)*lo(np.linalg.norm(V-np.array([4.16,3.66,0]),axis=1),.05,.16); L=smooth(L[:,None],2,.5)[:,0]
+face=lo(x,2.95,3.55)*lo(y+.45*lo(x,3.2,3.6),3.0,3.3); L=.78+.25*(1-lo(y,1.6,2.6))*lo(y,1.2,1.5); L*=1-.5*(1-lo(y,.7,1.7)); L=np.where(y<.25,L*.8,L); L=L*(1-face)+face*(.42-.26*lo(x,3.8,4.05)); L+=.3*np.exp(-((x-2.6)/.42)**2-((y-2.95)/.5)**2); L*=1-.72*ear; onTail=W[:,ix(*[f'tail{i}' for i in range(9)])].sum(1); L=L*(1-onTail)+onTail*.95
+eye=np.minimum(*[np.where(V[:,2]*s>0,np.hypot(*(np.array([[1],[1.25]])*(np.array(onEye(V,s)[:2])-np.array([[0],[.2]])))),9)+9*(V[:,0]<3.4) for s in(1,-1)]); L*=lo(eye,1.0,2.4)*lo(np.linalg.norm(V-np.array([4.16,3.66,0]),axis=1),.05,.16); L=smooth(L[:,None],2,.5)[:,0]
 
 # --- How much of the light around it reaches the skin. A leg is not always in the way, so it counts for less.
 isLeg=W[F][:,:,[k for k,q in enumerate(names) if q[:-1] in('thigh','shin','foot','toes','arm','forearm','hand','fingers')]].sum(2).mean(1); tree=BVHTree.FromPolygons([tuple(v) for v in V],F.tolist()); m=120; k=np.arange(m)+.5; ph=np.pi*(1+5**.5)*k; r=np.sqrt(k/m); S=np.c_[r*np.cos(ph),r*np.sin(ph),np.sqrt(1-k/m)]; AO=np.zeros(n)
@@ -158,7 +171,6 @@ for i in range(n):
     for v in S@np.stack([tx,ty,N[i]]): hit=tree.ray_cast(o,Vector(v),1.6); AO[i]+=0 if hit[0] is None else (1-hit[3]/1.6)*(1-.65*isLeg[hit[2]])
 AO=smooth(1-AO[:,None]/m,2,.5)[:,0]
 np.savez(f'{OUT}/body.npz',V=V,N=N,G=G,inv=inv,UV=UV,T=T)
-V[:,1]-=.07*ramp(V[:,0],3.68,4.0)*(1-ramp(V[:,1],3.7,3.88))*ramp(V[:,1],3.0,3.2) # last, so that her face still fits: her nose is lower under her eyes
 
 # --- The file: how long its head is, its head, then 28 bytes for each point, and the triangles.
 M=len(P); rec=np.zeros(M,dtype=[('p','<i2',4),('n','i1',4),('uv','<u2',2),('j','u1',4),('w','u1',4),('g','i1',4)]); reach=4.0; place=lambda p:p*SC-np.array([0,FLOOR*SC,0])

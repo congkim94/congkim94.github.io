@@ -49,16 +49,29 @@ line=y-(2.4-.5*z)+.07*mid+.02*strand; bar=np.exp(-(line/.16)**2)*sm(-z,-.24,.1)*
 paw=.86*np.exp(-((y-.2)/.2)**2)*sm(z,.3,.42)*sm(x,1.75,2.0)*sm(nrm[...,2],.1,.75)*(1-sm(x,2.4,2.52)); spots=.4*bump((2.3,1.0,-.55),(.3,.16,.25))+.35*bump((-1.9,.95,.5),(.3,.14,.3))+.34*bump((-1.2,2.2,-.85),(.3,.2,.3))+.38*bump((1.2,2.1,.8),(.35,.15,.3))
 mark=sm(np.clip(bar+paw+spots,0,1.2)+.1*strand+.12*thin+.05*lock,.12,.98); col=over(col,ramp(shade*.8+.24,['#56443a','#86705f','#ae947d','#cdb298','#e2ccb4']),mark*.95)
 # Her ears: dark behind, and bare skin with a dark edge in front.
-GRAY=['#1a1919','#383636','#5d5b5d','#878488','#b4b1b3']; ear=sm(y,4.26,4.4)*sm(np.abs(z),.26,.36)*sm(x,2.9,3.1); front=sm(nrm[...,0],.1,.45); edge=sm(y,4.5,4.64); back=ramp(shade*.5+.08,GRAY)
+GRAY=['#1a1919','#383636','#5d5b5d','#878488','#b4b1b3']; foot=.2*sm(np.abs(z),.48,.74); ear=sm(y+foot,4.17,4.31)*sm(np.abs(z),.26,.36)*sm(x,2.9,3.1); front=sm(nrm[...,0],.1,.45); edge=sm(y,4.42,4.56); back=ramp(shade*.5+.08,GRAY)
 col=over(col,back,ear*(1-front)); col=over(col,ramp(.45+.1*strand+.06*thin,['#453a39','#665653','#8a746e']),ear*front*(1-.75*edge)); col=over(col,back,ear*front*edge*.75)
 
-# --- Her face, from the photo: the same points on both, and the picture is pulled over them.
-i=Image.open(PHOTO).convert('RGB'); k=i.width/1506; ph=lin(np.asarray(i.crop([int(v*k) for v in(470,500,950,980)]).resize((800,800),Image.LANCZOS)).astype(float)/255); white=hx('#c4c8d3'); ph=ph/(white/white.mean())**.7; ph=ph/np.maximum(gaussian_filter(ph.mean(2),62),1e-3)[...,None]
-SAME=[((.285,3.81),(223,458)),((-.285,3.81),(502,470)),((.165,3.755),(272,492)),((-.165,3.755),(438,503)),((.395,3.875),(176,436)),((-.395,3.875),(556,440)),((0,3.74),(343,592)),((0,3.6),(345,662)),((.115,3.69),(296,607)),((-.115,3.69),(394,607)),((0,3.47),(345,714)),((0,3.26),(350,778)),((.74,3.75),(66,590)),((-.74,3.75),(738,560)),((.62,3.4),(130,720)),((-.62,3.4),(700,720)),((0,4.34),(400,228)),((.3,4.3),(275,240)),((-.3,4.3),(520,240)),((0,4.0),(372,400)),((.3,3.5),(215,680)),((-.3,3.5),(475,690)),((.72,4.15),(84,372)),((-.72,4.15),(694,392))]
-sel=(head>.02)&(x>3.2)&(nrm[...,0]>.05)&(ear<.6); q=RBFInterpolator(np.array([a for a,_ in SAME]),np.array([b for _,b in SAME],float),kernel='thin_plate_spline',smoothing=.0005)(np.c_[z[sel],y[sel]]); face=np.zeros((N,N,3)); face[sel]=np.stack([map_coordinates(ph[...,c],[q[:,1],q[:,0]],order=1,mode='nearest') for c in range(3)],1)
-inside=np.zeros((N,N)); inside[sel]=(q[:,0]>20)&(q[:,0]<780)&(q[:,1]>215)&(q[:,1]<790); face=np.clip(face,0,3.2)*hx('#626063').mean()*np.array([.98,.99,1.03]); g=face.mean(2,keepdims=True); col=over(col,g+(face-g)*.95,inside*sm(nrm[...,0],.16,.5)*sm(x,3.3,3.55)*(1-ear)*.94)
-# The dark skin around her eyes, her nose, which is dark with pink in the middle, and the pads under her paws.
-for s in(1,-1): r=np.sqrt(((z-s*.283)/1.25)**2+(y-3.81-.16*(np.abs(z)-.283))**2); col=over(col,hx('#141111'),1-sm(np.where((x>3.5)&(z*s>0),r,9),.098,.128))
-col=over(col,hx('#3d3231'),np.exp(-((z/.13)**4+((y-3.675)/.07)**4))*sm(x,4.02,4.08)*.9); col=over(col,hx('#6d4b46'),np.exp(-((z/.034)**2+((y-3.615)/.035)**2))*sm(x,4.0,4.06)*.7)
+# --- Her eyes are drawn by the page, in this place (cat_body.py). Here is only the fur of their lids.
+def onEye(X,s):
+    a,b,c=np.radians([22,11,15]); ahead=np.array([np.cos(b)*np.cos(a),np.sin(b),s*np.cos(b)*np.sin(a)]); out=np.array([-np.sin(a),0,s*np.cos(a)]); up=np.array([0,1,0])-ahead*ahead[1]; up/=np.linalg.norm(up); d=X-np.array([3.7146,3.79,0.203*s]); p,q=d@out,d@up
+    return (p*np.cos(c)+q*np.sin(c))/.117,(q*np.cos(c)-p*np.sin(c))/.117
+far=np.full((N,N),9.); 
+for s in(1,-1): u,v=onEye(pos,s); far=np.where((x>3.4)&(z*s>0),np.hypot(u,(v-.18)*1.15),far)
+
+# --- Her face, from the photo: the same points on both, and the picture is pulled over them. Its light came from a window on
+# one side, so the large shades are made alike on both sides, and what is in the place of her eyes is filled with the fur around them.
+i=Image.open(PHOTO).convert('RGB'); k=i.width/1506; ph=lin(np.asarray(i.crop([int(v*k) for v in(470,500,950,980)]).resize((800,800),Image.LANCZOS)).astype(float)/255); white=hx('#c4c8d3'); ph=ph/(white/white.mean())**.7
+yy,xx=np.mgrid[0:800,0:800]; hole=np.zeros((800,800),bool)
+for (cx,cy),t in(((226,460),.36),((500,470),-.36)): p,q=(xx-cx)*np.cos(t)+(yy-cy)*np.sin(t),(yy-cy)*np.cos(t)-(xx-cx)*np.sin(t); hole|=(p/88)**2+(q/70)**2<1
+near=gaussian_filter((~hole).astype(float),24)[...,None]; ph=np.where(hole[...,None],np.stack([gaussian_filter(np.where(hole,0,ph[...,c]),24) for c in range(3)],2)/np.maximum(near,1e-3),ph)
+broad=gaussian_filter(ph.mean(2),38); ph=ph/np.maximum(broad,1e-3)[...,None]; ph=1+(ph-1)*.78
+SAME=[((0.277,3.8),(223,458)),((-0.277,3.8),(502,470)),((0.178,3.765),(272,492)),((-0.178,3.765),(438,503)),((0.373,3.835),(176,436)),((-0.373,3.835),(556,440)),((0,3.585),(343,592)),((0.1,3.55),(296,607)),((-0.1,3.55),(394,607)),((0,3.42),(345,662)),((0,3.255),(345,714)),((0,3.03),(350,778)),((0.28,3.35),(225,682)),((-0.28,3.35),(492,682)),((0.66,3.54),(66,590)),((-0.76,3.59),(738,560)),((0.55,3.2),(130,740)),((-0.55,3.2),(700,740)),((0,4.24),(385,228)),((0.3,4.2),(240,245)),((-0.3,4.2),(525,245)),((0,3.98),(372,372)),((0.7,4.05),(84,372)),((-0.76,4.05),(694,392))]
+sel=(head>.02)&(x>3.2)&(nrm[...,0]>.05)&(ear<.6); warp=RBFInterpolator(np.array([a for a,_ in SAME]),np.array([b for _,b in SAME],float),kernel='thin_plate_spline',smoothing=.0005); q,m=warp(np.c_[z[sel],y[sel]]),warp(np.c_[-z[sel],y[sel]]); at=lambda P,q:map_coordinates(P,[q[:,1],q[:,0]],order=1,mode='nearest')
+face=np.zeros((N,N,3)); face[sel]=np.stack([at(ph[...,c],q) for c in range(3)],1); both=np.sqrt(at(broad,q)*at(broad,m)); both/=np.median(both); face[sel]*=np.clip(both,.45,1.2)[:,None]**.8
+inside=np.zeros((N,N)); inside[sel]=(q[:,0]>20)&(q[:,0]<780)&(q[:,1]>215)&(q[:,1]<790); face=np.clip(face,0,2.4)*hx('#5c595b').mean()*np.array([.99,.99,1.02]); g=face.mean(2,keepdims=True); face=(g+(face-g)*.95)*(1-.3*sm(y[...,None],3.88,4.18)); col=over(col,face,inside*sm(nrm[...,0],.24,.62)*sm(x,3.3,3.6)*(1-ear)*.94)
+# Her nose is dark, narrower at its foot, with a little pink in the middle.
+wide=.03+.085*sm(y,3.43,3.53); col=over(col,hx('#2b2422'),np.exp(-((z/wide)**4+((y-3.492)/.068)**4))*sm(x,4.0,4.1)*.8); col=over(col,hx('#6a4c49'),np.exp(-((z/.026)**2+((y-3.472)/.026)**2))*sm(x,4.0,4.1)*.6)
+# The pads under her paws.
 col=over(col,hx('#4b3d3c'),sm(-nrm[...,1],.75,.95)*sm(-y,-.06,.02))
 img=(np.clip(srgb(np.clip(col,0,1)),0,1)*255).round().astype(np.uint8); Image.fromarray(img).save(f'{OUT}/cat-coat.webp',quality=76,method=6); Image.fromarray(img).save(f'{OUT}/coat.png'); print('covered',on.mean().round(2),'mean',img[on].mean(0).round())

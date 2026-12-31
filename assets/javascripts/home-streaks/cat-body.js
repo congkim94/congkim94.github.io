@@ -49,7 +49,7 @@ const STANDS = [[0, 0.76], [3.5, 0.72], [6.8, 0.63], [11, 0.53], [16, 0.44], [22
 // after the hind one of its side. In a trot that is a half, so that they go in pairs. In a gallop the hind ones land
 // almost together, and the front ones after each other, the other way around.
 const HIND_L = 0, FORE_L = 2; // the legs go: left hind, right hind, left front, right front
-const HEADS = 1.07, NODS = 0.13; // her head is a little larger than that of the model, and she carries it with her nose lower
+const HEADS = 1.07, NODS = 0.18; // her head is a little larger than that of the model, and she carries it with her nose lower
 const GALLOP = [0, 0.1, 0.7, 0.5];
 const CURLS = [0.35, 1.3, 1.5, 1.4, 1.2, 0.8, 0.55, 0.4, 0.3]; // where along the tail it bends when it lays it around itself
 
@@ -397,8 +397,8 @@ export function createBody(bones) {
 		for (const [name, k, s] of [["earR", 0, 1], ["earL", 1, -1]]) {
 			const turn = body.earTurn[k].to((want.earTurn?.[k] || 0) + body.ears.x * 0.7, 16, dt), back = body.ears.x, a = rest(name);
 			// back and out, about its root
-			const c = Math.cos(turn * s), sn = Math.sin(turn * s), x = [c, 0, sn], z = [-sn, 0, c], cb = Math.cos(back * 1.15), sb = Math.sin(back * 1.15);
-			const lay = ([p, q, r]) => { const p2 = p * cb - q * sb, q2 = p * sb + q * cb, co = Math.cos(back * 0.5 * s), so = Math.sin(back * 0.5 * s); return [p2, q2 * co - r * so, q2 * so + r * co]; };
+			const c = Math.cos(turn * s), sn = Math.sin(turn * s), x = [c, 0, sn], z = [-sn, 0, c], cb = Math.cos(back * 0.95), sb = Math.sin(back * 0.95);
+			const lay = ([p, q, r]) => { const p2 = p * cb - q * sb, q2 = p * sb + q * cb, co = Math.cos(back * 0.3 * s), so = Math.sin(back * 0.3 * s); return [p2, q2 * co - r * so, q2 * so + r * co]; };
 			const all = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((axis) => { const v = lay(axis), w = [x[0] * v[0] + z[0] * v[2], v[1], x[2] * v[0] + z[2] * v[2]]; return turned(head, w); });
 			put(at[name], all, add(headAt, turned(head, sub(a, rest("head")))));
 		}

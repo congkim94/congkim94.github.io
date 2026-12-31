@@ -11,7 +11,7 @@ const between = (low, high) => low + Math.random() * (high - low);
 // world: ball() says where it is, tap() sends it off, and it goes from 0 to `width`, with something in its way from `right` on.
 export function createMind(cat, world) {
 	const { body, legs, spot } = cat;
-	let act = null, rounds = ROUNDS, held = HELD.go, lids = 0, blinks = 2, isGone = false, wasMoved = false, still = 0, name = "", stirs = 0, flicks = 0, hears = 2;
+	let act = null, rounds = ROUNDS, held = HELD.go, lids = 0, blinks = 2, isGone = false, wasMoved = false, still = 0, name = "", stirs = 0, flicks = 0, hears = 2, eases = 0;
 	const ears = [0, 0]; // how far each is turned
 
 	const way = () => (body.yaw.x > HALF ? -1 : 1);
@@ -258,7 +258,10 @@ export function createMind(cat, world) {
 		if (blinks < -0.9) blinks = between(2.5, 6);
 		// slowly, when it sits and looks at someone, else in an instant
 		const slow = still > 60, t = -blinks;
-		lids = t < 0 ? 0 : slow ? smooth(t / 0.28) * (1 - smooth((t - 0.5) / 0.4)) : smooth(t / 0.06) * (1 - smooth((t - 0.09) / 0.1));
+		const shut = t < 0 ? 0 : slow ? smooth(t / 0.28) * (1 - smooth((t - 0.5) / 0.4)) : smooth(t / 0.06) * (1 - smooth((t - 0.09) / 0.1));
+		// and its upper lids hang a little then
+		eases += ((still ? 0.15 : 0) - eases) * (1 - Math.exp(-dt * 1.6));
+		lids = mix(eases, 1, shut);
 	}
 
 	// Now and then it turns an ear to something, and back again.
