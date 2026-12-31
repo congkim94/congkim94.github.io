@@ -2,8 +2,8 @@
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done, and
 // the cat comes to play with what falls out of that.
 import { mountStreaks, parts } from "./home-streaks/scene.js?v=13";
-import { createThings } from "./home-streaks/things.js?v=17";
-import { createCat } from "./home-streaks/cat.js?v=5";
+import { createThings } from "./home-streaks/things.js?v=18";
+import { createCat } from "./home-streaks/cat.js?v=6";
 
 // signal: ends it, when another experience takes its place (experiences.js).
 export function enter({ panel, canvas, signal }) {
@@ -21,7 +21,7 @@ export function enter({ panel, canvas, signal }) {
 	panel.classList.add("is-lit");
 	const things = createThings({
 		panel, after: canvas, under: words, ledge: panel.querySelector(".home-split__year"),
-		light: colors[parts.indexOf("white")],
+		light: colors[parts.indexOf("white")], dark: colors[parts.indexOf("room")],
 		motionOk: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, signal,
 	});
 	const loaded = things.load();

@@ -13,7 +13,7 @@ const LIGHT = `
 const vec3 KEY = vec3(-0.46, 0.68, 0.57), BACK = vec3(0.72, 0.42, -0.55);
 vec3 lit(vec3 color, vec3 n, float open) {
 	float key = pow(max(dot(n, KEY) * 0.62 + 0.38, 0.0), 1.35), back = pow(max(dot(n, BACK) * 0.7 + 0.3, 0.0), 2.0), sky = n.y * 0.5 + 0.5;
-	return color * (vec3(1.0, 0.965, 0.92) * key * 2.5 * mix(0.35, 1.0, open) + vec3(1.0, 0.93, 0.86) * back * 0.85 * open + mix(vec3(0.12, 0.115, 0.12), vec3(0.46, 0.485, 0.53), sky) * 0.95 * open);
+	return color * (vec3(1.0, 0.965, 0.92) * key * 2.1 * mix(0.35, 1.0, open) + vec3(1.0, 0.93, 0.86) * back * 0.72 * open + mix(vec3(0.12, 0.115, 0.12), vec3(0.46, 0.485, 0.53), sky) * 0.8 * open);
 }
 vec3 seen(vec3 c) { c = c / (1.0 + max(max(c.r, c.g), c.b) * 0.12); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }`;
 
@@ -140,8 +140,8 @@ precision highp float;
 in vec2 vAt; uniform float uDark; out vec4 color;
 void main() { float a = uDark * pow(max(1.0 - length(vAt), 0.0), 1.6); color = vec4(0.0, 0.0, 0.0, a); }`;
 
-// width, height: what it shows, dm. below: how much of that is under the floor.
-export function createDrawing({ canvas, file, coat, width, height, below }) {
+// width, height: what it shows, dm. below: how much of that is under the floor. down: how far from above she is seen, radians.
+export function createDrawing({ canvas, file, coat, width, height, below, down }) {
 	const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: true, powerPreference: "low-power" });
 	if (!gl) return null;
 	const data = new DataView(file), long = data.getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long))), bones = head.bones, HEAD = bones.findIndex(({ n }) => n === "head");
@@ -232,9 +232,9 @@ export function createDrawing({ canvas, file, coat, width, height, below }) {
 	picture(1, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, spots), true);
 
 	const view = new Float32Array(16), headAt = new Float32Array(12);
-	// It is seen from the side, a little from above, and from not too far, so that what is near is larger.
+	// She is seen from the side, from above, and from not too far, so that what is near is larger.
 	function look(x) {
-		const far = 26, down = 0.1, c = Math.cos(down), s = Math.sin(down), w = 2 / width, h = 2 / height, mid = height / 2 - below;
+		const far = 26, c = Math.cos(down), s = Math.sin(down), w = 2 / width, h = 2 / height, mid = height / 2 - below;
 		// (x - its middle, y, z) -> turned by `down` -> projected
 		const row = (a, b, d, e) => [a, b, d, e], X = row(w, 0, 0, -x * w), Y = row(0, h * c, -h * s, -mid * h), Z = row(0, s, c, 0), W = row(0, -s / far, -c / far, 1);
 		const D = [-Z[0] / 9, -Z[1] / 9, -Z[2] / 9, 0];

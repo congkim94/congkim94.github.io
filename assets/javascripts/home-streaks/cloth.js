@@ -14,8 +14,8 @@ const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
 // its size. limp: how much it ripples in the air. firm: how closely it follows the body at a point of the picture,
 // 0 to 1. seams: where the picture is cut from below, so that two parts hang on their own. Each goes from a point of
 // the picture down to its lower edge, in parts of its width and height: [x at the top, x at the bottom, y of the top].
-// middle: where the middle of the body is in the picture, px.
-export function createCloth({ picture, width, height, middle, flip, cells: [ACROSS, DOWN], flat, limp, firm, seams, pose }) {
+// middle: where the middle of the body is in the picture, px. size: how large it is now.
+export function createCloth({ picture, width, height, middle, flip, size, cells: [ACROSS, DOWN], flat, limp, firm, seams, pose }) {
 	const [left, right] = seams || [], nodes = [], cells = [], links = [], known = new Map();
 	const seam = ([a, b, top], v) => a + (b - a) * clamp((v - top) / (0.83 - top), 0, 1);
 	const column = (i, v) => {
@@ -89,6 +89,14 @@ export function createCloth({ picture, width, height, middle, flip, cells: [ACRO
 	}
 
 	return {
+		// It looks larger as it comes nearer. x and y: its middle.
+		fit(now, x, y) {
+			const much = now / size;
+			if (Math.abs(much - 1) < 0.002) return;
+			size = now;
+			for (const one of nodes) Object.assign(one, { rx: one.rx * much, ry: one.ry * much, x: x + (one.x - x) * much, y: y + (one.y - y) * much, px: x + (one.px - x) * much, py: y + (one.py - y) * much });
+			for (const one of links) one.long *= much;
+		},
 		// pose: where the body is, and how it is turned. others: the circles of everything else that is near
 		step(elapsed, pose, others, room, falls) {
 			age += elapsed;
@@ -127,7 +135,8 @@ export function createCloth({ picture, width, height, middle, flip, cells: [ACRO
 		isAt: (x, y, near) => cells.some((cell) => { const xs = cell.map((one) => nodes[one].x), ys = cell.map((one) => nodes[one].y); return x > Math.min(...xs) - near && x < Math.max(...xs) + near && y > Math.min(...ys) - near && y < Math.max(...ys) + near; }),
 		isCalm: () => stirs < 0.12,
 		top: () => Math.min(...nodes.map((one) => one.y)),
-		draw(on, dots, alpha, isNew) {
+		// flat: how high it looks when it lies on the floor, which is at foot.
+		draw(on, dots, alpha, isNew, flat = 1, foot = 0) {
 			if (isNew || !box || drawnAt !== dots) {
 				drawnAt = dots;
 				const xs = nodes.map((one) => one.x), ys = nodes.map((one) => one.y);
@@ -135,7 +144,7 @@ export function createCloth({ picture, width, height, middle, flip, cells: [ACRO
 				Object.assign(canvas, { width: Math.ceil((Math.max(...xs) + PAD - box[0]) * dots), height: Math.ceil((Math.max(...ys) + PAD - box[1]) * dots) });
 				drape({ nodes, cells, picture, onto: canvas, left: box[0], top: box[1], dots });
 			}
-			on.setTransform(1, 0, 0, 1, 0, 0);
+			on.setTransform(1, 0, 0, flat, 0, foot * (1 - flat) * dots);
 			on.globalAlpha = alpha;
 			Object.assign(on, { shadowColor: "rgba(0, 0, 0, 0.34)", shadowBlur: 9 * dots, shadowOffsetY: 4 * dots });
 			on.drawImage(canvas, box[0] * dots, box[1] * dots);

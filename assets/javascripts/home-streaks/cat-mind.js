@@ -1,6 +1,6 @@
 // What the cat does, and when. Each thing it does is told from beginning to end, and asks the body for a little at a
 // time (cat-body.js). Lengths are in decimeters: x along the floor, y up, z towards who looks at it.
-import { HELD, clamp, mix, smooth } from "./cat-body.js?v=2";
+import { HELD, clamp, mix, smooth } from "./cat-body.js?v=3";
 
 const HALF = Math.PI / 2;
 const TURNED = 0.1; // it always faces a little towards who looks at it
@@ -10,7 +10,7 @@ const SEAT = 1.9; // the room it needs on both sides when it sits
 const ROUNDS = 5, AGAIN = 3; // how often it plays with the ball, the first time and after someone moved it
 const between = (low, high) => low + Math.random() * (high - low);
 
-// world: ball() says where it is, tap() sends it off, and it goes from 0 to `width`, with something in its way from `right` on.
+// world: ball() says where it is, tap() sends it off, and it goes from 0 to `right`. The cat comes from outside of `width`.
 export function createMind(cat, world) {
 	const { body, legs, spot } = cat;
 	let act = null, rounds = ROUNDS, held = HELD.go, lids = 0, blinks = 2, isGone = false, wasMoved = false, still = 0, name = "", stirs = 0, flicks = 0, hears = 2, eases = 0;
@@ -175,7 +175,7 @@ export function createMind(cat, world) {
 		yield* during(seconds, () => { const ball = world.ball(); return { speed: 0, yaw: facing(way()), held: { ...HELD.stalk, hip: 1.95, top: 2.02, head: 2.25 }, look: ball && ballAt(ball), follows: true, pupil: 0.7, ears: 0 }; });
 	}
 
-	// --- Walks out from behind the edge of the panel or the year, so that all of it can be seen where it sits.
+	// --- Walks out from behind the edge of the panel, so that all of it can be seen where it sits.
 	function* comeOut(w) {
 		const left = () => (w > 0 ? SEAT - body.x : body.x + SEAT - world.right);
 		for (let t = 0; t < 2 && left() > 0;) {
@@ -203,7 +203,7 @@ export function createMind(cat, world) {
 			if (t > glance + 7) glance = t + between(5, 9);
 			still = isBored ? still + 1 : 0;
 			t += yield {
-				speed: 0, yaw: facing(w, more), front: facing(w, more * 1.4), held: t < 0.42 ? HELD.sink : HELD.sit, quick: t < 0.42 ? 7 : 5.4, turns: 3, look: isBored ? [body.x + w * 3.4, 3.1, 14] : ballAt(ball), glances: isBored ? 9 : 14, still: !ball.held, follows: ball.held, pupil: isBored ? 0.5 : 0.62, tilt: ball.held ? Math.sin(t * 0.9) * 0.13 : 0,
+				speed: 0, yaw: facing(w, more), front: facing(w, more * 1.4), held: t < 0.42 ? HELD.sink : HELD.sit, quick: t < 0.42 ? 7 : 5.4, turns: 3, look: isBored ? [body.x + w * 3.4, 8.4, 14] : ballAt(ball), glances: isBored ? 9 : 14, still: !ball.held, follows: ball.held, pupil: isBored ? 0.5 : 0.62, tilt: ball.held ? Math.sin(t * 0.9) * 0.13 : 0,
 				tailTurn: -w * smooth((t - 0.5) / 1.2) * 0.4, breath: mix(1.2, 0.4, smooth(t / 9)), fussy: 0.24, twitch: isBored ? flicks * Math.sin(Math.PI * clamp(stirs / 1.5, 0, 1)) * Math.sin(stirs * 8) * 0.9 : Math.max(Math.sin(t * 1.1), 0) ** 6 * Math.sin(t * 7) * 0.8,
 			};
 		}

@@ -1,5 +1,6 @@
 """The cat's body: python cat_body.py <folder with shape.npz>. Writes cat.bin for the page.
-How her bones hold her skin, which way her fur lies and how long it is, and how much light reaches it. Her bones are in cat_bones.py."""
+How round she is, how her bones hold her skin, which way her fur lies and how long it is, and how much light reaches it. Her bones
+are in cat_bones.py."""
 import bpy, sys, os, json, gzip, heapq, time, numpy as np, multiprocessing as mp
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cat_bones import *
@@ -24,6 +25,17 @@ for s in 'RL':
     for ids, k in ((ix('arm' + s), arm), (ix('forearm' + s, 'hand' + s, 'fingers' + s), fore), (ix('blade' + s), blade), (ix('thigh' + s), thigh)):
         gone = (W[:, ids] * (1 - k[:, None])).sum(1); W[:, ids] *= k[:, None]; W[:, trunk] += mid * gone[:, None]
 W = net.smooth(W, 6, .5, lo(y, 1.2, 1.8)[:, None] * (1 - lo(x, 2.55, 2.95))[:, None]); W /= W.sum(1, keepdims=True)
+
+# --- Cong's cat is rounder than the model. So each part gets thicker around its bone, by this much. Not under her chest, where
+# her front legs are when she sits.
+THICK = dict(pelvis=1.19, loin1=1.19, loin2=1.18, back1=1.16, back2=1.13, chest=1.11, neck1=1.17, neck2=1.15, thigh=1.27, shin=1.17, foot=1.05, blade=1.14, arm=1.2, forearm=1.12, hand=1.05)
+THICK.update({f'tail{i}': g for i, g in enumerate((1.2, 1.17, 1.14, 1.12, 1.1, 1.1, 1.1, 1.09, 1.07))}); more = np.zeros_like(V)
+for k, b in enumerate(B):
+    e = b['b'] - b['a']; q = V - b['a'] - np.clip((V - b['a']) @ e / (e @ e), 0, 1)[:, None] * e
+    if b['name'] in ('back1', 'back2', 'chest', 'neck1'): q[:, 1] *= 1 - .85 * (q[:, 1] < 0) * ramp(x, .45, 1.15)
+    more += W[:, k:k + 1] * q * (THICK.get(b['name'], THICK.get(b['name'][:-1], 1)) - 1)
+V = V + net.smooth(more, 20, .5) * (1 - firm[:, None]); net = Skin(V, F); N = net.out(V); x, y, z = V.T; near = [[] for _ in range(n)]
+for (i, j), q in zip(net.both, net.far): near[i].append((j, q))
 
 # --- Skin glides over a joint, and doesn't follow a bone on its own. So it is seen in many poses what it would do if it
 # stayed as smooth as it is at rest, and the parts that four bones have in each point are chosen to come closest to that.

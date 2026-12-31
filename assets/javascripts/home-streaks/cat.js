@@ -1,13 +1,14 @@
 // The cat on the page. When the hint has let the ball out, she runs in from the edge of the panel and plays with it, and
 // as soon as something else falls out of a tear she takes fright and runs off. What she does is in cat-mind.js, how she
 // moves in cat-body.js, and how she looks in cat-draw.js. She is drawn live, as often as the screen can show it.
-import { createBody } from "./cat-body.js?v=2";
-import { createMind } from "./cat-mind.js?v=3";
-import { createDrawing } from "./cat-draw.js?v=2";
+import { createBody } from "./cat-body.js?v=3";
+import { createMind } from "./cat-mind.js?v=4";
+import { createDrawing } from "./cat-draw.js?v=3";
 
-const BODY = "/assets/images/streaks/cat.bin?v=2", COAT = "/assets/images/streaks/cat-coat.webp?v=2";
+const BODY = "/assets/images/streaks/cat.bin?v=3", COAT = "/assets/images/streaks/cat-coat.webp?v=2";
 const LONG = 32, SMALLEST = 0.68; // px that a decimeter of her is, next to the other things, and how small she gets
-const WIDE = 9, HIGH = 6.4, UNDER = 0.25; // what her canvas shows, dm. It goes where she goes
+const WIDE = 9, HIGH = 6.8, UNDER = 1; // what her canvas shows, dm. It goes where she goes
+const DOWN = 0.5; // how far from above she is seen, radians, as the floor is (floor.js)
 const COMES = 950; // ms after the ball
 const STEP = 1 / 110; // seconds. Between two pictures she is worked out in steps no longer than this
 const between = (low, high) => low + Math.random() * (high - low), clamp = (x, low, high) => Math.min(Math.max(x, low), high);
@@ -16,14 +17,14 @@ const between = (low, high) => low + Math.random() * (high - low), clamp = (x, l
 export function createCat({ panel, before, things, signal }) {
 	let files = null, drawing = null, cat = null, mind = null, box = null, canvas = null, raf = 0, timer = 0, last = 0, isGone = false, isSeen = true;
 
-	const unit = () => LONG * clamp(things.room().scale, SMALLEST, 1);
-	// The panel as she knows it: in decimeters, from its floor up.
+	const unit = () => LONG * clamp(things.room().scale, SMALLEST, 1) * things.floor().near;
+	// The panel as she knows it: in decimeters, from the floor up. She stays at the same distance, behind the year.
 	const world = {
 		get width() { return things.room().width / unit(); },
-		get right() { return things.room().ledge.left / unit(); },
+		get right() { return this.width; },
 		ball() {
 			const ball = things.ball(), u = unit();
-			return ball && { x: ball.x / u, y: (things.room().height - ball.y) / u, vx: ball.vx / u, vy: -ball.vy / u, held: ball.held, rests: ball.rests };
+			return ball && { x: ball.x / u, y: ball.high / u, vx: ball.vx / u, vy: -ball.vy / u, held: ball.held, rests: ball.rests };
 		},
 		tap: (vx, vy) => things.tap(vx * unit(), -vy * unit()),
 		hold: () => things.tap(0, 0),
@@ -43,12 +44,13 @@ export function createCat({ panel, before, things, signal }) {
 			box.setAttribute("aria-hidden", "true");
 			canvas = document.createElement("canvas");
 			box.append(canvas);
-			drawing = createDrawing({ canvas, file, coat, width: WIDE, height: HIGH, below: UNDER });
+			drawing = createDrawing({ canvas, file, coat, width: WIDE, height: HIGH, below: UNDER, down: DOWN });
 			await drawing?.ready;
 		} catch { drawing = null; }
 		const ball = world.ball();
 		if (!drawing || isGone || signal?.aborted || !ball) return end();
 		before.before(box);
+		things.keep(true);
 		cat = createBody(drawing.bones);
 		mind = createMind(cat, world);
 		mind.comeIn(ball.x > 4 ? 1 : -1); // from the left, as the year is on the right, unless the ball lies there
@@ -58,7 +60,7 @@ export function createCat({ panel, before, things, signal }) {
 
 	// Her canvas lies on whole dots of the screen, and what is left over she moves within it. So she stays sharp, and glides.
 	function draw() {
-		const { body, legs } = cat, u = unit(), dots = Math.min(window.devicePixelRatio || 1, 2), sharp = Math.max(dots, 2), { height } = things.room();
+		const { body, legs } = cat, u = unit(), dots = Math.min(window.devicePixelRatio || 1, 2), sharp = Math.max(dots, 2), { y: height } = things.floor();
 		const left = Math.round((body.x - WIDE / 2) * u * dots) / dots, top = Math.round((height - (HIGH - UNDER) * u) * dots) / dots;
 		if (canvas.width !== Math.round(WIDE * u * sharp)) {
 			drawing.resize(u * sharp);
@@ -94,11 +96,12 @@ export function createCat({ panel, before, things, signal }) {
 		if (isGone) return;
 		isGone = true; // also when she was still on her way
 		if (!mind) return;
-		mind.flee([x / unit(), (things.room().height - y) / unit()]);
+		mind.flee([x / unit(), (things.floor().y - y) / unit()]);
 		wake();
 	}
 	function end() {
 		isGone = true;
+		things.keep(false);
 		cancelAnimationFrame(raf);
 		clearTimeout(timer);
 		resized.disconnect();

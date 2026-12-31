@@ -19,7 +19,7 @@ She is drawn live by the page (`cat-draw.js`), so there are no pictures of her h
   ([here](https://www.instanced.app/models/cat) without an account), then:
   1. `uv pip install -p <python> scikit-image pymeshlab xatlas` (and `apt install libopengl0` on a server)
   2. `<python> cat_shape.py <model.glb> <folder>` takes off its whiskers and loose spikes of fur, and puts it the way she stands. 75 seconds
-  3. `<python> cat_body.py <folder>` gives it her bones (`cat_bones.py`) and its fur
+  3. `<python> cat_body.py <folder>` makes it as round as she is (`THICK`), and gives it her bones (`cat_bones.py`) and its fur
 - **Her coat**, `cat-coat.webp`, has the colors of Cong's own cat, from photos that are not in here:
   `<python> cat_coat.py <the close photo of her face> <folder>`
 
