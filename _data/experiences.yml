@@ -4,6 +4,20 @@
 # themes, the time of day, or nothing. wears: the one theme it has. intro: how the
 # first sentence begins, if not as usual. script: exports enter(), see experiences.js. parts: what that imports,
 # to load along with it, for the one that most visitors see.
+- id: tear
+  name: Rift
+  panel: plain
+  control: none
+  wears: pearl
+  script: /assets/javascripts/home-split-streaks.js?v=29
+  parts:
+    - /assets/javascripts/home-streaks/scene.js?v=13
+    - /assets/javascripts/home-streaks/pull.js?v=7
+    - /assets/javascripts/home-streaks/words.js?v=5
+    - /assets/javascripts/home-streaks/things.js?v=16
+    - /assets/javascripts/home-streaks/shapes.js?v=8
+    - /assets/javascripts/home-streaks/cloth.js?v=6
+    - /assets/javascripts/home-streaks/drape.js?v=1
 - id: flame
   name: Flame
   panel: flame
@@ -12,12 +26,6 @@
   parts:
     - /assets/javascripts/home-flame/scene.js?v=5
     - /assets/javascripts/home-flame/flame.js?v=4
-- id: tear
-  name: Rift
-  panel: plain
-  control: none
-  wears: pearl
-  script: /assets/javascripts/home-split-streaks.js?v=29
 - id: rings
   name: Light veil
   panel: curtain
