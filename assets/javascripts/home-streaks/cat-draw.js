@@ -7,6 +7,7 @@
 const HAIRS = 10; // layers
 const mix = (a, b, t) => a + (b - a) * t;
 const UNIT = 0.71, FLOOR = 0.108; // the units of the model in dm, and where its floor is
+const FACE_AT = [2.6, 2.62, 0]; // in the middle of her face, under her eyes, dm
 
 // Light comes from above on the left, as on the things that fall out of the tear, with a weaker one from behind on the right.
 const LIGHT = `
@@ -17,38 +18,59 @@ vec3 lit(vec3 color, vec3 n, float open) {
 }
 vec3 seen(vec3 c) { c = c / (1.0 + max(max(c.r, c.g), c.b) * 0.12); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }`;
 
-const BODY = `#version 300 es
+// How her bones hold a point of her: where it is, which way is out of her there, and which way her fur lies and how long it is.
+const HELD = `#version 300 es
 precision highp float;
 layout(location = 0) in vec4 aAt; layout(location = 1) in vec4 aOut; layout(location = 2) in vec2 aCoat; layout(location = 3) in vec4 aBones; layout(location = 4) in vec4 aParts; layout(location = 5) in vec4 aWay;
-uniform vec4 uBones[BONES * 3]; uniform mat4 uView; uniform float uReach, uLayers, uUp, uTime;
-out vec2 vCoat; out vec3 vOut, vWay, vRest; out float vLayer, vOpen, vLong;
-void main() {
+uniform vec4 uBones[BONES * 3]; uniform mat4 uView; uniform float uReach, uUp;
+out vec2 vCoat; out vec3 vOut; out float vOpen, vLong;
+vec3 at, n, way; float tall;
+void hold() {
 	mat3x4 m = mat3x4(0.0);
 	for (int i = 0; i < 4; i++) { int b = int(aBones[i] + 0.5) * 3; float w = aParts[i]; m[0] += uBones[b] * w; m[1] += uBones[b + 1] * w; m[2] += uBones[b + 2] * w; }
 	vec4 p = vec4(aAt.xyz * uReach, 1.0);
-	vec3 at = vec3(dot(m[0], p), dot(m[1], p), dot(m[2], p)), n = normalize(vec3(dot(m[0].xyz, aOut.xyz), dot(m[1].xyz, aOut.xyz), dot(m[2].xyz, aOut.xyz))), way = normalize(vec3(dot(m[0].xyz, aWay.xyz), dot(m[1].xyz, aWay.xyz), dot(m[2].xyz, aWay.xyz)) + 1e-5);
-	float s = uLayers > 0.0 ? (float(gl_InstanceID) + 1.0) / uLayers : 0.0, back = smoothstep(0.2, 0.9, aOut.y) * uUp, length_ = max(aWay.w, 0.0) * 1.2 * 0.115 * (1.0 + uUp * 0.9 + back * 1.1);
+	at = vec3(dot(m[0], p), dot(m[1], p), dot(m[2], p));
+	n = normalize(vec3(dot(m[0].xyz, aOut.xyz), dot(m[1].xyz, aOut.xyz), dot(m[2].xyz, aOut.xyz)));
+	way = normalize(vec3(dot(m[0].xyz, aWay.xyz), dot(m[1].xyz, aWay.xyz), dot(m[2].xyz, aWay.xyz)) + 1e-5);
+	tall = max(aWay.w, 0.0) * 1.2 * 0.115 * (1.0 + uUp * 0.9 + smoothstep(0.2, 0.9, aOut.y) * uUp * 1.1);
+	at -= n * tall * 0.35; // her skin is that much further in
+	vCoat = aCoat; vOut = n; vOpen = 0.2 + 0.8 * aOut.w; vLong = aWay.w;
+}`;
+// Her skin and her fur are drawn by programs of their own. One that did both, and told them apart by a number, left out the
+// skin on some phones: her face was gone, and the rest full of holes.
+const SKIN = `${HELD}
+out vec3 vRest;
+void main() { hold(); vRest = aAt.xyz * uReach; gl_Position = uView * vec4(at, 1.0); }`;
+const FUR = `${HELD}
+out vec3 vWay; out float vLayer;
+void main() {
+	hold();
+	float s = (float(gl_InstanceID) + 1.0) / ${HAIRS}.0;
 	// It lies flat, along the way it grows. When it stands on end it doesn't.
 	vec3 hair = normalize(n * mix(0.62, 1.5, uUp) + way * mix(1.0, 0.35, uUp) + vec3(0.0, -0.1, 0.0));
-	at += mix(n, hair, 0.35 + 0.65 * s) * s * length_ - n * length_ * 0.35;
-	vCoat = aCoat; vOut = n; vWay = way; vRest = p.xyz; vLayer = s; vOpen = 0.2 + 0.8 * aOut.w; vLong = aWay.w;
-	gl_Position = uView * vec4(at, 1.0);
+	vWay = way; vLayer = s;
+	gl_Position = uView * vec4(at + mix(n, hair, 0.35 + 0.65 * s) * s * tall, 1.0);
 }`;
-// Her eyes. Their lids and what is around them are in her coat. Here is what lies between the lids: in here 1 is half the way
-// from one corner of an eye to the other, x goes to the outer corner and y up.
-const EYES = `
+// Her skin, and her eyes in it. Their lids and what is around them are in her coat. Here is what lies between the lids: in here 1 is
+// half the way from one corner of an eye to the other, x goes to the outer corner and y up.
+const FACE = `#version 300 es
+precision highp float;
+in vec2 vCoat; in vec3 vOut, vRest; in float vOpen, vLong;
+uniform highp sampler2D uCoat, uHairs; uniform vec4 uHead[3]; uniform vec3 uGaze; uniform float uPupil, uLids;
+out vec4 color;
 const vec3 AT = vec3(2.6457, 2.8612, 0.2013); const float HALF = 0.0746; // dm
-uniform vec4 uHead[3]; uniform vec3 uGaze; uniform float uPupil, uLids;
+const vec2 UP = vec2(0.0, -0.0195); // the way up there in the picture of her coat
+${LIGHT}
 float upper(float x) { return 0.86 * pow(max(1.0 - x * x, 0.0), 0.55); }
 float lower(float x) { return -0.76 * pow(max(1.0 - x * x, 0.0), 0.62); }
 // What is at p. shine: where the light mirrors in it. lid: the fur of its upper lid.
 vec3 eye(vec2 p, vec2 looks, vec2 shine, vec3 fur, vec3 lid) {
-	float top = upper(p.x), low = lower(p.x), closes = mix(top, low + 0.05, uLids), under = closes - p.y, over = p.y - low;
+	float top = upper(p.x), low = lower(p.x), under = mix(top, low + 0.05, uLids) - p.y, over = p.y - low;
 	// a lid that closes takes the dark line along it down with it
-	if (abs(p.x) > 1.0 || p.y > top || p.y < low) return mix(fur, lid, uLids * smoothstep(-0.15, 0.1, p.y) * smoothstep(0.45, 0.2, p.y - top) * smoothstep(1.45, 1.1, abs(p.x)));
+	vec3 around = mix(fur, lid, uLids * smoothstep(-0.15, 0.1, p.y) * (1.0 - smoothstep(0.2, 0.45, p.y - top)) * (1.0 - smoothstep(1.1, 1.45, abs(p.x))));
 	// the iris: darker under the upper lid and yellower at the lower one, with fine lines, and dark at its edge
 	vec2 q = (p - looks) / 0.98;
-	float r = length(q), a = atan(q.y, q.x), lines = sin(a * 37.0 + sin(a * 8.0) * 2.0) * 0.5 + sin(a * 19.0 + 1.7) * 0.5;
+	float r = length(q), a = atan(q.y, q.x + 1e-5), lines = sin(a * 37.0 + sin(a * 8.0) * 2.0) * 0.5 + sin(a * 19.0 + 1.7) * 0.5;
 	vec3 c = mix(vec3(0.6, 0.7, 0.3), vec3(0.3, 0.36, 0.16), smoothstep(-0.7, 0.75, p.y)) * (1.0 + lines * 0.07 * smoothstep(0.3, 0.6, r));
 	c = mix(c, vec3(0.1, 0.11, 0.05), smoothstep(0.84, 1.03, r));
 	// the pupil: a slit with a point at both ends in the light, wide and nearly round when she plays
@@ -58,55 +80,44 @@ vec3 eye(vec2 p, vec2 looks, vec2 shine, vec3 fur, vec3 lid) {
 	c *= mix(0.42, 1.0, smoothstep(0.0, 0.42, under));
 	c += vec3(0.95, 1.0, 1.05) * (1.0 - smoothstep(0.09, 0.21, length(p - shine)));
 	c = mix(vec3(0.03, 0.027, 0.028), c, smoothstep(0.0, 0.1, min(under, over * 1.4)));
-	return mix(lid * mix(0.16, 1.0, smoothstep(0.03, 0.2, -under)), c, step(0.0, under));
+	c = under > 0.0 ? c : lid * mix(0.16, 1.0, smoothstep(0.03, 0.2, -under));
+	return abs(p.x) > 1.0 || p.y > top || p.y < low ? around : c;
 }
-// The light that comes from the eye. It is looked at in 16 places, as an eye is only a few dots wide.
-bool eyes(vec3 rest, vec3 fur, out vec3 c) {
-	float s = rest.z > 0.0 ? 1.0 : -1.0;
-	vec3 ahead = vec3(0.9901, 0.0436, 0.1339 * s), side = vec3(-0.134, 0.0, 0.991 * s), up = normalize(vec3(0.0, 1.0, 0.0) - ahead * ahead.y), d = rest - AT * vec3(1.0, 1.0, s);
-	vec2 p = vec2(dot(d, side), dot(d, up)) / HALF, dx = dFdx(p), dy = dFdy(p), across = dFdx(vCoat), along = dFdy(vCoat); // before any way out, or they are undefined
-	c = fur;
-	if (rest.x < 2.45 || length(p) > 1.6) return false;
-	mat3 head = mat3(normalize(vec3(uHead[0].x, uHead[1].x, uHead[2].x)), normalize(vec3(uHead[0].y, uHead[1].y, uHead[2].y)), normalize(vec3(uHead[0].z, uHead[1].z, uHead[2].z)));
-	vec3 off = normalize(uGaze) - vec3(0.9986, 0.0, 0.0523 * s), h = transpose(head) * normalize(KEY + vec3(0.0, 0.0, 1.0));
-	vec2 looks = vec2(0.0, 0.04) + clamp(vec2(dot(off, side), dot(off, up)) * 0.85, -0.26, 0.26), shine = vec2(0.0, 0.08) + clamp(vec2(dot(h, side), dot(h, up)) * 0.6, -0.36, 0.36);
+void main() {
+	vec3 coat = pow(texture(uCoat, vCoat).rgb, vec3(2.2)), n = normalize(vOut), c = lit(coat * mix(1.0, 0.62, smoothstep(0.03, 0.2, vLong)), n, vOpen);
+	// Where this is, next to the eye on its side. All that needs to know what is beside it comes before the question if it is an eye.
+	float s = vRest.z > 0.0 ? 1.0 : -1.0, tuft = mix(0.86, 1.1, smoothstep(0.0, 0.9, texture(uHairs, vCoat * 5.5).r)); // short fur, where the layers have none
+	vec3 ahead = vec3(0.9901, 0.0436, 0.1339 * s), side = vec3(-0.134, 0.0, 0.991 * s), up = normalize(vec3(0.0, 1.0, 0.0) - ahead * ahead.y), d = vRest - AT * vec3(1.0, 1.0, s);
+	vec2 p = vec2(dot(d, side), dot(d, up)) / HALF, dx = dFdx(p), dy = dFdy(p);
 	// the fur above the eye, as far up as this is down
-	float top = upper(clamp(p.x, -0.95, 0.95));
-	vec3 lid = pow(textureGrad(uCoat, vCoat + mat2(across, along) * inverse(mat2(dx, dy)) * vec2(0.0, 0.5 + max(top - p.y, 0.0) * 1.5), across, along).rgb, vec3(2.2)) * 1.9, sum = vec3(0.0);
-	for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) sum += eye(p + dx * (float(i) - 1.5) * 0.25 + dy * (float(j) - 1.5) * 0.25, looks, shine, fur, lid);
-	c = sum / 16.0;
-	return true;
+	vec3 lid = pow(texture(uCoat, vCoat + UP * min(0.5 + max(upper(clamp(p.x, -0.95, 0.95)) - p.y, 0.0) * 1.5, 4.0)).rgb, vec3(2.2)) * 1.9;
+	if (vRest.x > 2.45 && dot(p, p) < 2.56) { // it is looked at in 16 places, as an eye is only a few dots wide
+		vec3 light = lit(vec3(0.46), normalize(mix(n, vec3(-0.25, 0.4, 0.88), 0.6)), 1.0), sum = vec3(0.0); // eyes catch the light from the front, more than from above
+		mat3 head = mat3(normalize(vec3(uHead[0].x, uHead[1].x, uHead[2].x)), normalize(vec3(uHead[0].y, uHead[1].y, uHead[2].y)), normalize(vec3(uHead[0].z, uHead[1].z, uHead[2].z)));
+		vec3 off = normalize(uGaze) - vec3(0.9986, 0.0, 0.0523 * s), h = transpose(head) * normalize(KEY + vec3(0.0, 0.0, 1.0));
+		vec2 looks = vec2(0.0, 0.04) + clamp(vec2(dot(off, side), dot(off, up)) * 0.85, -0.26, 0.26), shine = vec2(0.0, 0.08) + clamp(vec2(dot(h, side), dot(h, up)) * 0.6, -0.36, 0.36);
+		for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) sum += eye(p + dx * (float(i) - 1.5) * 0.25 + dy * (float(j) - 1.5) * 0.25, looks, shine, c / light * tuft, lid);
+		c = sum / 16.0 * light;
+	}
+	color = vec4(seen(c), 1.0);
 }`;
-const FUR = `#version 300 es
+const HAIR = `#version 300 es
 precision highp float;
-in vec2 vCoat; in vec3 vOut, vWay, vRest; in float vLayer, vOpen, vLong;
-uniform sampler2D uCoat, uHairs; uniform float uUp, uLayers;
+in vec2 vCoat; in vec3 vOut, vWay; in float vLayer, vOpen, vLong;
+uniform highp sampler2D uCoat, uHairs;
 out vec4 color;
 ${LIGHT}
-${EYES}
 void main() {
-	vec3 coat = pow(texture(uCoat, vCoat).rgb, vec3(2.2)), n = normalize(vOut);
-	float alpha = 1.0, deep = 1.0;
-	if (vLayer > 0.0) {
-		// a hair gets thinner towards its tip, and some are shorter than others
-		vec2 h = texture(uHairs, vCoat * 5.5).rg;
-		float long_ = 0.45 + 0.55 * h.g, s = vLayer / long_;
-		alpha = smoothstep(0.0, 0.32, h.r - s * 0.78) * (1.0 - smoothstep(0.75, 1.0, s));
-		alpha *= smoothstep(0.02, 0.1, vLong);
-		if (alpha < 0.03) discard;
-		deep = mix(0.56, 1.16, smoothstep(0.0, 0.85, vLayer));
-	} else deep = mix(1.0, 0.62, smoothstep(0.03, 0.2, vLong));
-	vec3 to = vec3(0.0, 0.0, 1.0), t = normalize(vWay + n * 0.35);
+	// a hair gets thinner towards its tip, and some are shorter than others
+	vec2 h = texture(uHairs, vCoat * 5.5).rg;
+	vec3 coat = pow(texture(uCoat, vCoat).rgb, vec3(2.2)), n = normalize(vOut), t = normalize(vWay + n * 0.35);
+	float s = vLayer / (0.45 + 0.55 * h.g), alpha = smoothstep(0.0, 0.32, h.r - s * 0.78) * (1.0 - smoothstep(0.75, 1.0, s)) * smoothstep(0.02, 0.1, vLong);
+	if (alpha < 0.03) discard;
 	// Hairs shine across, not along
-	float key = sqrt(max(1.0 - pow(dot(t, normalize(KEY + to)), 2.0), 0.0)), rim = sqrt(max(1.0 - pow(dot(t, normalize(BACK + to)), 2.0), 0.0));
-	vec3 c = lit(coat * deep, n, vOpen) + (coat * 0.6 + 0.05) * (pow(key, 26.0) * 0.32 * max(dot(n, KEY) + 0.25, 0.0) + pow(rim, 18.0) * 0.4 * max(dot(n, BACK) + 0.1, 0.0)) * vOpen * vLayer;
+	float a = dot(t, normalize(KEY + vec3(0.0, 0.0, 1.0))), b = dot(t, normalize(BACK + vec3(0.0, 0.0, 1.0))), key = sqrt(max(1.0 - a * a, 0.0)), rim = sqrt(max(1.0 - b * b, 0.0));
+	vec3 c = lit(coat * mix(0.56, 1.16, smoothstep(0.0, 0.85, vLayer)), n, vOpen) + (coat * 0.6 + 0.05) * (pow(key, 26.0) * 0.32 * max(dot(n, KEY) + 0.25, 0.0) + pow(rim, 18.0) * 0.4 * max(dot(n, BACK) + 0.1, 0.0)) * vOpen * vLayer;
 	// its outline catches the light, as the hairs there are seen from the side
-	c += coat * pow(1.0 - max(n.z, 0.0), 3.0) * 0.55 * vLayer * smoothstep(-0.4, 0.8, n.y + n.x * 0.35);
-	if (uLayers == 0.0) { // her eyes catch the light from the front, more than from above
-		vec3 light = lit(vec3(0.46), normalize(mix(n, vec3(-0.25, 0.4, 0.88), 0.6)), 1.0), seenEye;
-		float tuft = mix(0.86, 1.1, smoothstep(0.0, 0.9, texture(uHairs, vCoat * 5.5).r)); // short fur, where the layers have none
-		if (eyes(vRest, c / light * tuft, seenEye)) c = seenEye * light;
-	}
+	c += coat * pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0) * 0.55 * vLayer * smoothstep(-0.4, 0.8, n.y + n.x * 0.35);
 	color = vec4(seen(c) * alpha, alpha);
 }`;
 
@@ -162,7 +173,7 @@ export function createDrawing({ canvas, file, coat, width, height, below, down }
 		if (!gl.getProgramParameter(made, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(made) || gl.getAttachedShaders(made).map((one) => gl.getShaderInfoLog(one)).join());
 		for (let k = gl.getProgramParameter(made, gl.ACTIVE_UNIFORMS) - 1; k >= 0; k--) { const { name } = gl.getActiveUniform(made, k); at[name.replace("[0]", "")] = gl.getUniformLocation(made, name); }
 	}
-	const furs = program(BODY.replace("BONES", bones.length), FUR), whiskers = program(THIN, WHISKER), shades = program(SHADE, DARK), all = [furs, whiskers, shades], apart = gl.getExtension("KHR_parallel_shader_compile");
+	const [skin, fur] = [[SKIN, FACE], [FUR, HAIR]].map(([vertex, fragment]) => program(vertex.replace("BONES", bones.length), fragment)), whiskers = program(THIN, WHISKER), shades = program(SHADE, DARK), all = [skin, fur, whiskers, shades], apart = gl.getExtension("KHR_parallel_shader_compile");
 	// They are made on the side where that can be done, so that the page doesn't stop for it.
 	const ready = new Promise((done, fail) => {
 		const ask = () => {
@@ -245,7 +256,7 @@ export function createDrawing({ canvas, file, coat, width, height, below, down }
 		bones, gl, ready,
 		resize(dots) { canvas.width = Math.round(width * dots); canvas.height = Math.round(height * dots); },
 		// x: what is in the middle. more: how her fur, her eyes and her lids are, and where her paws stand.
-		draw(matrices, { x, fur = 0, pupil = 0.4, lids = 0, gaze = [0, 0], feet = [], dark = 1 }) {
+		draw(matrices, { x, fur: up = 0, pupil = 0.4, lids = 0, gaze: [turn, lift] = [0, 0], feet = [], dark = 1 }) {
 			look(x);
 			gl.viewport(0, 0, canvas.width, canvas.height);
 			gl.clearColor(0, 0, 0, 0);
@@ -259,21 +270,25 @@ export function createDrawing({ canvas, file, coat, width, height, below, down }
 			gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
 
 			headAt.set(matrices.subarray(HEAD * 12, HEAD * 12 + 12));
-			gl.useProgram(furs.made); gl.bindVertexArray(body);
-			gl.uniform4fv(furs.at.uBones, matrices); gl.uniformMatrix4fv(furs.at.uView, false, view);
-			gl.uniform1f(furs.at.uReach, head.reach); gl.uniform1f(furs.at.uUp, fur); gl.uniform1i(furs.at.uCoat, 0); gl.uniform1i(furs.at.uHairs, 1);
-			const [turn, lift] = gaze, c = Math.cos(lift);
-			gl.uniform4fv(furs.at.uHead, headAt); gl.uniform3f(furs.at.uGaze, c * Math.cos(turn), Math.sin(lift), c * Math.sin(turn)); gl.uniform1f(furs.at.uPupil, pupil); gl.uniform1f(furs.at.uLids, lids);
-			gl.uniform1f(furs.at.uLayers, 0);
-			gl.drawElements(gl.TRIANGLES, head.triangles * 3, gl.UNSIGNED_SHORT, 0);
-
-			gl.uniform1f(furs.at.uLayers, HAIRS);
-			gl.drawElementsInstanced(gl.TRIANGLES, head.furred * 3, gl.UNSIGNED_SHORT, 0, HAIRS);
+			gl.bindVertexArray(body);
+			for (const { made, at } of [skin, fur]) {
+				gl.useProgram(made);
+				gl.uniform4fv(at.uBones, matrices); gl.uniformMatrix4fv(at.uView, false, view); gl.uniform1f(at.uReach, head.reach); gl.uniform1f(at.uUp, up); gl.uniform1i(at.uCoat, 0); gl.uniform1i(at.uHairs, 1);
+				if (made === fur.made) { gl.drawElementsInstanced(gl.TRIANGLES, head.furred * 3, gl.UNSIGNED_SHORT, 0, HAIRS); continue; }
+				gl.uniform4fv(at.uHead, headAt); gl.uniform3f(at.uGaze, Math.cos(lift) * Math.cos(turn), Math.sin(lift), Math.cos(lift) * Math.sin(turn)); gl.uniform1f(at.uPupil, pupil); gl.uniform1f(at.uLids, lids);
+				gl.drawElements(gl.TRIANGLES, head.triangles * 3, gl.UNSIGNED_SHORT, 0);
+			}
 
 			gl.useProgram(whiskers.made); gl.bindVertexArray(thin);
 			gl.uniformMatrix4fv(whiskers.at.uView, false, view); gl.uniform4fv(whiskers.at.uHead, headAt);
 			gl.uniform2f(whiskers.at.uSize, canvas.width, canvas.height); gl.uniform1f(whiskers.at.uDots, canvas.width / width);
 			gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, hairs.length / 8); gl.depthMask(true);
+		},
+		// Is her face there, in what was just drawn? Only her skin covers all of that, so this tells if a phone can draw her.
+		hasFace() {
+			const at = [0, 4, 8].map((k) => headAt[k] * FACE_AT[0] + headAt[k + 1] * FACE_AT[1] + headAt[k + 2] * FACE_AT[2] + headAt[k + 3]), [px, py, , pw] = [0, 1, 2, 3].map((k) => view[k] * at[0] + view[k + 4] * at[1] + view[k + 8] * at[2] + view[k + 12]), dot = new Uint8Array(4);
+			gl.readPixels(Math.round((px / pw / 2 + 0.5) * canvas.width), Math.round((py / pw / 2 + 0.5) * canvas.height), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+			return dot[3] > 250 && dot[0] + dot[1] + dot[2] > 20; // neither open nor black
 		},
 		end() { gl.getExtension("WEBGL_lose_context")?.loseContext(); },
 	};

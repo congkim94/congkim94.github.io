@@ -3,7 +3,7 @@
 // moves in cat-body.js, and how she looks in cat-draw.js. She is drawn live, as often as the screen can show it.
 import { createBody } from "./cat-body.js?v=4";
 import { createMind } from "./cat-mind.js?v=5";
-import { createDrawing } from "./cat-draw.js?v=3";
+import { createDrawing } from "./cat-draw.js?v=4";
 
 const BODY = "/assets/images/streaks/cat.bin?v=3", COAT = "/assets/images/streaks/cat-coat.webp?v=2";
 const LONG = 32, SMALLEST = 0.68; // px that a decimeter of her is, next to the other things, and how small she gets
@@ -55,6 +55,8 @@ export function createCat({ panel, before, things, signal }) {
 		mind = createMind(cat, world);
 		mind.comeIn(ball.x > 4 ? 1 : -1); // from the left, as the year is on the right, unless the ball lies there
 		mind.think(STEP); // so that she can be drawn, however soon that is
+		draw();
+		if (!drawing.hasFace()) return end(); // rather no cat than half of one
 		wake();
 	}
 
