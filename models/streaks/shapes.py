@@ -13,15 +13,15 @@ for name in NAMES:
     ys, xs = np.nonzero(full); mx, my = xs.mean(), ys.mean(); turn = float(((xs - mx) ** 2 + (ys - my) ** 2).mean()) / 200 ** 2
     far = nd.distance_transform_edt(full); rim = full & ~nd.binary_erosion(full, iterations=2); left = full.copy(); circles = []
     Y, X = np.mgrid[:full.shape[0], :full.shape[1]]
-    for _ in range(1 if name == "ball" else 15):
+    for _ in range(1 if name == "ball" else 21):
         best = None
-        for y, x in zip(*np.nonzero(far > 3.2)):
+        for y, x in zip(*np.nonzero(far > 2.6)):
             if (y + x) % 2 or (y % 2): continue
             r = far[y, x]; y0, y1, x0, x1 = int(max(y - r, 0)), int(y + r + 2), int(max(x - r, 0)), int(x + r + 2)
             inside = (X[y0:y1, x0:x1] - x) ** 2 + (Y[y0:y1, x0:x1] - y) ** 2 <= r * r
-            gain = (left[y0:y1, x0:x1] & inside).sum() / 24 + (left & rim)[y0:y1, x0:x1][inside].sum()
+            gain = (left[y0:y1, x0:x1] & inside).sum() / (24 if len(circles) < 5 else 90) + (left & rim)[y0:y1, x0:x1][inside].sum()
             if best is None or gain > best[0]: best = (gain, x, y, r, (slice(y0, y1), slice(x0, x1)), inside)
-        if best is None or best[0] < 5: break
+        if best is None or best[0] < 6: break
         _, x, y, r, where, inside = best; left[where] &= ~inside; circles.append([round((x - mx) / 200, 3), round((y - my) / 200, 3), round(r / 200, 3)])
     w, h = im.size
     rows.append(f'\t{name}: {{ box: [{round(w/size,3)}, {round(h/size,3)}], middle: [{round((mx-2)/200,3)}, {round((my-2)/200,3)}], body: {round(full.sum()/200**2,3)}, turn: {round(turn,4)}, circles: {json.dumps(circles)} }},')

@@ -1,16 +1,26 @@
 // The things that fall out of a tear. Each comes out as light, takes its own colors, and drops to the foot of
 // the panel, where they pile up. They are pictures (models/streaks), and circles when they bump into each other.
-import { shapes } from "./shapes.js?v=7";
+import { shapes } from "./shapes.js?v=8";
 import { createCloth } from "./cloth.js?v=6";
 
 // How long the longer side is, px, and how much each jumps. The first is what the hint lets out. The last number
-// is how much the air holds it up, for what is light and soft (cloth.js).
+// is how much the air holds it up, for what is light (the soft ones are in cloth.js).
 // The shirt is put aside for now. This brings it back: ["shirt", 196, 0.02, false, 5]
 const THINGS = [
-	["ball", 29, 0.66], ["passport", 54, 0.16], ["racket", 204, 0.22], ["cap", 86, 0.1, false, 2.4], ["macbook", 128, 0.1], ["ball", 29, 0.66],
+	["ball", 29, 0.66], ["passport", 54, 0.16, false, 1.4], ["racket", 204, 0.22], ["cap", 86, 0.1, false, 2.4], ["macbook", 128, 0.1], ["ball", 29, 0.66],
 	["boot", 98, 0.12], ["roller", 98, 0.3], ["manta", 88, 0.1, false, 2.4], ["bike", 204, 0.18], ["tabi", 100, 0.14], ["pixel", 60, 0.14], ["aer", 122, 0.08],
 	["boot", 98, 0.12, true], ["bomber", 188, 0.05, false, 2.4], ["sony", 108, 0.12], ["suitcase", 152, 0.12], ["tabi", 100, 0.14, true], ["ball", 29, 0.66],
 ];
+// What they are made of. kg: how heavy the real one is. grips: how well it holds on to what it lies on, from slick
+// metal to rubber. dulls: how much of a jump it swallows when something lands on it.
+const MADE = {
+	ball: { kg: 0.06, grips: 0.6 }, passport: { kg: 0.04, grips: 0.4 }, racket: { kg: 0.3, grips: 0.4 }, cap: { kg: 0.1, grips: 0.7, dulls: 0.75 },
+	macbook: { kg: 1.6, grips: 0.34 }, boot: { kg: 0.8, grips: 0.62 }, roller: { kg: 0.5, grips: 0.75, dulls: 0.3 }, manta: { kg: 0.06, grips: 0.7, dulls: 0.7 },
+	bike: { kg: 11, grips: 0.55 }, tabi: { kg: 0.35, grips: 0.62 }, pixel: { kg: 0.19, grips: 0.3 }, aer: { kg: 1.7, grips: 0.6, dulls: 0.5 },
+	bomber: { kg: 1.3, grips: 0.75, dulls: 0.85 }, sony: { kg: 0.25, grips: 0.5 }, suitcase: { kg: 3.5, grips: 0.36 }, shirt: { kg: 0.3, grips: 0.7, dulls: 0.9 },
+};
+const FLOOR = { grips: 0.5, dulls: 0 };
+const heft = (kg) => kg ** 0.6; // the bike is 180 times as heavy as a ball. That much would crush the pile, so it is less here
 // How far each gives way when it hits something, before it springs back. What isn't here is hard, or soft all through:
 const GIVES = { ball: 0.14, aer: 0.085, tabi: 0.06, boot: 0.055, roller: 0.03 };
 // see cloth.js. core: which of its circles are its body, by where they are in the picture, and how large they are,
@@ -21,15 +31,16 @@ const SOFT = {
 	cap: { cells: [10, 7], flat: 0.8, limp: 0.1, core: [() => true, 0.84], firm: (u, v) => (u > 0.5 && v > 0.55 ? 0.6 : 0.22) },
 	manta: { cells: [12, 7], flat: 0.86, limp: 0.1, core: [() => true, 0.86], firm: () => 0.24 },
 };
-const PULL = 16, HARDEST = 2600, STRONG = 90; // how fast the hand draws a thing to it, per second and px/s at most, and how hard, in times its weight
+const PULL = 19, HARDEST = 2600, STRONG = 90; // how fast the hand draws a thing to it, per second and px/s at most, and how hard, in times its weight
 const REACH = 9; // px around a thing that still count as on it, for a finger
 const SPRING = 520, CALMS = 19;
 const FULL = 0.42; // how much of the room under the words they fill, at most
 const SMALLEST = 0.5; // of their size, where there is little room
 const FALLS = 1900, STEP = 1 / 120, TIMES = 8; // px/s², seconds, and how often each touch is looked at in a step
-const GRIP = 0.45, SINK = 1.2; // friction, and the px that they may lie in each other
+const SINK = 0.8; // px that they may lie in each other
 const COMES = 0.5, LEAVES = 0.35; // seconds
 const RESTS = 0.5, STAYS = 3.5; // one that went no further than so many px in so many seconds has come to rest
+const FASTEST = 2800; // px/s
 const HIT = 80; // px/s. What hits harder than this wakes what it hits
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
@@ -41,7 +52,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 	canvas.setAttribute("aria-hidden", "true");
 	after.after(canvas);
 	const paint = canvas.getContext("2d"), pictures = {};
-	let things = [], next = 0, room = null, raf = 0, last = 0, left = 0, waits = 0, tried = false, hand = null;
+	let things = [], next = 0, room = null, raf = 0, last = 0, left = 0, waits = 0, tried = false, hand = null, pressed = new Map();
 
 	const load = () => Promise.all([...new Set(THINGS.map(([name]) => name))].map((name) => {
 		const picture = new Image();
@@ -85,7 +96,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 		thing.cloth = null; // made anew in its new size
 		thing.size = size;
 		// One over its mass, and over how hard it is to turn. When it rests it can't be moved.
-		thing.light = 1 / (shape.body * size * size);
+		thing.light = 1 / heft(MADE[thing.name].kg);
 		thing.loose = thing.light / (shape.turn * size * size);
 		const [isCore, large] = SOFT[thing.name]?.core || [() => true, 1], [wide, high] = shape.box, [mx, my] = shape.middle;
 		thing.circles = shape.circles.filter(([x, y]) => isCore((x + mx) / wide, (y + my) / high)).map(([x, y, r]) => [(thing.flip ? -x : x) * size, y * size, r * size * large]);
@@ -112,39 +123,48 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 	function touches() {
 		const found = [];
 		const woken = new Set();
-		const add = (a, b, nx, ny, px, py, deep) => {
+		const add = (a, b, nx, ny, px, py, deep, i, k) => {
 			if (deep <= 0 || (fixed(a) && fixed(b))) return;
 			const ax = px - a.x, ay = py - a.y, bx = b ? px - b.x : 0, by = b ? py - b.y : 0;
 			const per = (x, y) => { const p = ax * y - ay * x, q = bx * y - by * x; return 1 / (eases(a) + eases(b) + p * p * turns(a) + q * q * turns(b)); };
-			const touch = { a, b, nx, ny, ax, ay, bx, by, hard: per(nx, ny), rough: per(-ny, nx), pushed: 0, rubbed: 0 };
+			const touch = { a, b, nx, ny, ax, ay, bx, by, hard: per(nx, ny), rough: per(-ny, nx), pushed: 0, rubbed: 0, holds: 0, key: (a.which * 32 + i) * 1024 + (b ? b.which * 32 + k : 1000 + k) };
 			const speed = along(touch, nx, ny);
 			if (speed < -HIT) for (const one of [a, b]) if (one?.rests) woken.add(one);
 			if (speed < -HIT) { give(a, nx, ny, -speed); give(b, -nx, -ny, -speed); }
-			touch.wants = Math.max(speed < -90 ? -speed * Math.max(a.jumps, b ? b.jumps : 0) : 0, Math.min(Math.max(deep - SINK, 0) * 14, 160));
+			const one = MADE[a.name], other = b ? MADE[b.name] : FLOOR;
+			touch.holds = Math.sqrt(one.grips * other.grips);
+			touch.wants = Math.max(speed < -90 ? -speed * Math.max(a.jumps * (1 - (other.dulls || 0)), b ? b.jumps * (1 - (one.dulls || 0)) : 0) : 0, Math.min(Math.max(deep - SINK, 0) * 14, 160));
+			// What held it in the step before holds it now, so that a pile stands firm. But not what a hit did.
+			const was = pressed.get(touch.key);
+			touch.isSteady = speed > -HIT;
+			if (was?.isSteady && touch.isSteady && was.nx * nx + was.ny * ny > 0.9) {
+				[touch.pushed, touch.rubbed] = [was.pushed * 0.92, was.rubbed * 0.92];
+				touch.isKept = true;
+			}
 			found.push(touch);
 		};
 		const { width, height, ledge: { left: from, top } } = room;
 		things.forEach((a, i) => {
 			if (a.leaving) return;
-			for (const [cx, cy, r] of a.at) {
+			a.at.forEach(([cx, cy, r], n) => {
 				const x = a.x + cx, y = a.y + cy;
-				add(a, null, 1, 0, x - r, y, r - x);
-				add(a, null, -1, 0, x + r, y, x + r - width);
-				add(a, null, 0, -1, x, y + r, y + r - height);
-				if (a.wasHeld) add(a, null, 0, 1, x, y - r, r - y); // it can be thrown, but not out at the top
+				add(a, null, 1, 0, x - r, y, r - x, n, 0);
+				add(a, null, -1, 0, x + r, y, x + r - width, n, 1);
+				add(a, null, 0, -1, x, y + r, y + r - height, n, 2);
+				if (a.wasHeld) add(a, null, 0, 1, x, y - r, r - y, n, 3); // it can be thrown, but not out at the top
 				// The year, which is a box in the corner.
 				const nx = Math.max(from - x, 0), ny = Math.max(top - y, 0), far = Math.hypot(nx, ny);
-				if (far > 0 && far < r) add(a, null, -nx / far, -ny / far, x + nx, y + ny, r - far);
-				else if (far === 0) add(a, null, x - from < y - top ? -1 : 0, x - from < y - top ? 0 : -1, x, y, r + Math.min(x - from, y - top));
-			}
+				if (far > 0 && far < r) add(a, null, -nx / far, -ny / far, x + nx, y + ny, r - far, n, 4);
+				else if (far === 0) add(a, null, x - from < y - top ? -1 : 0, x - from < y - top ? 0 : -1, x, y, r + Math.min(x - from, y - top), n, 4);
+			});
 			if (!solid(a)) return;
 			for (let k = i + 1; k < things.length; k++) {
 				const b = things[k];
 				if (!solid(b) || Math.hypot(a.x - b.x, a.y - b.y) > a.reach + b.reach) continue;
-				for (const [px, py, pr] of a.at) for (const [qx, qy, qr] of b.at) {
+				a.at.forEach(([px, py, pr], n) => b.at.forEach(([qx, qy, qr], m) => {
 					const dx = a.x + px - b.x - qx, dy = a.y + py - b.y - qy, far = Math.hypot(dx, dy) || 1e-6;
-					if (far < pr + qr) add(a, b, dx / far, dy / far, b.x + qx + (dx / far) * qr, b.y + qy + (dy / far) * qr, pr + qr - far);
-				}
+					if (far < pr + qr) add(a, b, dx / far, dy / far, b.x + qx + (dx / far) * qr, b.y + qy + (dy / far) * qr, pr + qr - far, n, m);
+				}));
 			}
 		});
 		if (!woken.size) return found;
@@ -161,13 +181,13 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 		const { nx, ny, hard, rough } = touch, before = touch.pushed, rubbed = touch.rubbed;
 		touch.pushed = Math.max(before + (touch.wants - along(touch, nx, ny)) * hard, 0);
 		push(touch, nx * (touch.pushed - before), ny * (touch.pushed - before));
-		touch.rubbed = clamp(rubbed - along(touch, -ny, nx) * rough, -GRIP * touch.pushed, GRIP * touch.pushed);
+		touch.rubbed = clamp(rubbed - along(touch, -ny, nx) * rough, -touch.holds * touch.pushed, touch.holds * touch.pushed);
 		push(touch, -ny * (touch.rubbed - rubbed), nx * (touch.rubbed - rubbed));
 	}
 	// The hand draws a thing by the point where it was taken, no harder than it can.
 	function grip() {
 		const { thing, to } = hand, cos = Math.cos(thing.angle), sin = Math.sin(thing.angle), ax = hand.at[0] * cos - hand.at[1] * sin, ay = hand.at[0] * sin + hand.at[1] * cos;
-		const dx = (to[0] - thing.x - ax) * PULL, dy = (to[1] - thing.y - ay) * PULL, less = Math.min(HARDEST / (Math.hypot(dx, dy) || 1), 1), most = (STRONG * FALLS * STEP) / thing.light;
+		const pull = PULL / (1 + 0.28 / thing.light), dx = (to[0] - thing.x - ax) * pull, dy = (to[1] - thing.y - ay) * pull, less = Math.min(HARDEST / (Math.hypot(dx, dy) || 1), 1), most = (STRONG * FALLS * STEP) / thing.light;
 		const { light, loose } = thing, a = light + ay * ay * loose, b = -ax * ay * loose, d = light + ax * ax * loose, whole = a * d - b * b;
 		let sx = 0, sy = 0;
 		return () => {
@@ -195,10 +215,12 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 		const found = touches();
 		if (hand?.thing.leaving) hand = null;
 		const pulls = hand && grip();
+		for (const touch of found) if (touch.isKept) push(touch, touch.nx * touch.pushed - touch.ny * touch.rubbed, touch.ny * touch.pushed + touch.nx * touch.rubbed);
 		for (let i = 0; i < TIMES; i++) {
 			if (pulls) pulls();
 			for (const touch of found) rub(touch);
 		}
+		pressed = new Map(found.map((touch) => [touch.key, touch]));
 		for (const thing of things) {
 			if (thing.rests) { // two that wake each other over and over count as awake all along
 				thing.slept += STEP;
@@ -206,7 +228,13 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 			}
 			const slowed = thing.age > COMES && Math.max(Math.hypot(thing.vx, thing.vy), Math.abs(thing.spin) * thing.reach) < 26 ? 0.9 : 0.9985;
 			thing.vx *= slowed; thing.vy *= slowed; thing.spin *= slowed * 0.9985;
+			const speed = Math.hypot(thing.vx, thing.vy);
+			if (speed > FASTEST) { thing.vx *= FASTEST / speed; thing.vy *= FASTEST / speed; }
 			thing.x += thing.vx * STEP; thing.y += thing.vy * STEP; thing.angle += thing.spin * STEP;
+			// However hard it is thrown, its middle never leaves the panel.
+			const inside = [clamp(thing.x, 4, room.width - 4), clamp(thing.y, thing.wasHeld ? 4 : -Infinity, room.height - 4)];
+			if (thing.x !== inside[0]) { thing.x = inside[0]; thing.vx = 0; }
+			if (thing.y !== inside[1]) { thing.y = inside[1]; thing.vy = 0; }
 			if (hand?.thing === thing) thing.spin *= 0.97; // it doesn't swing for long
 			if (SOFT[thing.name] && thing.age > COMES && (thing.turn = !thing.turn)) follow(thing); // every other step is enough
 			const { x, y, angle, from } = thing;
@@ -308,8 +336,8 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 
 	return {
 		load,
-		// Lets the next one out at a point, px. way is where the tear goes: it swings a little to that side.
-		drop([x, y], way = 0) {
+		// Lets the next one out at a point, px. way: how fast the hand goes there, px/s. It takes some of that along.
+		drop([x, y], way = [0, 0]) {
 			const which = next % THINGS.length, [name, long, jumps, flip = false, air = 0] = THINGS[which];
 			if (!pictures[name] || !room) return;
 			next++;
@@ -317,7 +345,7 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 			for (const thing of things) if (thing.which === which && !thing.leaving) thing.leaving = 0.001;
 			const thing = {
 				which, name, long, jumps, flip, air, shape: shapes[name], color: light, x, y, angle: (Math.random() - 0.5) * (air > 3 ? 0.7 : 1.5),
-				vx: way * 60 + (Math.random() - 0.5) * 90, vy: -40, spin: (Math.random() - 0.5) * (air > 3 ? 0.8 : air ? 2.5 : 5), age: 0, grown: 0.24, leaving: 0, pressed: 0, pressing: 0, pressedBy: [0, -1],
+				vx: clamp(way[0] * 0.24, -300, 300) + (Math.random() - 0.5) * 90, vy: clamp(way[1] * 0.2, -260, 160) - 50, spin: (Math.random() - 0.5) * (air > 3 ? 0.8 : air ? 2.5 : 5), age: 0, grown: 0.24, leaving: 0, pressed: 0, pressing: 0, pressedBy: [0, -1],
 				cloth: null, wasHeld: false, rests: false, since: 0, awake: 0, slept: 0, from: null,
 			};
 			fit(thing);
@@ -355,8 +383,10 @@ export function createThings({ panel, after, ledge, under, light, motionOk }) {
 			raf = 0;
 			wake();
 		},
+		rouse, // for the tests, as is what follows
+		clear() { things = []; },
 		// for the tests: seconds that go by, and what there is
 		pass(seconds) { cancelAnimationFrame(raf); raf = 0; let gone = 0; for (; gone < seconds && !isStill(); gone += STEP) step(); draw(); return gone; },
-		look: () => ({ room, resting: !raf, things: things.map(({ name, x, y, angle, at, age, rests }) => ({ name, rests, x, y, angle, age, top: y + Math.min(...at.map(([, cy, r]) => cy - r)), bottom: y + Math.max(...at.map(([, cy, r]) => cy + r)), left: x + Math.min(...at.map(([cx, , r]) => cx - r)), right: x + Math.max(...at.map(([cx, , r]) => cx + r)) })) }),
+		look: () => ({ room, resting: !raf, things: things.map(({ name, x, y, angle, at, age, rests, size, flip, shape, vx, vy, spin }) => ({ name, rests, size, flip, middle: shape.middle, at, vx, vy, spin, x, y, angle, age, top: y + Math.min(...at.map(([, cy, r]) => cy - r)), bottom: y + Math.max(...at.map(([, cy, r]) => cy + r)), left: x + Math.min(...at.map(([cx, , r]) => cx - r)), right: x + Math.max(...at.map(([cx, , r]) => cx + r)) })) }),
 	};
 }
