@@ -1,11 +1,11 @@
 // The cat on the page. When the hint has let the ball out, she runs in from the edge of the panel and plays with it, and
 // as soon as something else falls out of a tear she takes fright and runs off. What she does is in cat-mind.js, how she
 // moves in cat-body.js, and how she looks in cat-draw.js. She is drawn live, as often as the screen can show it.
-import { createBody } from "./cat-body.js?v=1";
-import { createMind } from "./cat-mind.js?v=1";
-import { createDrawing } from "./cat-draw.js?v=1";
+import { createBody } from "./cat-body.js?v=2";
+import { createMind } from "./cat-mind.js?v=2";
+import { createDrawing } from "./cat-draw.js?v=2";
 
-const BODY = "/assets/images/streaks/cat.bin?v=1", COAT = "/assets/images/streaks/cat-coat.webp?v=1";
+const BODY = "/assets/images/streaks/cat.bin?v=2", COAT = "/assets/images/streaks/cat-coat.webp?v=2";
 const LONG = 32, SMALLEST = 0.68; // px that a decimeter of her is, next to the other things, and how small she gets
 const WIDE = 9, HIGH = 6.4, UNDER = 0.25; // what her canvas shows, dm. It goes where she goes
 const COMES = 950; // ms after the ball
@@ -30,7 +30,7 @@ export function createCat({ panel, before, things, signal }) {
 	};
 
 	const load = () => (files ||= Promise.all([
-		fetch(BODY).then((answer) => (answer.ok ? answer.arrayBuffer() : Promise.reject(new Error(BODY)))),
+		fetch(BODY).then((answer) => (answer.ok ? new Response(answer.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : Promise.reject(new Error(BODY)))),
 		fetch(COAT).then((answer) => (answer.ok ? answer.blob() : Promise.reject(new Error(COAT)))).then((blob) => createImageBitmap(blob)),
 	]));
 

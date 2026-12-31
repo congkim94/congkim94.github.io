@@ -1,6 +1,6 @@
 // What the cat does, and when. Each thing it does is told from beginning to end, and asks the body for a little at a
 // time (cat-body.js). Lengths are in decimeters: x along the floor, y up, z towards who looks at it.
-import { HELD, clamp, mix, smooth } from "./cat-body.js?v=1";
+import { HELD, clamp, mix, smooth } from "./cat-body.js?v=2";
 
 const HALF = Math.PI / 2;
 const TURNED = 0.1; // it always faces a little towards who looks at it
@@ -141,7 +141,7 @@ export function createMind(cat, world) {
 		const w = way(), paw = near(), low = { ...HELD.stalk, hip: 1.9, top: 1.98, head: 2.06, round: 6 };
 		const want = (more) => { const ball = world.ball(); return { speed: 0, yaw: facing(w), held: low, look: ball && ballAt(ball), follows: true, pupil: 0.85, roll: -paw.side * 0.07, sway: -paw.side * w * 0.07, quick: 11, fussy: 0.6, ...more }; };
 		paw.free = { quick: 21, to: [...paw.points.at(-1)], folds: 1.1, rolls: 0.7 };
-		const ready = () => { const ball = world.ball(), f = ball ? far(ball) : 2.4; paw.free.to = [body.x + w * clamp(f - 0.45, 1.6, 2.1), 1.04, paw.side * w * 0.2]; };
+		const ready = () => { const ball = world.ball(), f = ball ? far(ball) : 2.4; paw.free.to = [body.x + w * clamp(f - 0.15, 2.1, 2.45), 1.02, paw.side * w * 0.2]; };
 		for (let t = 0, waits = isQuick ? 0.13 : between(0.2, 0.55); t < waits;) { ready(); t += yield want({ lean: -0.14 }); }
 		const ball = world.ball(), f = ball ? far(ball, 0.06) : 9;
 		if (ball && f > 0.9 && f < 3.2 && reachable(ball) && !ball.held) {

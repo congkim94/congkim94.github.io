@@ -13,10 +13,15 @@ They are drawn after the real products, and no product photo is in them. The sti
 
 She is drawn live by the page (`cat-draw.js`), so there are no pictures of her here. Two files are made for that:
 
-- **Her body**, `cat.bin`. Its shape is that of ["3d modelling my cat: Fripouille"](https://sketchfab.com/3d-models/3d-modelling-my-cat-fripouille-0ab14bf98e754f8d90fe1bf1c84ca66c)
-  by guillaume bolis, licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). It was changed: the pose, the bones, the ears, the face and
-  the coat are new. Download it as a `.glb`, then: `<python> cat_body.py <cat.glb> <folder>`
-- **Her coat**, `cat-coat.webp`, is that of Cong's own cat, from photos that are not in here: `<python> cat_coat.py <a photo of her face> <folder>`
+- **Her body**, `cat.bin`. It is made from ["Orange Tabby Cat: Textured Pet"](https://sketchfab.com/3d-models/orange-tabby-cat-textured-pet-a71b283d016049bcaa372bbb7886436a)
+  by itzKiiro, licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (made with AI in Instanced Studio).
+  It was changed: the pose, the bones, the eyes and the colors of the coat are new. Download it as a `.glb`
+  ([here](https://www.instanced.app/models/cat) without an account), then:
+  1. `uv pip install -p <python> scikit-image pymeshlab xatlas` (and `apt install libopengl0` on a server)
+  2. `<python> cat_shape.py <model.glb> <folder>` takes off its whiskers and loose spikes of fur, and puts it the way she stands. 75 seconds
+  3. `<python> cat_body.py <folder>` gives it her bones (`cat_bones.py`) and its fur
+- **Her coat**, `cat-coat.webp`, has the colors of Cong's own cat, from photos that are not in here:
+  `<python> cat_coat.py <the close photo of her face> <folder>`
 
 Put both in `assets/images/streaks/`, and change their `?v=` in `cat.js`.
 

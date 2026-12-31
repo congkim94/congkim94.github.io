@@ -49,7 +49,7 @@ const STANDS = [[0, 0.76], [3.5, 0.72], [6.8, 0.63], [11, 0.53], [16, 0.44], [22
 // after the hind one of its side. In a trot that is a half, so that they go in pairs. In a gallop the hind ones land
 // almost together, and the front ones after each other, the other way around.
 const HIND_L = 0, FORE_L = 2; // the legs go: left hind, right hind, left front, right front
-const HEADS = 1.07, NODS = 0.18; // her head is a little larger than that of the model, and she carries it with her nose lower
+const HEADS = 1.08, NODS = 0.05; // her head is a little larger than that of the model, and she carries it with her nose lower
 const GALLOP = [0, 0.1, 0.7, 0.5];
 const CURLS = [0.35, 1.3, 1.5, 1.4, 1.2, 0.8, 0.55, 0.4, 0.3]; // where along the tail it bends when it lays it around itself
 
@@ -63,7 +63,7 @@ export const HELD = {
 	stalk: { hip: 1.8, top: 1.86, round: 5, head: 1.98, fore: 0.1, hind: 0.12, track: 0.55, heel: 0, tail: [2, 0, 0, 2, 5, 7, 8, 7, 5] },
 	crouch: { hip: 1.62, top: 1.5, round: 7, head: 1.62, fore: 0.3, hind: 0.3, track: 0.85, heel: 0.2, tail: [4, 0, 0, 4, 8, 9, 8, 6, 4] },
 	sink: { hip: 1.42, top: 2.42, round: 16, head: 2.9, fore: -0.1, hind: 1.35, track: 0.8, heel: 0.45, tail: [30, -1, -1, 0, 2, 2, 3, 2, 0] },
-	sit: { hip: 0.72, top: 2.5, round: 16, head: 3.2, fore: -0.3, hind: 1.92, track: 0.72, heel: 1, tail: [76, -1, 2, 9, 8, -2, 0, -6, -6] },
+	sit: { hip: 0.72, top: 2.5, round: 16, head: 3.06, fore: -0.3, hind: 1.92, track: 0.72, heel: 1, tail: [76, -1, 2, 9, 8, -2, 0, -6, -6] },
 	arch: { hip: 2.42, top: 2.42, round: 30, head: 2.5, fore: -0.3, hind: 0.42, track: 1, heel: 0, tail: [92, 12, 8, 6, 8, 6, 2, -4, -10] },
 };
 
@@ -162,6 +162,10 @@ export function createBody(bones) {
 				foot = add(knee, times(e, l));
 				distal = unit(sub(foot, second));
 			}
+		}
+		if (isFore) { // a folded elbow lies next to the chest, not in it
+			second = add(second, times(side, leg.side * 0.2 * smooth((0.9 - far / (both + middle)) / 0.3)));
+			distal = unit(sub(foot, second));
 		}
 		const points = [pivot, knee, second];
 		if (isFore) {
@@ -267,7 +271,7 @@ export function createBody(bones) {
 			leg.ballAt = leg.ballAt.map((one, k) => one + leg.drifts[k] * leg.s * leg.lasts * (1 - leg.s) ** 3);
 			// In a gallop a leg is folded up on its way: the front paws are under the chest until the hind ones have pushed off.
 			if (g > 0.01 && leg.points.length) {
-				const pivot = leg.points[0], v = sub(leg.ballAt, pivot), far = size(v), most = leg.full * mix(1.02, leg.isFore ? 0.64 : 0.68, g * smooth(leg.s / 0.25) * (1 - smooth((leg.s - (leg.isFore ? 0.42 : 0.5)) / 0.36)));
+				const pivot = leg.points[0], v = sub(leg.ballAt, pivot), far = size(v), most = leg.full * mix(1.02, leg.isFore ? 0.72 : 0.68, g * smooth(leg.s / 0.25) * (1 - smooth((leg.s - (leg.isFore ? 0.42 : 0.5)) / 0.36)));
 				if (far > most) leg.ballAt = add(pivot, times(v, most / far));
 			}
 			// The paw hangs from the wrist when it is lifted, and opens again before it comes down.
@@ -287,7 +291,7 @@ export function createBody(bones) {
 		if (body.air) { free.at[0].x += body.air.vx * dt; free.at[1].x += body.air.vy * dt; }
 		leg.ballAt = free.at.map((one, k) => one.to(free.to[k], free.quick || 20, dt));
 		// It can't be folded up any further than this.
-		if (leg.points.length) { const v = sub(leg.ballAt, leg.points[0]), far = size(v), least = leg.full * 0.5; if (far < least) leg.ballAt = add(leg.points[0], times(v, least / Math.max(far, 0.05))); }
+		if (leg.points.length) { const v = sub(leg.ballAt, leg.points[0]), far = size(v), least = leg.full * (leg.isFore ? 0.65 : 0.5); if (far < least) leg.ballAt = add(leg.points[0], times(v, least / Math.max(far, 0.05))); }
 		leg.folds = free.fold.to(free.folds || 0, free.quick || 20, dt);
 		leg.rolled = free.roll.to(free.rolls || 0, free.quick || 20, dt);
 		leg.down = false;

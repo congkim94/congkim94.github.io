@@ -1,77 +1,62 @@
-"""The cat's coat: python cat_coat.py <a photo of her face> <folder with body.npz>. Writes cat-coat.webp next to it.
-What grows where, and in which color, was measured from photos of Cong's cat, which are not in here. The hairs lie the
-way they grow. Her face is pulled over the model from the photo, without the light of that photo."""
-import sys,numpy as np
+"""The cat's coat: python cat_coat.py <a photo of her face> <folder with shape.npz and fur.npy>. Writes cat-coat.webp there.
+What grows where, and in which color, was measured from photos of Cong's cat, which are not in here. Her face has her own fur from
+the photo. Each hair of the rest, and the lids, the nose, the mouth, the dots of the whiskers and the ears are as the maker of the
+model drew them (README.md), in her colors."""
+import sys, os, numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter,map_coordinates,distance_transform_edt
+from scipy.ndimage import gaussian_filter, map_coordinates, distance_transform_edt, binary_fill_holes, binary_dilation, binary_opening, label
 from scipy.interpolate import RBFInterpolator
-PHOTO,OUT=sys.argv[-2:]; N=1024
-lin=lambda c:np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4); srgb=lambda c:np.where(c<=.0031308,c*12.92,1.055*np.clip(c,1e-9,None)**(1/2.4)-.055)
-hx=lambda h:lin(np.array([int(h[i:i+2],16)/255 for i in(1,3,5)])); sm=lambda v,a,b:(lambda t:t*t*(3-2*t))(np.clip((v-a)/(b-a),0,1))
-def ramp(v,colors): v=np.clip(v,0,1)*(len(colors)-1); i=np.minimum(v.astype(int),len(colors)-2); u=(v-i)[...,None]; C=np.array([hx(c) for c in colors]); return C[i]*(1-u)+C[i+1]*u
-def over(col,new,much): much=np.asarray(much)[...,None]; return col*(1-much)+new*much
+PHOTO, OUT = sys.argv[-2:]; N, SIZE = 2048, 1024
+lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-9, None) ** (1 / 2.4) - .055)
+hx = lambda h: lin(np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])); sm = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); bright = lambda c: c @ np.array([.2126, .7152, .0722], np.float32); rgb = lambda *c: np.array(c, np.float32)
+def ramp(v, colors): v = np.clip(v, 0, 1) * (len(colors) - 1); i = np.minimum(v.astype(int), len(colors) - 2); u = (v - i)[..., None]; C = np.array([hx(c) for c in colors]); return C[i] * (1 - u) + C[i + 1] * u
+def over(col, new, much): much = np.asarray(much)[..., None]; return col * (1 - much) + new * much
 
-# --- Every dot of the picture: where on her it is, which way that faces, and which way its hair lies.
-d=np.load(f'{OUT}/body.npz'); inv=d['inv']; P,Nr,Fl=d['V'][inv],d['N'][inv],d['G'][inv]; uv=d['UV']*N-.5
-pos,nrm,way,on=np.zeros((N,N,3)),np.zeros((N,N,3)),np.zeros((N,N,2)),np.zeros((N,N),bool)
-for t in d['T']:
-    a,b,c=uv[t]; x0,y0=np.maximum(np.floor(uv[t].min(0)).astype(int)-1,0); x1,y1=np.minimum(np.ceil(uv[t].max(0)).astype(int)+1,N-1); den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1])
-    if abs(den)<1e-9: continue
-    X,Y=np.meshgrid(np.arange(x0,x1+1),np.arange(y0,y1+1)); l0=((b[1]-c[1])*(X-c[0])+(c[0]-b[0])*(Y-c[1]))/den; l1=((c[1]-a[1])*(X-c[0])+(a[0]-c[0])*(Y-c[1]))/den; e=.35/np.sqrt(abs(den)); m=(l0>=-e)&(l1>=-e)&(1-l0-l1>=-e)
-    if not m.any(): continue
-    L=np.stack([l0[m],l1[m],1-l0[m]-l1[m]],1); q=Y[m],X[m]; pos[q]=L@P[t]; nrm[q]=L@Nr[t]; on[q]=True
-    w=(np.stack([b-a,c-a],1)@np.linalg.pinv(np.stack([P[t[1]]-P[t[0]],P[t[2]]-P[t[0]]],1))@(L@Fl[t]).T).T; way[q]=w/np.maximum(np.linalg.norm(w,axis=1,keepdims=True),1e-9)
-i,j=distance_transform_edt(~on,return_distances=False,return_indices=True); pos,nrm,way=pos[i,j],nrm[i,j],way[i,j]; nrm/=np.maximum(np.linalg.norm(nrm,axis=2,keepdims=True),1e-9); x,y,z=np.moveaxis(pos,2,0)
-
-# --- Clouds over her body, and hairs along the way they lie: thin ones, and strands of them.
-def cloud(fine,seed):
-    g=np.random.default_rng(seed).normal(size=(40,40,40,3)); g/=np.linalg.norm(g,axis=3,keepdims=True); q=pos*fine+20; i=np.floor(q).astype(int); u=q-i; w=u*u*u*(u*(u*6-15)+10); o=0
-    for k in np.ndindex(2,2,2): k=np.array(k); h=g[tuple(np.moveaxis((i+k)%40,2,0))]; o=o+np.abs(1-k-w).prod(-1)*((u-k)*h).sum(-1)
-    return o*1.6
-def hairs(thick,reach,seed):
-    n=np.random.default_rng(seed).normal(size=(N,N)); n=gaussian_filter(n,thick) if thick else n; s=np.zeros((N,N)); yy,xx=np.mgrid[0:N,0:N].astype(float)
-    for sign in(1,-1):
-        px,py=xx.copy(),yy.copy()
-        for k in range(reach): i,j=np.clip(py.round().astype(int),0,N-1),np.clip(px.round().astype(int),0,N-1); s+=n[i,j]*(1-k/reach); px+=sign*way[i,j,0]; py+=sign*way[i,j,1]
-    s-=s[on].mean(); return s/s[on].std()
-thin,strand,lock=hairs(0,8,1),hairs(.9,12,2),hairs(2.2,18,3); big,mid,small=cloud(.85,11),cloud(2.1,12),cloud(4.6,13)
-bump=lambda c,r:np.exp(-(((x-c[0])/r[0])**2+((y-c[1])/r[1])**2+((z-c[2])/r[2])**2))
-head=sm(x,2.95,3.3)*sm(y,3.05,3.25); tail=sm(-x,2.05,2.4); legs=sm(-y,-1.75,-1.2); belly=sm(-nrm[...,1],.25,.8)*sm(y,1.3,1.6)*(1-head); behind=sm(-x,-1.7,-.2)
-throat=np.clip(bump((2.72,2.95,0),(.42,.36,.75))*(1-head)+.6*bump((2.95,3.12,0),(.3,.22,.6)),0,1)
+# --- Every dot of the picture: where on her it is, and what the maker of the model drew there.
+d = np.load(f'{OUT}/shape.npz'); of, bary = d['of'], d['bary']; on = of >= 0; I = d['ids'][d['tri']][of]; i, j = distance_transform_edt(~on, return_distances=False, return_indices=True); at = lambda v: (bary[..., None] * v[I]).sum(2)[i, j].astype(np.float32)
+pos, nrm, inhead = at(d['V']), at(d['N']), at(d['H']); nrm /= np.maximum(np.linalg.norm(nrm, axis=2, keepdims=True), 1e-9); x, y, z = np.moveaxis(pos, 2, 0); az = np.abs(z); fur = np.load(f'{OUT}/fur.npy').astype(np.float32); light = np.maximum(bright(fur), .004); s = srgb(fur); pale = s.min(2) / np.maximum(s.max(2), .02)
+def soft(v, much): w = on.astype(np.float32); return gaussian_filter(v * w, much) / np.maximum(gaussian_filter(w, much), 1e-4)
+wide = soft(np.log2(light), 9); hair = np.log2(light) - wide; stripes = wide - soft(np.log2(light), 42); hair = np.clip(hair * np.clip(.3 / np.sqrt(np.maximum(soft(hair ** 2, 26), 1e-4)), .8, 2.6), -1.2, 1.2) # where the model is white its hairs can hardly be seen, so they are drawn clearer there
+bump = lambda c, r: np.exp(-(((x - c[0]) / r[0]) ** 2 + ((y - c[1]) / r[1]) ** 2 + ((z - c[2]) / r[2]) ** 2))
+head = sm(x, 2.95, 3.3) * sm(y, 3.05, 3.25); tail = sm(-x, 2.05, 2.4); legs = sm(-y, -1.75, -1.2); belly = sm(-nrm[..., 1], .25, .8) * sm(y, 1.3, 1.6) * (1 - head); behind = sm(-x, -1.7, -.2); out = np.abs(inhead[..., 2]); ear = sm(inhead[..., 1] - (.2 - .82 * (out - .06)), -.02, .02) * sm(out, .05, .08) * sm(x, 2.8, 3.0); throat = np.clip(bump((2.72, 2.95, 0), (.42, .36, .75)) * (1 - head) + .6 * bump((2.95, 3.12, 0), (.3, .22, .6)), 0, 1)
 
 # --- Gray, with peach between it: a hair here and there in front, and more of it on her back, in soft patches.
-shade=.375+.035*mid+.012*small+.02*lock+.045*strand+.07*thin
-shade+=-.30*throat-.08*bump((3.15,4.25,0),(.42,.22,.42))-.08*bump((2.65,3.62,0),(.5,.25,.6))-.06*tail-.12*tail*sm(-x,3.2,4.6)-.08*sm(-y,-.45,-.05)-.1*sm(-y,-.3,-.12)*sm(x,2.2,2.4)+.07*belly+.13*bump((2.62,1.98,0),(.35,.26,.26))
-peach=.24+.2*behind*(1-.6*legs)+.06*bump((.6,3.1,0),(2.6,.9,2))-.1*legs-.05*tail-.25*throat+.34*big+.2*mid+.05*small+.05*lock+.06*strand+.08*thin; peach=sm(peach,-.15,1.15)*.8
-col=over(ramp(shade,['#1a1919','#383636','#5d5b5d','#878488','#b4b1b3']),ramp(shade+.02,['#211d1b','#463f3a','#706660','#9a8d82','#c0b1a2']),peach)
+def cloud(fine, seed):
+    g = np.random.default_rng(seed).normal(size=(40, 40, 40, 3)).astype(np.float32); g /= np.linalg.norm(g, axis=3, keepdims=True); q = pos * fine + 20; i = np.floor(q).astype(int); u = q - i; w = u * u * u * (u * (u * 6 - 15) + 10); o = 0
+    for k in np.ndindex(2, 2, 2): k = np.array(k); h = g[tuple(np.moveaxis((i + k) % 40, 2, 0))]; o = o + np.abs(1 - k - w).prod(-1) * ((u - k) * h).sum(-1)
+    return o * 1.6
+big, mid, small, fine = cloud(.85, 11), cloud(2.1, 12), cloud(4.6, 13), cloud(9.5, 14)
+shade = .365 + .05 * mid + .045 * small + .03 * fine + .03 * np.clip(stripes, -1, 1) - .14 * throat - .05 * tail - .1 * tail * sm(-x, 3.2, 4.6) - .06 * sm(-y, -.45, -.05) - .08 * sm(-y, -.3, -.12) * sm(x, 2.2, 2.4) + .05 * belly + .09 * bump((2.62, 1.98, 0), (.35, .26, .26))
+peach = .2 + .17 * behind * (1 - .6 * legs) + .06 * bump((.6, 3.1, 0), (2.6, .9, 2)) - .1 * legs - .05 * tail - .25 * throat + .3 * big + .26 * mid + .2 * small + .16 * fine + .26 * hair
+col = over(ramp(shade, ['#1d1c1d', '#3b3a3c', '#605f63', '#8a888d', '#b6b4b8']), ramp(shade + .02, ['#2a231f', '#574a42', '#8a7667', '#b79c86', '#d9c0a8']), sm(peach, -.02, .98) * .82)
 # What is hers alone: a pale bar over her chest up to her left shoulder, one peach paw, and a few spots on her legs.
-line=y-(2.4-.5*z)+.07*mid+.02*strand; bar=np.exp(-(line/.16)**2)*sm(-z,-.24,.1)*sm(z,-.95,-.55)*sm(x,1.75,2.2)*sm(nrm[...,0],-.35,.2); bar=np.maximum(bar,.42*np.exp(-((y-2.55)/.1)**2-((z-.5)/.16)**2)*sm(x,2.0,2.4))
-paw=.86*np.exp(-((y-.2)/.2)**2)*sm(z,.3,.42)*sm(x,1.75,2.0)*sm(nrm[...,2],.1,.75)*(1-sm(x,2.4,2.52)); spots=.4*bump((2.3,1.0,-.55),(.3,.16,.25))+.35*bump((-1.9,.95,.5),(.3,.14,.3))+.34*bump((-1.2,2.2,-.85),(.3,.2,.3))+.38*bump((1.2,2.1,.8),(.35,.15,.3))
-mark=sm(np.clip(bar+paw+spots,0,1.2)+.1*strand+.12*thin+.05*lock,.12,.98); col=over(col,ramp(shade*.8+.24,['#56443a','#86705f','#ae947d','#cdb298','#e2ccb4']),mark*.95)
-# Her ears: dark behind, and bare skin with a dark edge in front.
-GRAY=['#1a1919','#383636','#5d5b5d','#878488','#b4b1b3']; foot=.2*sm(np.abs(z),.48,.74); ear=sm(y+foot,4.17,4.31)*sm(np.abs(z),.26,.36)*sm(x,2.9,3.1); front=sm(nrm[...,0],.1,.45); edge=sm(y,4.42,4.56); back=ramp(shade*.5+.08,GRAY)
-col=over(col,back,ear*(1-front)); col=over(col,ramp(.45+.1*strand+.06*thin,['#453a39','#665653','#8a746e']),ear*front*(1-.75*edge)); col=over(col,back,ear*front*edge*.75)
+line = y - (2.4 - .5 * z) + .07 * mid + .05 * hair; bar = np.exp(-(line / .105) ** 2) * sm(-z, -.24, .1) * sm(z, -.95, -.55) * sm(x, 1.75, 2.2) * sm(nrm[..., 0], -.35, .2); bar = np.maximum(bar, .42 * np.exp(-((y - 2.55) / .1) ** 2 - ((z - .5) / .16) ** 2) * sm(x, 2.0, 2.4))
+paw = .86 * np.exp(-((y - .2) / .2) ** 2) * sm(z, .3, .42) * sm(x, 1.75, 2.0) * sm(nrm[..., 2], .1, .75) * (1 - sm(x, 2.4, 2.52)); spots = .4 * bump((2.3, 1.0, -.55), (.3, .16, .25)) + .35 * bump((-1.9, .95, .5), (.3, .14, .3)) + .34 * bump((-1.2, 2.2, -.85), (.3, .2, .3)) + .38 * bump((1.2, 2.1, .8), (.35, .15, .3))
+col = over(col, ramp(np.clip(shade * .8 + .28, 0, 1), ['#56443a', '#86705f', '#ae947d', '#cdb298', '#e2ccb4']), sm(np.clip(bar + paw + spots, 0, 1.2) + .22 * hair + .05 * small, .12, .98) * .95) * (2 ** (hair * 1.05))[..., None]
 
-# --- Her eyes are drawn by the page, in this place (cat_body.py). Here is only the fur of their lids.
-def onEye(X,s):
-    a,b,c=np.radians([22,11,15]); ahead=np.array([np.cos(b)*np.cos(a),np.sin(b),s*np.cos(b)*np.sin(a)]); out=np.array([-np.sin(a),0,s*np.cos(a)]); up=np.array([0,1,0])-ahead*ahead[1]; up/=np.linalg.norm(up); d=X-np.array([3.7146,3.79,0.203*s]); p,q=d@out,d@up
-    return (p*np.cos(c)+q*np.sin(c))/.117,(q*np.cos(c)-p*np.sin(c))/.117
-far=np.full((N,N),9.); 
-for s in(1,-1): u,v=onEye(pos,s); far=np.where((x>3.4)&(z*s>0),np.hypot(u,(v-.18)*1.15),far)
+# --- Her face, from the photo: the same places on both, (z, y) on her and the dots of the photo, and the photo is pulled over them.
+# Its eyes, its nose, its mouth, its whiskers and what is behind her are left out, and so are its large lights and shades.
+i = Image.open(PHOTO).convert('RGB'); k = i.width / 1666; photo = lin(np.asarray(i.crop([int(v * k) for v in (60, 560, 1160, 1700)]).resize((1100, 1140), Image.LANCZOS)).astype(np.float32) / 255)
+SAME = [((.2855, 3.889), (318, 662)), ((-.2855, 3.889), (695, 675)), ((.172, 3.817), (395, 715)), ((-.172, 3.817), (615, 725)), ((.39, 3.916), (250, 640)), ((-.39, 3.916), (765, 640)), ((0, 3.62), (500, 930)), ((.088, 3.63), (425, 908)), ((-.088, 3.63), (580, 908)), ((0, 3.466), (487, 1008)), ((0, 3.325), (482, 1060)), ((0, 3.243), (480, 1105)), ((.245, 3.505), (365, 955)), ((-.245, 3.505), (625, 955)), ((0, 3.965), (508, 640)), ((0, 4.36), (535, 300)), ((.23, 4.36), (385, 335)), ((-.23, 4.36), (690, 335)), ((.705, 4.014), (95, 560)), ((-.705, 4.014), (985, 560)), ((.70, 3.72), (100, 740)), ((-.722, 3.72), (985, 760)), ((.55, 3.40), (215, 935)), ((-.55, 3.40), (790, 935))]
+v, u = np.mgrid[0:1140, 0:1100].astype(np.float32); round_ = lambda a, b, w, h, t=0: (((u - a) * np.cos(t) + (v - b) * np.sin(t)) / w) ** 2 + (((v - b) * np.cos(t) - (u - a) * np.sin(t)) / h) ** 2 < 1
+hide = round_(322, 668, 100, 82, .35) | round_(690, 680, 100, 82, -.35) | round_(500, 945, 92, 62) | ((np.abs(v - 1015 - .0009 * (u - 487) ** 2) < 22) & (np.abs(u - 487) < 190)) | ((np.abs(v - 810 - (u - 80) * .42) < 13) & (u < 285)) | ((np.abs(v - 925 - (u - 750) * .24) < 10) & (u > 740))
+hide |= (u < 75) | (v > 1085) | ((u < 150) & (v > 770)) | ((v > 930) & (u > 690)) | ((v > 1130 - .62 * (u - 690)) & (u > 690) & (v > 850)) | ((u > 1000) & (v > 640)) | ((v < 330) & (np.abs(u - 538) > 175)) | (v < 262)
+w = (~hide).astype(np.float32); around = lambda c, much: gaussian_filter(c * w, much) / np.maximum(gaussian_filter(w, much), 1e-3); photo = np.where(hide[..., None], np.stack([around(photo[..., c], 26) for c in range(3)], 2), photo) / np.maximum(around(bright(photo), 75), 1e-3)[..., None]
+some = on & (head > .02) & (x > 3.05) & (ear < .98) & (nrm[..., 0] > -.25); warp = RBFInterpolator(np.array([a for a, _ in SAME]), np.array([b for _, b in SAME], float), kernel='thin_plate_spline', smoothing=.0004); q = np.concatenate([warp(p) for p in np.array_split(np.c_[z[some], y[some]], 40)]); pick = lambda P: map_coordinates(P, [q[:, 1], q[:, 0]], order=1, mode='nearest')
+face, good = np.zeros((N, N, 3), np.float32), np.zeros((N, N), np.float32); face[some] = np.stack([pick(photo[..., c]) for c in range(3)], 1); good[some] = pick(gaussian_filter(w, 18)) * (q[:, 0] > 40) * (q[:, 0] < 1060) * (q[:, 1] > 262) * (q[:, 1] < 1100)
+muzzle = np.exp(-((az / .42) ** 4 + ((y - 3.42) / .24) ** 4)); good = soft(good * sm(y, 3.36, 3.56) * (1 - muzzle * .9) * (1 - ear) * sm(nrm[..., 0], -.1, .3) * (1 - sm(y, 4.3, 4.42)), 8); g = bright(face)[..., None]; hers = np.clip(g ** .92 * (1 + (face / np.maximum(g, 1e-4) - 1) * .8), .12, 3.2) * rgb(.1166, .1142, .1171); skin = over(col, hers, good)
 
-# --- Her face, from the photo: the same points on both, and the picture is pulled over them. Its light came from a window on
-# one side, so the large shades are made alike on both sides, and what is in the place of her eyes is filled with the fur around them.
-i=Image.open(PHOTO).convert('RGB'); k=i.width/1506; ph=lin(np.asarray(i.crop([int(v*k) for v in(470,500,950,980)]).resize((800,800),Image.LANCZOS)).astype(float)/255); white=hx('#c4c8d3'); ph=ph/(white/white.mean())**.7
-yy,xx=np.mgrid[0:800,0:800]; hole=np.zeros((800,800),bool)
-for (cx,cy),t in(((226,460),.36),((500,470),-.36)): p,q=(xx-cx)*np.cos(t)+(yy-cy)*np.sin(t),(yy-cy)*np.cos(t)-(xx-cx)*np.sin(t); hole|=(p/88)**2+(q/70)**2<1
-near=gaussian_filter((~hole).astype(float),24)[...,None]; ph=np.where(hole[...,None],np.stack([gaussian_filter(np.where(hole,0,ph[...,c]),24) for c in range(3)],2)/np.maximum(near,1e-3),ph)
-broad=gaussian_filter(ph.mean(2),38); ph=ph/np.maximum(broad,1e-3)[...,None]; ph=1+(ph-1)*.78
-SAME=[((0.277,3.8),(223,458)),((-0.277,3.8),(502,470)),((0.178,3.765),(272,492)),((-0.178,3.765),(438,503)),((0.373,3.835),(176,436)),((-0.373,3.835),(556,440)),((0,3.585),(343,592)),((0.1,3.55),(296,607)),((-0.1,3.55),(394,607)),((0,3.42),(345,662)),((0,3.255),(345,714)),((0,3.03),(350,778)),((0.28,3.35),(225,682)),((-0.28,3.35),(492,682)),((0.66,3.54),(66,590)),((-0.76,3.59),(738,560)),((0.55,3.2),(130,740)),((-0.55,3.2),(700,740)),((0,4.24),(385,228)),((0.3,4.2),(240,245)),((-0.3,4.2),(525,245)),((0,3.98),(372,372)),((0.7,4.05),(84,372)),((-0.76,4.05),(694,392))]
-sel=(head>.02)&(x>3.2)&(nrm[...,0]>.05)&(ear<.6); warp=RBFInterpolator(np.array([a for a,_ in SAME]),np.array([b for _,b in SAME],float),kernel='thin_plate_spline',smoothing=.0005); q,m=warp(np.c_[z[sel],y[sel]]),warp(np.c_[-z[sel],y[sel]]); at=lambda P,q:map_coordinates(P,[q[:,1],q[:,0]],order=1,mode='nearest')
-face=np.zeros((N,N,3)); face[sel]=np.stack([at(ph[...,c],q) for c in range(3)],1); both=np.sqrt(at(broad,q)*at(broad,m)); both/=np.median(both); face[sel]*=np.clip(both,.45,1.2)[:,None]**.8
-inside=np.zeros((N,N)); inside[sel]=(q[:,0]>20)&(q[:,0]<780)&(q[:,1]>215)&(q[:,1]<790); face=np.clip(face,0,2.4)*hx('#5c595b').mean()*np.array([.99,.99,1.02]); g=face.mean(2,keepdims=True); face=(g+(face-g)*.95)*(1-.3*sm(y[...,None],3.88,4.18)); col=over(col,face,inside*sm(nrm[...,0],.24,.62)*sm(x,3.3,3.6)*(1-ear)*.94)
-# Her nose is dark, narrower at its foot, with a little pink in the middle.
-wide=.03+.085*sm(y,3.43,3.53); col=over(col,hx('#2b2422'),np.exp(-((z/wide)**4+((y-3.492)/.068)**4))*sm(x,4.0,4.1)*.8); col=over(col,hx('#6a4c49'),np.exp(-((z/.026)**2+((y-3.472)/.026)**2))*sm(x,4.0,4.1)*.6)
-# The pads under her paws.
-col=over(col,hx('#4b3d3c'),sm(-nrm[...,1],.75,.95)*sm(-y,-.06,.02))
-img=(np.clip(srgb(np.clip(col,0,1)),0,1)*255).round().astype(np.uint8); Image.fromarray(img).save(f'{OUT}/cat-coat.webp',quality=76,method=6); Image.fromarray(img).save(f'{OUT}/coat.png'); print('covered',on.mean().round(2),'mean',img[on].mean(0).round())
+# --- What the model has drawn on it: its lids, the light around its eyes, its muzzle and its mouth stay, and its stripes fade.
+t = np.log2(light / .33); t = np.where(t < -1.2, -.36 + (t + 1.2) * 1.05, np.where(t < .55, .3 * t, .165 + (t - .55) * .62)); on_face = head * sm(x, 3.02, 3.35) * (1 - ear); skin = skin * (1 + on_face * (2 ** t - 1))[..., None]
+more = on_face * (1 - good); g = np.random.default_rng(3).normal(size=(N, N)).astype(np.float32); g = gaussian_filter(g, (1.1, 1.6)) - gaussian_filter(g, 4); g /= g.std(); skin *= (2 ** (np.clip(np.log2(light) - soft(np.log2(light), 6), -.8, .8) * .9 * more) * (1 + np.clip(g, -2, 2) * .085 * more) * (1 + .3 * muzzle * sm(x, 3.6, 3.9) * (1 - ear)))[..., None]
+skin *= 1 + (muzzle * sm(x, 3.7, 3.95))[..., None] * rgb(.07, .015, -.05); skin *= rgb(.955, 1, 1.075) # her lips are a little warmer. And she is a little cooler, as in the light of her photos
+# Her nose is dark at its rim, and pink in the middle.
+nose = np.clip(soft(sm(x, 3.98, 4.04) * np.exp(-((az / .125) ** 6 + ((y - 3.6) / .095) ** 6)) * sm(1 - fur[..., 2] / np.maximum(fur[..., 0], .01), .42, .66) * sm(-light, -.42, -.3), 1.6), 0, 1); pink = np.exp(-((z / .05) ** 2 + ((y - 3.595) / .045) ** 2))[..., None]; skin = over(skin, np.clip(light / .17, .12, 1.6)[..., None] * (hx('#54403f') * (1 - pink) + hx('#a0706a') * pink), nose)
+# Her ears: bare skin and long hairs in front, short dark fur behind.
+bare = ear * sm(light, .12, .3) * sm(pale, .38, .58) * sm(nrm[..., 0], -.15, .2); skin = over(skin * (1 - (ear * (1 - bare))[..., None] * rgb(.38, .4, .38)), light[..., None] * .34 * (1 + (fur / light[..., None] - 1) * .34) * rgb(1.03, .96, 1), bare)
+# Her eyes. The page draws what lies between the lids (cat-draw.js), and this is for when they are too small to see.
+eye = np.zeros((N, N), np.float32)
+for k in (1, -1):
+    zone = ((z - k * .2875) / .175) ** 2 + ((y - 3.889) / .15) ** 2 < 1; iris, _ = label(binary_opening(zone & (x > 3.5) & on & (s[..., 1] > s[..., 0] * .9) & (s[..., 2] < s[..., 1] * .95) & (light > .08), iterations=2)); eye += binary_fill_holes(binary_dilation(iris == np.argmax(np.bincount(iris.ravel())[1:]) + 1, iterations=4))
+skin = over(skin, fur * rgb(.72, .88, .66), np.clip(gaussian_filter(eye, 1.3), 0, 1))
+img = Image.fromarray((np.clip(srgb(np.clip(skin, 0, 1)), 0, 1) * 255).round().astype(np.uint8)).resize((SIZE, SIZE), Image.LANCZOS); img.save(f'{OUT}/cat-coat.webp', quality=82, method=6); img.save(f'{OUT}/coat.png'); print('covered', on.mean().round(2), 'mean', np.asarray(img).mean((0, 1)).round(), os.path.getsize(f'{OUT}/cat-coat.webp'), 'bytes')
