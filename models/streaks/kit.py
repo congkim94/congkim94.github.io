@@ -106,9 +106,9 @@ def bounds():
                 for i in range(3): lo[i]=min(lo[i],p[i]); hi[i]=max(hi[i],p[i])
             e.to_mesh_clear()
     return lo,hi
-def shoot(name,key=1,pad=1.03,rim=1,box=None):
+def shoot(name,key=1,pad=1.03,rim=1):
     """seen from +z; key light above left, a warm rim from behind"""
-    lo,hi=box or bounds(); c=(lo+hi)/2; w,h=(hi.x-lo.x)*pad,(hi.y-lo.y)*pad; R=max(w,h)
+    lo,hi=bounds(); c=(lo+hi)/2; w,h=(hi.x-lo.x)*pad,(hi.y-lo.y)*pad; R=max(w,h)
     s=bpy.context.scene; cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); bpy.context.collection.objects.link(co); s.camera=co
     cam.type='ORTHO'; cam.ortho_scale=R; co.location=(c.x,c.y,hi.z+R*3); cam.clip_end=R*20
     s.render.resolution_x=max(8,round(PX*w/R)); s.render.resolution_y=max(8,round(PX*h/R))
