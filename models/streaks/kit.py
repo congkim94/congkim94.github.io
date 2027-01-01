@@ -5,6 +5,7 @@ OUT=os.environ.get("OUT","/tmp/out"); PX=int(os.environ.get("PX","420")); SPP=in
 LIE=[float(a) for a in os.environ.get("LIE","").split(",") if a]
 FLIP=bool(os.environ.get("FLIP")); LIGHT=float(os.environ.get("LIGHT","1")) # the other shoe of a pair, and how much light there is
 TILT=.55 # how much the floor of the page is foreshortened, see floor.js
+QUICK=bool(os.environ.get("QUICK")) # only the thing itself, without its shadow, for what is seen for a moment
 def start():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.device='CPU'
@@ -174,6 +175,8 @@ def floor_shots(name,key,rim,R,root,q,mid=None):
         floor.hide_render=True # it doesn't count as part of the thing
         root.rotation_quaternion=Matrix.Rotation(math.radians(-turn),4,'Z').to_quaternion()@q; root.location=(0,0,0); lo,hi=bounds(); c=(lo+hi)/2; root.location=(-mid[0],-mid[1],0) if mid else (-c.x,-c.y,-lo.z)
         co.location=(0,-math.cos(up)*R*9,math.sin(up)*R*9); co.rotation_euler=(math.pi/2-up,0,0); shots=[]
+        if QUICK:
+            floor.hide_render=True; s.cycles.samples=SPP; s.render.filepath=f"{OUT}/{name}_{turn:g}.png"; bpy.ops.render.render(write_still=True); print("DONE",name,turn); continue
         for has in(True,False):
             floor.hide_render=not has; s.cycles.samples=SPP if has else max(SPP//3,16); s.render.filepath=f"{OUT}/_{name}.png"; bpy.ops.render.render(write_still=True); shots.append(np.array(Image.open(s.render.filepath).convert('RGBA')).astype(float)/255)
         both,own=shots; a=own[...,3:]; seen=np.where(a>.004,both[...,:3]*both[...,3:]/np.maximum(a,.004),0); shade=1-(1-both[...,3])/np.maximum(1-a[...,0],1e-3); shade[a[...,0]>.98]=np.nan

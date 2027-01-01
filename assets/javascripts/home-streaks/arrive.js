@@ -1,9 +1,9 @@
 // How a thing comes out of a tear, and gets to a free place on the floor. From the other side of the tear down to the floor it falls
 // freely, as whatever steers it on its way can be seen: it looks as if something pulled at it. So all of that is found out
 // before it comes: where there is room for it, how it has to be turned to get through, and how fast it has to be to come down there.
-import { nearness } from "./floor.js?v=3";
-import { closest, ways } from "./lies.js?v=2";
-import { SLOWS, pass } from "./through.js?v=3";
+import { nearness } from "./floor.js?v=4";
+import { closest, ways } from "./lies.js?v=3";
+import { SLOWS, pass } from "./through.js?v=4";
 
 export const SLIMMEST = 12; // px. A tear has to be longer than twice that, or nothing gets through
 const COMES = [140, 230]; // px/s that a thing has already when it comes
@@ -13,12 +13,13 @@ const ASIDE = 220, STEEP = 150; // px/s that it goes to one side at most to get 
 const OUT = [90, 170]; // px that it gets away from a tear that runs up and down
 const HIGHER = 130; // px/s that what is thrown up still has when it is out
 const CALM = [0, 0.3, 0.6, 1]; // what is tried, from lively to calm, first turned the way it will land and then with its narrow side ahead
+const GIVES = 0.56; // what is soft is gathered in a tear: to so much of how wide it is
 const STEP = 1 / 120;
 
 const between = (low, high) => low + (high - low) * Math.random(), either = () => (Math.random() < 0.5 ? -1 : 1), some = (list) => list[Math.floor(Math.random() * list.length)];
 
 // How far a thing goes down from its middle there, turned like this, px.
-export const lowest = (thing, angle, back) => Math.max(...thing.circles.map(([x, y, r]) => x * Math.sin(angle) + y * Math.cos(angle) + r)) * nearness(back);
+export const lowest = (thing, angle, back) => Math.max(...thing.soles.map(([x, y, r]) => x * Math.sin(angle) + y * Math.cos(angle) + r)) * nearness(back);
 // How long it is until something is that much lower, on its way down, seconds. vy: how fast it is already, air: how much that holds it up. falls: px/s²
 export function lasting({ vy, air }, far, falls) {
 	let y = 0, t = 0;
@@ -49,13 +50,13 @@ const long = (thing, angle, way) => { const [behind, ahead] = reaches(thing, ang
 // down (lasts), and goes: where that is. null when it doesn't get through, and false while something else is in the way.
 export function arrive(thing, { door, hand, room, floor, around, spot = null }) {
 	const { lies, leans, isSoft, size, air, swings, seats, wild } = thing, { width, scale, falls } = room, isRound = thing.name === "ball";
-	const body = isSoft ? thing.circles : thing.outline, poses = lies ? ways(thing) : []; // what is soft gives way where it gets through
+	const gives = isSoft ? GIVES : 1, poses = lies ? ways(thing) : [];
 	for (const isOther of [false, true]) { // when there is no room for it on the lower side, it is thrown out on the upper one
 		const tear = door(SLIMMEST, width / 2, isOther);
 		if (!tear) return tear;
 		const { at: [atX, atY], n, along } = tear, isUp = n[1] < -0.25, steep = 1 - Math.abs(n[1]);
 		const narrow = Array.from({ length: 24 }, (_, k) => (k / 24) * Math.PI).reduce((best, angle) => (long(thing, angle, along) < long(thing, best, along) - 0.5 ? angle : best));
-		if (door((long(thing, leans ? 0 : narrow, along) / 2) * (leans ? Math.cos(swings) : isSoft ? 0.6 : 1), width / 2, isOther) === null) return null; // too large for it, whichever way it comes
+		if (door((long(thing, leans ? 0 : narrow, along) / 2) * (leans ? Math.cos(swings) : gives), width / 2, isOther) === null) return null; // too large for it, whichever way it comes
 		let isTaken = false, isLow = false;
 		for (const isNarrow of leans || isRound ? [false] : [false, true]) {
 			// Where there is room for it
@@ -85,22 +86,22 @@ export function arrive(thing, { door, hand, room, floor, around, spot = null }) 
 				}
 				const lands = closest([goes.angle], isNarrow ? first : goes.angle), lasts = lasting({ vy, air }, floor.line(to) - lowest(thing, lands, to) - from[1], falls);
 				if (isNarrow) {
-					spin = ((lands + tilts - angle) / lasts) * (1 + SLOWS * lasts) * (lies ? 1 - calm : 1); // what lies turns the rest of the way when it falls over
+					spin = ((lands + tilts - angle) / lasts) * (1 + SLOWS * lasts) * (lies && !isSoft ? 1 - calm : 1); // what is flat turns the rest of the way when it falls over
 					if (Math.abs(spin) > HASTY) return null;
 				} else angle = lands + tilts - spin * lasts * (1 - SLOWS * lasts);
 				const most = (ASIDE * (1 - calm * 0.85) + (STEEP + ASIDE * calm * 0.85) * steep) * scale; // straight down when there is hardly any room
 				vx = Math.min(Math.max(((goes.x - from[0]) / lasts) * (1 + (SLOWS / 2) * lasts), -most), most);
-				const big = nearness(back), passes = pass(body.map((one) => one.map((v) => v * big)), at, { angle, spin, yaw, yaws: leans ? 0 : -yaw / lasts, vx, vy, falls, air });
+				const big = nearness(back), passes = pass(thing.outline.map((one) => one.map((v) => v * big)), at, { angle, spin, yaw, yaws: leans ? 0 : -yaw / lasts, vx, vy, falls, air });
 				if (!passes) return null;
 				// What comes out lower than the foot of the wall is nearer.
-				const { to: [x, y], reach: [left, right, low] } = passes, foot = y + low + 3;
+				const { to: [x, y], reach: [left, right, low] } = passes, takes = passes.wide * gives, foot = y + low + 3;
 				if (foot > floor.line(0)) { isLow = true; return null; }
 				const moved = Math.abs(passes.from[0] - from[0]) + Math.abs(passes.from[1] - from[1]);
 				from = passes.from;
 				if (foot > floor.line(back)) { back = Math.max(floor.backAt(foot) - 0.02, 0); if (!leans) to = Math.min(to, back); else if (!isUp) { isLow = true; return null; } continue; }
-				if (passes.wide <= wide && moved < 4) return x - left > -4 && x + right < width + 4 ? { door: at, from, angle, spin, yaw, vx, vy, back, passes: passes.lasts, lasts, goes: { x: from[0] + vx * lasts * (1 - (SLOWS / 2) * lasts), back: to, angle: lands } } : null;
-				if (passes.wide > wide) {
-					wide = passes.wide + 4;
+				if (takes <= wide && moved < 4) return x - left > -4 && x + right < width + 4 ? { door: at, from, angle, spin, yaw, vx, vy, back, passes: passes.lasts, lasts, goes: { x: from[0] + vx * lasts * (1 - (SLOWS / 2) * lasts), back: to, angle: lands } } : null;
+				if (takes > wide) {
+					wide = takes + 4;
 					at = door(wide, width / 2, isOther);
 					if (!at) return at;
 				}

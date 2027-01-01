@@ -3,6 +3,7 @@
 const EDGE = 14; // px from the middle of a tear to the edge that things come out from behind
 const CLEAR = 6; // px past that edge until it is out
 const STEP = 1 / 60, LONGEST = 1.3; // seconds
+const NARROW = 0.84, SPREADS = 0.8, LOOSE = 0.5, FOLDS = 26; // how much of its length a tear lets cloth through, how soon that gets wider behind it, how much of that isn't gathered, and px that its folds are deep
 export const SLOWS = 0.18; // how much of its speed the air takes, in parts per second
 
 // What happens to it on its way through a tear (at, n and along, see door() in pull.js), when it comes like this: angle and yaw, how it is turned, and
@@ -35,6 +36,17 @@ export function pass(circles, { at, n, along }, { angle, spin, yaw, yaws, vx, vy
 	return null;
 }
 
+// Cloth is gathered where the tear is narrower than that, and spreads out again behind it. Gives where a point of it goes, and how far to the front, px.
+export function gathers({ rim, n, along }) {
+	const line = rim(), [from, to] = [line[0], line.at(-1)], middle = [0, 1].map((k) => (from[k] + to[k]) / 2), half = (Math.hypot(to[0] - from[0], to[1] - from[1]) / 2) * NARROW;
+	return (x, y) => {
+		const dx = x - middle[0], dy = y - middle[1], past = Math.max(dx * n[0] + dy * n[1], 0), aside = dx * along[0] + dy * along[1], most = half + past * SPREADS + (past / 90) ** 2 * 40, part = Math.abs(aside) / most;
+		if (part < LOOSE) return [x, y, 0];
+		const now = LOOSE + (1 - LOOSE) * Math.tanh((part - LOOSE) / (1 - LOOSE)), by = Math.sign(aside) * most * (now - part);
+		return [x + along[0] * by, y + along[1] * by, (1 - now / part) * FOLDS * Math.sin(aside / 8)];
+	};
+}
+
 // --- As much of it can be seen as is past the edge that it comes out from behind. There it is lost in the light, which falls over it as far as it
 // reaches.
 const FADES = [[8, 0.2], [6, 0.26], [4.2, 0.34], [2.8, 0.44], [1.4, 0.6], [0, 1]]; // px from the edge, and how much of what is left is gone up to there
@@ -51,8 +63,11 @@ export function draw({ paint, dots, thing, reach, light, turn, put }) {
 	desk.globalCompositeOperation = "source-over";
 	desk.globalAlpha = 1;
 	desk.clearRect(0, 0, desk.canvas.width, desk.canvas.height);
-	turn(desk, half, half);
-	put(desk, "picture");
+	if (thing.cloth) thing.cloth.draw(desk, dots, 1, true, 1, 0, null, [half - thing.x, half - thing.y]);
+	else {
+		turn(desk, half, half);
+		put(desk, "picture");
+	}
 	desk.setTransform(dots, 0, 0, dots, 0, 0);
 	const line = rim().map(([x, y]) => [x - thing.x + half, y - thing.y + half]), ends = [line[0], line.at(-1)].map(([x, y], k) => [x + along[0] * half * (k ? 3 : -3), y + along[1] * half * (k ? 3 : -3)]);
 	// All that is behind the edge, or no more than this far past it.

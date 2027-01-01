@@ -46,9 +46,14 @@ export function createFloor() {
 	const depth = (back) => (front - line(back)) / TILT, backOf = (deep) => clamp(backAt(front - deep * TILT), 0, 1);
 
 	// What a thing takes of the floor, as circles seen from right above. When it lies flat that is all of its picture, and
-	// when it stands it is its foot. sketch: its largest circles. deep: how far it goes back, px.
-	function ground({ sketch, lies, deep }, x, back, angle) {
+	// when it stands it is its foot. sketch: its largest circles. deep: how far it goes back, px. heaps: what clothes cover in the end, for each
+	// way they can come down, and gone: how far they have got from where they touched it, px.
+	function ground({ sketch, lies, deep, heaps, gone }, x, back, angle) {
 		const big = nearness(back), from = depth(back), c = Math.cos(angle) * big, s = Math.sin(angle) * big;
+		if (heaps) {
+			const { middle, feet } = heaps.reduce((best, one) => (Math.cos(one.angle - angle) > Math.cos(best.angle - angle) ? one : best));
+			return feet.map(([px, pz, r]) => [x + (middle + px - gone[0]) * big, from + (pz - gone[1]) * big, r * big]);
+		}
 		const at = sketch.map(([px, py, r]) => [px * c - py * s, px * s + py * c, r * big]);
 		if (lies) {
 			const low = Math.max(...at.map(([, y, r]) => y + r));
@@ -70,7 +75,7 @@ export function createFloor() {
 		let sum = 0;
 		for (const [fx, z, r] of feet) {
 			const at = fx + x;
-			let deep = Math.max(z + r - depth(1) - 14, 0);
+			let deep = Math.max(z + r - depth(1) - 14, r - z - 8, 0);
 			if (at + r > year.left && z - r < year.deep) deep = Math.max(deep, Math.min(at + r - year.left, year.deep - z + r));
 			for (const [tx, tz, tr] of taken) {
 				const dx = at - tx, dz = z - tz, near = r + tr + APART;

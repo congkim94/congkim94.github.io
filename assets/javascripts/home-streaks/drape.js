@@ -44,8 +44,20 @@ function createDesk() {
 	return { canvas, gl, size: gl.getUniformLocation(program, "size"), pictures: new Map() };
 }
 
+const KEEPS = 12; // pictures, those that were drawn last
+
 function show({ gl, pictures }, picture) {
-	if (pictures.has(picture)) return gl.bindTexture(gl.TEXTURE_2D, pictures.get(picture));
+	const old = pictures.get(picture);
+	if (old) {
+		pictures.delete(picture);
+		pictures.set(picture, old); // it is the last one now
+		return gl.bindTexture(gl.TEXTURE_2D, old);
+	}
+	if (pictures.size >= KEEPS) {
+		const [first, its] = pictures.entries().next().value;
+		gl.deleteTexture(its);
+		pictures.delete(first);
+	}
 	pictures.set(picture, gl.createTexture());
 	gl.bindTexture(gl.TEXTURE_2D, pictures.get(picture));
 	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);

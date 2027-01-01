@@ -1,7 +1,7 @@
 // The soft outside of a thing. In the middle of it is a body like all the others have, which falls, lies and is
 // pushed (things.js). Around that hangs a net of points that follows it, some of them closely and some hardly at
 // all, and gives way to whatever it touches. The picture is drawn on the net, with light on its folds.
-import { drape } from "./drape.js?v=1";
+import { drape } from "./drape.js?v=2";
 
 const TIMES = 6; // how often everything is put right in a step
 const DEEP = 16; // px, to the front and back
@@ -98,6 +98,13 @@ export function createCloth({ picture, width, height, middle, flip, size, cells:
 			for (const one of nodes) Object.assign(one, { rx: one.rx * much, ry: one.ry * much, x: x + (one.x - x) * much, y: y + (one.y - y) * much, px: x + (one.px - x) * much, py: y + (one.py - y) * much });
 			for (const one of links) one.long *= much;
 		},
+		// It is where its body is, except for how something holds it together there. gather: where a point goes then, x, y and z.
+		hold(pose, gather) {
+			for (const one of nodes) {
+				const [x, y, z] = gather(...goal(one, pose));
+				Object.assign(one, { px: one.x, py: one.y, pz: one.z, x, y, z });
+			}
+		},
 		// pose: where the body is, and how it is turned. others: the circles of everything else that is near
 		step(elapsed, pose, others, room, falls) {
 			age += elapsed;
@@ -136,16 +143,18 @@ export function createCloth({ picture, width, height, middle, flip, size, cells:
 		isAt: (x, y, near) => cells.some((cell) => { const xs = cell.map((one) => nodes[one].x), ys = cell.map((one) => nodes[one].y); return x > Math.min(...xs) - near && x < Math.max(...xs) + near && y > Math.min(...ys) - near && y < Math.max(...ys) + near; }),
 		isCalm: () => stirs < 0.07,
 		top: () => Math.min(...nodes.map((one) => one.y)),
-		// flat: how high it looks when it lies on the floor, which is at foot.
-		draw(on, dots, alpha, isNew, flat = 1, foot = 0) {
-			if (isNew || !box || drawnAt !== dots) {
+		// flat: how high it looks when it lies on the floor, which is at foot. bend: how far a point there has gone besides, px, see lies.js.
+		// at: where the panel begins on this canvas, px.
+		draw(on, dots, alpha, isNew, flat = 1, foot = 0, bend = null, at = [0, 0]) {
+			if (isNew || bend || !box || drawnAt !== dots) {
 				drawnAt = dots;
-				const xs = nodes.map((one) => one.x), ys = nodes.map((one) => one.y);
+				const all = !bend ? nodes : nodes.map((one) => { const [dx, dy] = bend(one.x, foot - (foot - one.y) * flat); return { ...one, x: one.x + dx, y: one.y + dy / flat }; });
+				const xs = all.map((one) => one.x), ys = all.map((one) => one.y);
 				box = [Math.floor(Math.min(...xs) - PAD), Math.floor(Math.min(...ys) - PAD)];
 				Object.assign(canvas, { width: Math.ceil((Math.max(...xs) + PAD - box[0]) * dots), height: Math.ceil((Math.max(...ys) + PAD - box[1]) * dots) });
-				drape({ nodes, cells, picture, onto: canvas, left: box[0], top: box[1], dots });
+				drape({ nodes: all, cells, picture, onto: canvas, left: box[0], top: box[1], dots });
 			}
-			on.setTransform(1, 0, 0, flat, 0, foot * (1 - flat) * dots);
+			on.setTransform(1, 0, 0, flat, at[0] * dots, (foot * (1 - flat) + at[1]) * dots);
 			on.globalAlpha = alpha;
 			Object.assign(on, { shadowColor: "rgba(0, 0, 0, 0.34)", shadowBlur: 9 * dots, shadowOffsetY: 4 * dots });
 			on.drawImage(canvas, box[0] * dots, box[1] * dots);

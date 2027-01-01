@@ -5,9 +5,10 @@ They are drawn after the real products, and no product photo is in them. The sti
 
 1. `uv venv -p python3.11 blender && uv pip install -p blender/bin/python bpy==4.5.14 pillow numpy scipy`
 2. In this folder: `OUT=<folder> PX=330 SPP=64 <python> macbook.py`. `PX` is the longer side: ball 100, passport 160,
-   pixel 180, cap 270, manta 260, boot 280, roller 280, macbook 420, tabi 320, sony 340, shirt 480, bomber 560, aer 350, suitcase 420, racket 620, bike 860.
+   pixel 180, cap 270, manta 260, boot 280, roller 280, macbook 420, tabi 320, sony 340, shirt 480, aer 350, suitcase 420, racket 620, bike 860.
+   The jacket, the pants and the blazer are made in another way, see below.
 3. `<python> shapes.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks/shapes.js` makes the
-   pictures for the page and the circles they bump into each other with. It needs all of them.
+   pictures for the page and the circles they bump into each other with. It needs all of them, or else the names of those that are new.
 
 On the page they have the sizes of the real things next to each other, and next to the cat: 3.2 px to a centimeter (`THINGS` in `things.js` has how long
 each of them is, and `floor.js` the scale). Where there is less room all of them get smaller, so that the bike still fits. It leans at the wall.
@@ -29,10 +30,32 @@ What is flat falls over and lies there. The floor is seen from above, so those h
    | passport | 108 | | 10,-24,40 |
    | pixel | 120 | .8 | 35,-50,80 |
 
-2. The bomber is cloth, so it crumples. `bomber_drop.py` makes it anew with a back, sleeves and a hood and lets it fall, and `bomber_lies.py`
-   draws what becomes of that, 600 px large, and half of that while it falls: both say how, at their top. It needs `scikit-image` and `pymeshlab` as well.
-3. `<python> lying.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks/lying.js` puts all of them into one picture,
+2. `<python> lying.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks` puts all of them into one picture,
    and writes down where they are in it.
+
+### Clothes
+
+The jacket (`bomber`), the pants, the blazer and the shirt are cloth, and do what cloth does: they hang, fall, crumple and topple over. That is worked out
+here, and the page shows it:
+
+- `clothes.py` has the shape of each, how stiff it is, and which moments there are pictures of.
+- `clothes_drop.py` makes a net of that, lets it hang, and lets it fall to the floor.
+- `clothes_lies.py` draws it then: the cloth, the seams and what is sewn on. The front of the shirt is from `shirt.py`.
+- `clothes_moves.py` finds out where each bit of it goes from one picture to the next. The page bends each picture into the next one with that, so that a few
+  of them are enough for it to move smoothly.
+
+`bash clothes_all.sh <python> <what> <folder> <name:yaw,lean,roll> …` does all of that, and puts the pictures into `<folder>/all`. It takes about ten minutes, and
+needs `scikit-image` and `pymeshlab` as well. For the shirt, first run `FLAT=1 PX=1200 SPP=48 OUT=<folder> <python> shirt.py`. These are the ways they fall:
+
+| | |
+| --- | --- |
+| bomber | ja:0,-10,-8 jb:0,-12,20 jc:0,-14,-28 |
+| pants | pa:0,-10,-6 pb:0,-14,24 pc:12,-8,-30 |
+| blazer | ba:0,-10,8 bb:8,-14,-22 bc:-6,-16,15 |
+| shirt | sa:0,-12,-7 sb:0,-16,20 sc:0,-10,-34 |
+
+Then put all of them into one folder for `lying.py`. When only clothes are in there, it makes only theirs: a picture for each (`lying-….webp`), and `clothes.js`.
+The page fetches those once the first thing has come out of a tear.
 
 ## The cat
 
