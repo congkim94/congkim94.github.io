@@ -10,7 +10,7 @@ import { IN, above, isSame, kindOf, stop } from "./beds.js?v=2";
 import { anyWay, come, falling } from "./comes.js?v=4";
 import { FALLS, STEP, createEngine, loadEngine } from "./engine.js?v=3";
 import { createGarments } from "./garments.js?v=9";
-import { loadModel, shape } from "./models.js?v=5";
+import { loadModel, shape } from "./models.js?v=6";
 import { createPaint } from "./paint.js?v=7";
 import { about, axes, between, dot, mixed, plus, spun, after, times, turned } from "./space.js?v=1";
 import { AHEAD, createView } from "./view.js?v=2";
@@ -18,7 +18,7 @@ import { AHEAD, createView } from "./view.js?v=2";
 const WIDE = 170, TALLEST = Math.max(...THINGS.filter(([name]) => !MADE[name].lies).map(([, long]) => long)) / 100; // the floor is as many cm wide, where there is less room for it than that, and things are smaller. And how high the tallest of them stands, m
 // How small things can be. How many dots there are to a px: at most, at least, and when it is tried whether that is quick enough. In how many ms a picture has to be drawn then, and how often it can try.
 const COMPUTER = { smallest: 0.5, dots: 2, least: 0.8, tried: 0.8, enough: 28, tries: 5 }, PHONE = { smallest: 0.42, dots: 3, least: 1.2, tried: 1.5, enough: 24, tries: 6 };
-const FINE = 480; // dots to a meter. A phone that has fewer can't show more than half the size of the pictures on the things, and needs a fourth of the memory for that
+const LARGE = 0.8; // of their size. On a phone where things are smaller than that, pictures in half the size are fine enough for them: that is a third to load, and a fourth of the memory
 const GOOD = 14, SOONEST = 10.5; // ms. A phone that needs less than that for it gets more dots, also while things move. And it never draws sooner than that after the picture before, as some would do it 120 times a second
 const WAITS = 0.12, LEAVES = 0.55; // seconds until it comes, while its light already gets dim, and until what has to go is gone
 const CARELESS = 0.55, ASIDE = 0.42; // how often something lands wherever it falls, and not where there is room for it. And m that it goes to one side for that, about
@@ -38,6 +38,7 @@ const REACH = 9; // px around a thing that still count as on it, for a finger
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high), smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); }, some = (low, high) => low + (high - low) * Math.random();
 const WARM = [1, 0.98, 0.95], list = ({ x, y, z }) => [x, y, z];
+const YELLOW = [177, 196, 45, 255]; // a ball in the middle of the room
 const SEEN = { much: 1, shade: 1, gives: [1, 1], lit: 0, far: 0, away: 3, came: 0, place: null, turn: null }, DOOR = edge({ n: [0, 1], at: [0, 0], rim: () => [[-1, 0], [1, 0]] }); // what paint.js wants to know of each
 
 // The same as for createThings() in things.js. isPhone: a phone or a tablet. null when this one can't do it.
@@ -52,9 +53,9 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 
 	// --- What is there to fall. The ball comes first, and the rest one after the other, so that the page stays quick.
 	async function get(name) {
-		const isCloth = garments.isCloth(name), { picture, points, uv, index, through, ...model } = isCloth ? { picture: await garments.load(name) } : await loadModel(name);
+		const isCloth = garments.isCloth(name), isSmall = isPhone && Boolean(room) && room.scale < LARGE, { picture, points, uv, index, through, ...model } = isCloth ? { picture: await garments.load(name, isSmall) } : await loadModel(name, isSmall);
 		if (signal?.aborted) return;
-		paint.looks({ name, picture, many: isCloth ? 2 : 4, isSmall: isPhone && Boolean(view) && view.px * finest() < FINE });
+		paint.looks({ name, picture, many: isCloth ? 2 : 4 });
 		picture.close(); // the graphics chip has it now
 		if (!isCloth) models[name] = { model, net: { name, points, uv, index, through, parts: null } };
 	}
@@ -74,7 +75,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	const load = () => (loads ||= Promise.all([get("ball"), paint.load(), !isPhone && loadEngine()]).then(async () => {
 		if (signal?.aborted) return;
 		measure();
-		if (view && !isQuick()) throw new Error("too slow");
+		if (view && (!isQuick() || (isPhone && !isRight()))) throw new Error("too slow, or not right");
 		await loadEngine();
 		if (signal?.aborted) return;
 		engine = createEngine();
@@ -151,6 +152,15 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		const least = rehearse(some, its.tries, isPhone ? 0 : its.enough);
 		if (isPhone) best = sharp = clamp((its.tried * Math.sqrt(GOOD / least)) / finest(), 0, 1);
 		return least < its.enough;
+	}
+	// Does it draw what it is told to? There are more chips in phones than anyone can try. A large ball has to be yellow then, and next to it there is nothing.
+	function isRight() {
+		const { model, net } = models.ball, at = [0, 0.3, -0.3], [x, y, big] = view.sees(at), turn = axes([0, 0, 0, 1]), size = model.reach * 3;
+		const seen = (x) => { const all = paint.finish(x / view.width, y / view.height, 16); return [0, 1, 2, 3].map((k) => all.reduce((sum, one, n) => (n % 4 === k ? sum + one : sum), 0) / 256); };
+		paint.draw({ view, some: [{ ...SEEN, net, turn, place: [...turn.map((one) => one * size), ...at] }], hasMoved: true, spots: [], glow: [0, 0, 0, 0] });
+		const isThere = seen(x).every((one, k) => Math.abs(one - YELLOW[k]) < 40) && seen(x + size * big * 2).every((one) => one < 20);
+		draw();
+		return isThere;
 	}
 
 	// --- Where things are.

@@ -1,7 +1,7 @@
 // What is seen of a garment. The net that moves (weave.js) has few points, so that it is quick. Drawn like that it would look like folded paper. So each of its triangles is cut in four
 // here, and each of those again, and all of it gets round on the way, as Charles Loop found out. On a phone they are smaller, and cut once less. Its edges get as thick as its cloth, and what is sewn on rides on top: a lapel, a pocket, a button.
 // models/streaks/clothes_solid.py makes the files, puts what is sewn on there, and cuts the net in the same way for that. In meters: x to the side, y up, z to the front.
-import { fetched, unfold } from "./models.js?v=5";
+import { fetched, unfold } from "./models.js?v=6";
 
 const ROWS = [0.25, 0.5, 0.75, 1].map((part) => [Math.cos(part * Math.PI), Math.sin(part * Math.PI)]); // the edge of the cloth is half a circle, from its outside to its inside
 const RINGS = [3, 5]; // so many points away from its edge its inside is where its outside is, cut once and twice: it is only seen through an opening, and would stand out behind a fold
@@ -69,8 +69,8 @@ function rims({ of, index }) {
 
 // What is in the files of a garment. Its net: how it hangs, and the ways that it lies when somebody laid it down (lies). flies: how it may be turned when it comes down, and how fast that changes. some: a few of its
 // points, which stand out the most. thick: how thick its cloth is. tone and inside: how bright its color can be, and the color of its lining. And what is sewn on (sewn): see createDress()
-export async function loadDress(name) {
-	const [file, picture] = await fetched(name), { head, take } = unfold(file), { points, corners, triangles, lies, step, off, sewn: [many, its] } = head;
+export async function loadDress(name, isSmall) {
+	const [file, picture] = await fetched(name, isSmall), { head, take } = unfold(file), { points, corners, triangles, lies, step, off, sewn: [many, its] } = head;
 	const meters = (rows, big) => Float64Array.from(new Int16Array(rows.buffer), (one) => one * big), shape = () => meters(take(points, 3), step);
 	const hang = shape(), all = Array.from({ length: lies }, shape), more = take(corners - points, 1), of = Uint16Array.from({ length: corners }, (_, k) => (k < points ? k : more[k - points])), uv = take(corners, 2), index = take(triangles * 3, 1);
 	const rows = take(many, 12), column = (from, count, big) => Float32Array.from({ length: many * count }, (_, k) => { const one = rows[Math.floor(k / count) * 12 + from + (k % count)]; return (one > 32767 && from > 2 ? one - 65536 : one) * big; });

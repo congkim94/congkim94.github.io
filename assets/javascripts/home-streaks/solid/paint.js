@@ -240,7 +240,7 @@ export function createPaint(canvas, { light, dark, back }) {
 		attach();
 		return made;
 	}
-	const onto = (one, level = 0) => frame(() => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, one, level));
+	const onto = (one) => frame(() => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, one, 0));
 	function look(unit_, kind, one) { gl.activeTexture(gl.TEXTURE0 + unit_); gl.bindTexture(kind, one); }
 	function rectangle() { gl.bindVertexArray(square); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
 
@@ -371,17 +371,16 @@ export function createPaint(canvas, { light, dark, back }) {
 	const buffer = (kind, data, how = gl.STATIC_DRAW) => { const made = gl.createBuffer(); gl.bindBuffer(kind, made); gl.bufferData(kind, data, how); return made; };
 	const point = (at, size, kind, isPart = false) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, kind, isPart, 0, 0); };
 	// The pictures of what a thing looks like, or its cloth, with smaller ones of them for when it is further away. They are only handed over once, and stay there.
-	// Those of a thing are four in one, and those of a cloth two. They are cut apart here, as Firefox can't do that right when it hands them over. isSmall: they are kept in half the size.
-	function looks({ name, picture: one, many = 4, isSmall = false }) {
+	// Those of a thing are four in one, and those of a cloth two. They are cut apart here, as Firefox can't do that right when it hands them over.
+	function looks({ name, picture: one, many = 4 }) {
 		if (kept.has(name)) return;
-		const made = gl.createTexture(), kind = gl.TEXTURE_2D_ARRAY, part = isSmall ? 4 : 2, wide = one.width / part, high = (one.height / many / part) * 4, whole = gl.createTexture();
+		const made = gl.createTexture(), kind = gl.TEXTURE_2D_ARRAY, wide = one.width / 2, high = (one.height / many) * 2, whole = gl.createTexture();
 		kept.set(name, made);
 		look(0, kind, made);
 		gl.texStorage3D(kind, Math.log2(Math.max(wide, high)) + 1, gl.RGBA8, wide, high, many);
 		look(7, gl.TEXTURE_2D, whole);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, one);
-		if (isSmall) gl.generateMipmap(gl.TEXTURE_2D);
-		const from = onto(whole, isSmall ? 1 : 0);
+		const from = onto(whole);
 		look(0, kind, made);
 		for (let k = 0; k < many; k++) gl.copyTexSubImage3D(kind, 0, 0, 0, k, (k % 2) * wide, (k >> 1) * high, wide, high);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);

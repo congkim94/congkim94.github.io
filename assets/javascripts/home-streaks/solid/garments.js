@@ -271,8 +271,8 @@ export function createGarments({ isFine = true } = {}) {
 		which: (name) => Object.keys(LIKE).indexOf(name), // there is one of each
 		has: (name) => Boolean(all[name]),
 		// Gives its pictures, for paint.js
-		async load(name) {
-			const { picture, ...data } = await loadDress(name), dress = createDress(data, isFine);
+		async load(name, isSmall) {
+			const { picture, ...data } = await loadDress(name, isSmall), dress = createDress(data, isFine);
 			await new Promise((done) => setTimeout(done, 30));
 			all[name] = { data, dress, held: threads({ ...data, flat: data.lies[0], stands: dress.stands }, LIKE[name]), hangs: shaped(data.hang), lies: data.lies.map(shaped), thick: data.lies.map((at) => layers(at).thick), wide: across(data.hang) };
 			if (Object.keys(all).length < 3) await rehearse(name);

@@ -67,15 +67,15 @@ export function shape(points) {
 	return { sides: Float32Array.from(all.flat()), open: all.length * 4, middle, far: Math.max(...points.map((one) => Math.hypot(...plus(one, middle, -1)))), slim: Math.min(...all.map(([x, y, z]) => { const along = points.map((one) => dot([x, y, z], one)); return Math.max(...along) - Math.min(...along); })) };
 }
 
-// Both files of a thing, or of a garment (dress.js): what it is, and its pictures
-export const fetched = (name) => {
-	const get = (kind) => fetch(`${AT}${name}.${kind}?v=${NEW}`).then((answer) => (answer.ok ? answer : Promise.reject(new Error(name))));
+// Both files of a thing, or of a garment (dress.js): what it is, and its pictures. isSmall: these in half the size (models/streaks/small.py)
+export const fetched = (name, isSmall = false) => {
+	const get = (kind, which = "") => fetch(`${AT}${name}${which}.${kind}?v=${NEW}`).then((answer) => (answer.ok ? answer : Promise.reject(new Error(name))));
 	return Promise.all([
 		get("bin").then((answer) => new Response(answer.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()),
-		get("webp").then((answer) => answer.blob()).then((blob) => createImageBitmap(blob)),
+		get("webp", isSmall ? "-small" : "").then((answer) => answer.blob()).then((blob) => createImageBitmap(blob)),
 	]);
 };
-export async function loadModel(name) {
-	const [file, picture] = await fetched(name);
+export async function loadModel(name, isSmall) {
+	const [file, picture] = await fetched(name, isSmall);
 	return { name, ...unpack(file), picture }; // four pictures in one
 }

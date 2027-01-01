@@ -56,15 +56,17 @@ and `pymeshlab` as well (and `apt install libopengl0` on a server). `QUICK=1` is
 
 `clothes_net.py`, `clothes_limbs.py` (where the sleeves and the legs are) and `rounds.py` (the circles for when it bumps into something) are what they share. When a file changes, raise `NEW` in `fabric.js`.
 
-### Solid ones, for computers
+### Solid ones
 
-On a computer the things aren't pictures. They are drawn live, stand in a room, and lean on each other (`solid/` in `home-streaks`). `solid.py` makes a light
+On a computer, and on a phone that can do it, the things aren't pictures. They are drawn live, stand in a room, and lean on each other (`solid/` in `home-streaks`). `solid.py` makes a light
 model out of each of the detailed ones: a net of a few thousand triangles, four pictures of its surface in one (its color, which way each place of it faces,
 how rough it is and how much of a metal, and its varnish, holes and fuzz), and up to twelve simple shapes without dents that it bumps into others with.
 
 1. `uv pip install -p <python> coacd xatlas`
 2. `OUT=<folder> <python> solid.py macbook`, and so on for each. It takes between 5 and 100 seconds
-3. Put `solid-….bin` and `solid-….webp` into `assets/images/streaks`, and raise `NEW` in `solid/models.js`
+3. Put `solid-….bin` and `solid-….webp` into `assets/images/streaks`
+4. `<python> small.py assets/images/streaks` makes the pictures in half the size, for phones
+5. Raise `NEW` in `solid/models.js`
 
 The clothes are live cloth there, from when they are out of the tear on (`solid/weave.js`). So nothing is worked out of how they fall. `clothes_solid.py` makes these from the
 same shape and the same cloth as above, and `clothes_all.sh` runs it at the end:
