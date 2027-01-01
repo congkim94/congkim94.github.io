@@ -2,7 +2,7 @@
 // over in the air, comes down and lies there was worked out before (models/streaks/clothes_fall.py). A few moments of that are in
 // its file, and between those each point goes on along a smooth way. In the hand it hangs, and swings (cloth.js).
 // On the floor everything is seen from above, and clothes are on their way there, too. In meters: x to the side, y up, z to the front.
-import { RISES, TILT } from "./floor.js?v=5";
+import { RISES, TILT } from "./floor.js?v=6";
 
 const NAMES = ["pants", "bomber", "shirt", "blazer"];
 const EASES = 0.24; // seconds that it takes to get from how it lies to how it hangs in the hand, and back

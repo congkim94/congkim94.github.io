@@ -3,14 +3,14 @@
 // there is no more room, the ones that have been there longest go. They are pictures (models/streaks) that the graphics chip
 // draws (stage.js), and circles when they bump into each other.
 import { shapes } from "./shapes.js?v=12";
-import { after, back as backTo, closest, createLies, nearest, smooth } from "./lies.js?v=5";
-import { createClothes } from "./clothes.js?v=3";
+import { after, back as backTo, closest, createLies, nearest, smooth } from "./lies.js?v=6";
+import { createClothes } from "./clothes.js?v=4";
 import { createCloth } from "./cloth.js?v=11";
 import { createStage } from "./stage.js?v=1";
 import { cover } from "./dots.js?v=1";
-import { CM, RISES, TILT, createFloor, seats } from "./floor.js?v=5";
+import { CM, RISES, TILT, createFloor, seats } from "./floor.js?v=6";
 import { SLOWS, edge, gathers } from "./through.js?v=5";
-import { SLIDES, SLIMMEST, arrive, lasting, lowest, sideways } from "./arrive.js?v=6";
+import { SLIDES, SLIMMEST, arrive, lasting, lowest, sideways } from "./arrive.js?v=7";
 
 // How long the longer side of each really is, cm, and how much it jumps. So next to each other they have the sizes they have in a room. The first is
 // what the hint lets out. The last number is how much the air holds it up, for what is light.
@@ -53,7 +53,8 @@ const ROLLS = 0.9; // how much of its speed a ball loses on the floor, in parts 
 const UPRIGHT = 210, SWAYS = 17, NEXT = 0.6; // how soon what was hit stands upright again, how soon it stands still, and how far that can be from how its picture was drawn, radians
 const SIDES = 4; // px that they stay away from the sides
 const LEAVES = 0.55; // seconds
-const COVERED = 0.3, LAID = 0.55, CROWDED = 1; // so much of a thing that another one comes to lie on, and it goes, and more when someone puts that there. And so much of the floor that they take in all
+const THIN = 2.5, HIGHEST = 16, CARELESS = 0.55; // cm that something is thick at most, so that others can lie on it, px that it may lie above the floor then, and how often something does that without looking for a place of its own
+const COVERED = 0.3, LAID = 0.55, CROWDED = 1.3; // so much of a thing that another one comes to lie on, and it goes, and more when someone puts that there. And so much of the floor that they take in all
 const WAITS = 0.12; // seconds until it comes, while its light already gets dim
 const SHINES = 0.9; // for so many seconds after it came out the light of the tear can be seen on it
 const CLEAR = 0.3; // seconds after that until it can come to rest
@@ -287,14 +288,19 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 	// Where it is going to be, when it comes out of a tear, or else where it is. For clothes the angle is which of their ways to fall it is.
 	const goal = (thing) => (thing.plan?.isWhole ? thing.plan : { x: thing.x, back: thing.back, angle: thing.wears ? thing.fall : thing.angle });
 	const spot = (thing) => { const { x, back, angle } = goal(thing); return [x, back, angle]; };
-	const bears = (other, thing) => Boolean(other.wears) && !thing.wears && (Boolean(thing.lies) || thing.name === "ball"); // small things may lie on clothes
+	// What can lie on what: everything on clothes, and clothes and what is flat on what is flat and hard. Nothing lies on what stands. Only on what is down already, and
+	// not too high.
+	const isHard = (thing) => !thing.wears && thing.lies > 0 && MADE[thing.name].lies <= THIN;
+	const bears = (other, thing) => Boolean(other.laid) && other.over < HIGHEST * room.scale && (Boolean(other.wears) || (isHard(other) && (Boolean(thing.wears) || isHard(thing))));
 	const counts = (thing) => things.filter((other) => other !== thing && !other.leaving && hand?.thing !== other);
-	// What the others take of the floor, or will when they have come down, and what they hide of it. Those that came last are worth the most.
+	// What the others take of the floor, or will when they have come down, what they hide of it, and which of them it may lie on. Those that came last are worth the most.
 	function around(thing) {
-		const others = counts(thing);
+		const others = counts(thing), isTheBall = (other) => plays && other === theBall();
 		return {
-			others: others.flatMap((other, k) => floor.ground(other, ...spot(other)).map((one) => [...one, (bears(other, thing) ? 0.3 : 0.3 + (0.7 * (k + 1)) / others.length) * (other.wears && !thing.lies ? 1.7 : 1)])),
+			others: others.flatMap((other, k) => (bears(other, thing) && !isTheBall(other) ? [] : floor.ground(other, ...spot(other)).map((one) => [...one, 0.3 + (0.7 * (k + 1)) / others.length]))),
+			beds: others.filter((other) => bears(other, thing)).map((other) => ({ on: floor.ground(other, ...spot(other)), isHard: isHard(other) })),
 			veils: others.flatMap((other) => floor.veil(other, ...spot(other))),
+			shy: Math.random() < CARELESS ? 0.04 : 0.45, // it lies where it falls, or rather finds a place of its own
 		};
 	}
 	// What it would cover for the most part makes room for it. And when it gets crowded, the ones that came first go.
@@ -323,7 +329,7 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 		const { vx } = thing, isRound = thing.name === "ball", isLow = floor.line(thing.back) - thing.y - thing.low < LIFTED + 6;
 		if (thing.wears) thing.vy = Math.max(thing.vy, -Math.sqrt(2 * room.falls * Math.max(thing.y - 4, 0))); // no higher than the panel
 		const about = lasting(thing, floor.line(0.5) - thing.y - lowest(thing, thing.angle, floor.near(0.5)), room.falls), x = thing.x + vx * about * 0.95, ends = thing.angle + thing.spin * about;
-		const how = { roams: isLow ? 60 : 24, at: isLow ? thing.back : null, stays: isLow, ...around(thing) };
+		const how = { roams: isLow ? 60 : 24, at: isLow ? thing.back : null, stays: isLow, ...around(thing), shy: 0 };
 		if (thing.wears) { // however hard it is thrown, it comes down in the panel
 			const falls = clothes.falls(thing.name), off = (which) => 1 - Math.cos(thing.angle + falls[which].turned[1]), fall = thing.wears.ways.reduce((best, which) => (off(which) < off(best) ? which : best));
 			const goes = floor.find(thing, { x, ways: [fall], ...how, roams: 120 }), lasts = Math.max(lasting(thing, floor.line(goes.back) - thing.wears.low(fall, floor.near(goes.back)) - thing.y, room.falls), 0.16);
@@ -543,7 +549,7 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 	// From the one furthest back to the one in front, where they come down: so none of them gets in front of another one on its way. What lies on something comes
 	// after that, and so does what stands in the middle of it. What is in the hand is over all.
 	function inOrder() {
-		const free = things.filter((one) => hand?.thing !== one).map((thing) => { const feet = floor.ground(thing, ...spot(thing)); return { thing, feet, deep: feet.reduce((sum, [, z]) => sum + z, 0) / feet.length, isFlat: Boolean(thing.lies), came: thing.came }; }).sort((a, b) => b.deep - a.deep), order = [], seen = new Set();
+		const free = things.filter((one) => hand?.thing !== one).map((thing) => { const feet = floor.ground(thing, ...spot(thing)); return { thing, feet, deep: feet.reduce((sum, [, z]) => sum + z, 0) / feet.length, isFlat: Boolean(thing.lies), late: thing.laid || 1e6 + thing.came }; }).sort((a, b) => b.deep - a.deep), order = [], seen = new Set();
 		const isOver = (a, b) => {
 			let on = false, ahead = 0; // is the one on the other, and how much nearer is it where they are behind each other?
 			for (const [x, z, r] of a.feet) for (const [u, w, q] of b.feet) {
@@ -552,7 +558,7 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 				ahead += (w - z) * aside;
 				on ||= Math.hypot(x - u, z - w) < r + q - 5;
 			}
-			return on && a.isFlat !== b.isFlat ? b.isFlat : on && a.isFlat ? a.came > b.came : ahead > 0;
+			return on && a.isFlat !== b.isFlat ? b.isFlat : on && a.isFlat ? a.late > b.late : ahead > 0;
 		};
 		const visit = (one) => {
 			if (seen.has(one)) return;

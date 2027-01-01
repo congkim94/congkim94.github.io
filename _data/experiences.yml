@@ -9,7 +9,7 @@
   panel: plain
   control: none
   wears: pearl
-  script: /assets/javascripts/home-split-streaks.js?v=48
+  script: /assets/javascripts/home-split-streaks.js?v=49
   parts:
     - /assets/javascripts/home-streaks/scene.js?v=18
     - /assets/javascripts/home-streaks/pull.js?v=12
@@ -17,20 +17,20 @@
     - /assets/javascripts/home-streaks/ragged.js?v=2
     - /assets/javascripts/home-streaks/words.js?v=6
     - /assets/javascripts/home-streaks/dots.js?v=1
-    - /assets/javascripts/home-streaks/things.js?v=29
-    - /assets/javascripts/home-streaks/cat.js?v=15
+    - /assets/javascripts/home-streaks/things.js?v=30
+    - /assets/javascripts/home-streaks/cat.js?v=16
     - /assets/javascripts/home-streaks/cat-body.js?v=4
     - /assets/javascripts/home-streaks/cat-mind.js?v=5
     - /assets/javascripts/home-streaks/cat-draw.js?v=6
-    - /assets/javascripts/home-streaks/floor.js?v=5
+    - /assets/javascripts/home-streaks/floor.js?v=6
     - /assets/javascripts/home-streaks/through.js?v=5
-    - /assets/javascripts/home-streaks/arrive.js?v=6
-    - /assets/javascripts/home-streaks/lies.js?v=5
+    - /assets/javascripts/home-streaks/arrive.js?v=7
+    - /assets/javascripts/home-streaks/lies.js?v=6
     - /assets/javascripts/home-streaks/lying.js?v=4
     - /assets/javascripts/home-streaks/stage.js?v=1
     - /assets/javascripts/home-streaks/shapes.js?v=12
     - /assets/javascripts/home-streaks/cloth.js?v=11
-    - /assets/javascripts/home-streaks/clothes.js?v=3
+    - /assets/javascripts/home-streaks/clothes.js?v=4
 - id: flame
   name: Flame
   panel: flame

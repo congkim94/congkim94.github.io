@@ -9,6 +9,7 @@ const DEEP = [91.4, 137], ROOMY = 23000, WIDE = 170; // cm: it is 3 feet deep, a
 const FAR = 0.8; // how large a thing looks at the wall, when that is 3 feet away
 const FRONT = 7; // px from the front of the floor to the edge of the panel
 const APART = 5, EDGE = 5; // px between two things, and between them and the sides
+const OFF = 90; // px it would rather go to the side than lie on something hard without its middle on it
 const ROWS = 11, ACROSS = 13; // how many places it tries from front to back, and every how many px from side to side
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
@@ -101,24 +102,30 @@ export function createFloor() {
 		// Is this so far to the front that the year is in its way? And does what stands on these circles cover it?
 		isInFront: (back) => depth(back) < year.deep,
 		hidesYear: (feet) => feet.some(([x, z, r]) => x + r > year.left && z - r < year.deep),
-		// The best place for a thing: one that is free, as near to x as can be. What is tall goes to the back, where it
+		// The best place for a thing: one that is free, as near to x as can be, or on something that can bear it. What is tall goes to the back, where it
 		// hides nothing. When all is taken it is the place where what it covers is worth the least.
 		// ways: how it may be turned. others: what is there, as circles and what each is worth, and veils: what that hides. roams: how far from x it may go, px. at: how
 		// far back it is now, if it should stay near that. stays: when someone put it there, and it should hardly move. most: it can't go further back.
-		// What leans is always at the wall.
-		find(thing, { x, ways, others, veils, roams, at = null, stays = false, most = 1 }) {
+		// What leans is always at the wall. beds: what it may lie on, each as its circles (on), and whether that is hard, as then its middle has to be on it, or it would
+		// tip over the edge. shy: how much it would rather lie next to those.
+		find(thing, { x, ways, others, beds = [], shy = 0, veils, roams, at = null, stays = false, most = 1 }) {
 			let best = null;
 			for (const angle of ways) {
 				const c = Math.cos(angle), s = Math.sin(angle), ends = thing.sketch.map(([px, py, r]) => [px * s + py * c - r, px * s + py * c + r]), tall = Math.max(...ends.map((one) => one[1])) - Math.min(...ends.map((one) => one[0])), isLow = thing.lies || thing.feet || tall < 60;
 				for (let i = 0; i < (thing.leans ? 1 : ROWS); i++) {
-					const back = thing.leans ? 1 : clamp((i + Math.random() * 0.9) / ROWS, 0, most), feet = ground(thing, 0, back, angle), hides = veil(thing, 0, back, angle), its = thing.ends?.[angle].map((one) => one * near(back)), [left, right] = its || [Math.min(...feet.map(([fx, , r]) => fx - r)), Math.max(...feet.map(([fx, , r]) => fx + r))];
+					const back = thing.leans ? 1 : clamp((i + Math.random() * 0.9) / ROWS, 0, most), feet = ground(thing, 0, back, angle), hides = veil(thing, 0, back, angle), its = thing.ends?.[angle].map((one) => one * near(back)), [left, right] = its || [Math.min(...feet.map(([fx, , r]) => fx - r)), Math.max(...feet.map(([fx, , r]) => fx + r))], middle = [0, 1].map((k) => feet.reduce((sum, one) => sum + one[k], 0) / feet.length);
 					if (its && line(back) + its[2] > front + 3 && (best || i < ROWS - 1)) continue; // it would be cut off at the lower edge
 					if (stays && !thing.leans && Math.abs(back - at) > 0.32) continue;
 					const taste = at !== null ? Math.abs(back - at) * (stays ? 480 : 170) : (isLow ? back * 24 : (1 - back) * 70) + Math.random() * 24;
 					for (let dx = 0; dx <= roams; dx += ACROSS) for (const side of dx ? [1, -1] : [1]) {
 						const to = clamp(x + dx * side, EDGE - left, Math.max(width - EDGE - right, EDGE - left)), far_ = Math.abs(to - x) * (stays ? 2.4 : 0.4) + taste;
 						if (best && far_ >= best.cost) continue;
-						const over = covers(feet, to, others, best ? (best.cost - far_ - 120) / 5 : Infinity), cost = far_ + (over > 0 ? 120 + over * 5 : meets(feet, to, veils) * 0.8 + meets(hides, to, others) * 0.8);
+						const over = covers(feet, to, others, best ? (best.cost - far_ - 120) / 5 : Infinity);
+						let cost = far_ + (over > 0 ? 120 + over * 5 : meets(feet, to, veils) * 0.8 + meets(hides, to, others) * 0.8);
+						for (const { on, isHard } of beds) {
+							const much = best && cost >= best.cost ? 0 : meets(feet, to, on);
+							if (much > 4) cost += much * shy + (isHard && !on.some(([u, z, r]) => Math.hypot(to + middle[0] - u, middle[1] - z) < r) ? OFF : 0);
+						}
 						if (!best || cost < best.cost) best = { x: to, back, angle, isFree: over === 0, cost };
 					}
 				}
