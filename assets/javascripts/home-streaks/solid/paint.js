@@ -12,7 +12,6 @@ const BESIDE = 0.4; // m: what is further away than that is far
 const ROOM = 0.95, PAST = 0.5; // m: how high things can be in the shade of others, and how far the floor goes on behind the wall
 const TILE = 48, ROUGH = [0.07, 0.16, 0.28, 0.42, 0.6, 0.8, 1]; // what mirrors the lamps: px, and how rough it is in each of the pictures of that. One more is for what doesn't mirror
 const BRIGHTEST = 12; // more light than that isn't told apart
-const SMALLEST = 2 ** -24; // the smallest step between near and far for the graphics chip
 const NEARER = -0.008, OVER = -0.03; // m: how much nearer to the camera clothes are drawn than they are, and where that is over another garment
 const SLOW = /swiftshader|llvmpipe|softpipe|software|basic render/i; // what draws when there is no graphics chip
 // The lamps, as seen from in front of a thing: where they are, in times the size of a thing, how wide and high, how strong, and which of the three colors of the picture they are kept in.
@@ -144,23 +143,26 @@ in vec2 vAt; uniform vec4 uColor; uniform float uSoft; out vec4 color;
 ${NOISE}
 void main() { float a = pow(max(1.0 - dot(vAt, vAt), 0.0), uSoft) * uColor.a; a = max(a + (noise() - 0.5) / 255.0, 0.0); color = vec4(uColor.rgb * a, a); }`];
 
-// A thing. CLOTH: its points move, and all of it is of the same cloth, but for what is sewn on and shines. uUnder: how far its inside is under its outside at an edge, m.
+// A thing. CLOTH: its points move, and all of it is of the same cloth, but for what is sewn on and shines. uUnder: how far its inside is under its outside at an edge, m. uPush: how much further from
+// the camera it counts as than it is, m. That is worked out here, as not every chip does the same when it is asked to do that. And so that it is the same on all of them, no value is without a defined
+// result: nothing is divided by 0, and no way has a length of 0.
 const THING = (isCloth) => [`#version 300 es
 layout(location = 0) in vec3 aAt; layout(location = 1) in vec2 aUv; layout(location = 2) in vec3 aOut; layout(location = 3) in float aShines;
-uniform mat4x3 uPlace; uniform mat4 uView; uniform vec2 uSize; uniform float uUnder;
+uniform mat4x3 uPlace; uniform mat4 uView; uniform vec2 uSize; uniform float uUnder, uPush;
 out vec3 vAt, vOut; out vec2 vUv, vSeen; out float vShines;
 void main() {
 	vAt = uPlace * vec4(aAt, 1.0)${isCloth ? " - aOut * uUnder * min(aShines * 2.0, 1.0)" : ""}; vUv = aUv; vOut = aOut; vShines = max(aShines * 2.0 - 1.0, 0.0); // see dress.js
 	gl_Position = uView * vec4(vAt, 1.0);
-	vSeen = (gl_Position.xy / gl_Position.w * vec2(0.5, -0.5) + 0.5) * uSize;
+	vSeen = (gl_Position.xy / gl_Position.w * vec2(0.5, -0.5) + 0.5) * uSize;${isCloth ? `
+	gl_Position.z += ${((2 * FAR * NEAR) / (FAR - NEAR)).toFixed(6)} * uPush / (gl_Position.w + uPush);` : ""}
 }`, `#version 300 es
-precision highp float; precision highp sampler2DArray;
+precision highp float; precision highp sampler2D; precision highp sampler2DArray;
 in vec3 vAt, vOut; in vec2 vUv, vSeen; in float vShines; out vec4 color;
 uniform vec3 uEye; uniform float uMuch;
 uniform vec2 uGives; // how bright the main lamp is for it, and the others
 uniform vec4 uGlow; // where the light of a tear comes from, and how much of it
 uniform sampler2D uMirror;
-uniform sampler2DArray uLook; ${isCloth ? "uniform vec3 uTone, uInside; uniform float uRough, uFuzz, uWithin; // the last one: how much its inside looks like that" : "uniform mat3 uTurn;"}
+uniform sampler2DArray uLook; ${isCloth ? "uniform vec3 uTone, uInside; uniform float uRough, uFuzz, uWithin; uniform int uSide; // how much its inside looks like that, and 1 when that is what is drawn" : "uniform mat3 uTurn;"}
 ${NOISE} ${FOLD} ${OPEN} ${LIGHT} ${SHOWN}
 vec3 row(vec3 way, float k) { vec2 q = (folded(way) * ${TILE - 2}.0 + 1.0) / ${TILE}.0; vec3 c = texture(uMirror, vec2(q.x, (k + q.y) / ${ROUGH.length + 1}.0)).rgb; return c * c * ${BRIGHTEST}.0; }
 // What a lamp gives, in the three colors of their picture: the main one, and the warm and the cool ones at the sides
@@ -175,18 +177,18 @@ vec3 mirrored(vec3 way, float rough, vec2 open) {
 void main() {
 	vec3 to = normalize(uEye - vAt);
 	${isCloth ? `
-	vec3 cloth = texture(uLook, vec3(vUv, 0.0), -0.4).rgb, faces = texture(uLook, vec3(vUv, 1.0)).xyz * 2.0 - 1.0, n = normalize(vOut);
+	vec3 cloth = texture(uLook, vec3(vUv, 0.0), -0.4).rgb, faces = texture(uLook, vec3(vUv, 1.0)).xyz * 2.0 - 1.0, n = dot(vOut, vOut) > 1e-8 ? normalize(vOut) : to;
 	cloth *= cloth * uTone;
-	float within = gl_FrontFacing ? 0.0 : uWithin;
+	float within = uSide == 1 ? uWithin : 0.0;
 	// Which way the cloth faces there goes by how its picture lies on it (Christian Schüler).
 	vec3 x = dFdx(vAt), y = dFdy(vAt), a_ = cross(y, n), b_ = cross(n, x);
 	vec2 p = dFdx(vUv), q = dFdy(vUv);
 	vec3 right = a_ * p.x + b_ * q.x, below = a_ * p.y + b_ * q.y;
 	n = normalize((right * faces.x - below * faces.y) * inversesqrt(max(max(dot(right, right), dot(below, below)), 1e-20)) * (1.0 - within) + n * max(faces.z, 0.2));
 	cloth = mix(cloth, uInside, within);
-	if (!gl_FrontFacing && dot(n, to) < 0.0) n = -n;
+	if (uSide == 1 && dot(n, to) < 0.0) n = -n;
 	float deep = 1.0, rough = mix(uRough, 0.25, vShines), metal = 0.0, coat = 0.6 * vShines, seen = 1.0, fuzz = uFuzz * (1.0 - vShines), shine = mix(0.3, 1.0, vShines);` : `
-	vec3 cloth = pow(texture(uLook, vec3(vUv, 0.0), -0.4).rgb, vec3(2.2)), faces = texture(uLook, vec3(vUv, 1.0), 0.4).xyz * 2.0 - 1.0, n = normalize(uTurn * faces), like = texture(uLook, vec3(vUv, 2.0)).xyz;
+	vec3 cloth = pow(texture(uLook, vec3(vUv, 0.0), -0.4).rgb, vec3(2.2)), faces = texture(uLook, vec3(vUv, 1.0), 0.4).xyz * 2.0 - 1.0, n = dot(faces, faces) > 1e-8 ? normalize(uTurn * faces) : to, like = texture(uLook, vec3(vUv, 2.0)).xyz;
 	vec3 more = texture(uLook, vec3(vUv, 3.0)).xyz;
 	// What faces many ways within one dot doesn't glitter, it is only rougher.
 	float deep = like.x, rough = clamp(sqrt(like.y * like.y + (1.0 - min(length(faces), 1.0)) * 0.8), 0.07, 1.0), metal = like.z, coat = more.x, seen = more.y, fuzz = more.z, shine = 1.0;
@@ -222,7 +224,7 @@ export function createPaint(canvas, { light, dark, back }) {
 	if (!gl) return null;
 	if (SLOW.test(gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL || gl.RENDERER))) { giveBack(); return null; }
 	const { program, use, ready } = createPrograms(gl), colors = { uLight: rgb(light), uDark: rgb(dark) };
-	let programs = null, square = null, mirror = null, shades = null, frames = [], ground = [], sharpest = null, sees = null, spot = [0, 0, 1, 1], kept = new Map(), isReady = false;
+	let programs = null, square = null, mirror = null, shades = null, frames = [], ground = [], sharpest = null, sees = null, spot = [0, 0, 1, 1], kept = new Map(), isReady = false, half = 0;
 
 	function picture(wide, high, kind = gl.RGBA8, many = 1) {
 		const made = gl.createTexture();
@@ -302,14 +304,13 @@ export function createPaint(canvas, { light, dark, back }) {
 
 	// Of its triangles so many, from there on
 	const draw = ({ many }, [from, all] = [0, many]) => gl.drawElements(gl.TRIANGLES, all, gl.UNSIGNED_SHORT, from * 2);
-	// Clothes, so many m from the camera. What is right under them doesn't poke through, as they are drawn a little nearer than they are, and a little more where that is the garment under them.
+	// Clothes. What is right under them doesn't poke through, as they are drawn a little nearer than they are, and a little more where that is the garment under them.
 	// And folded cloth may have gone through itself: where its inside is only just in front of its outside, it looks like that, too. In the stencil each garment has two bits: 1 where its outside
 	// can be seen, and 2 where its inside can, or could but for something hard. mark: the first of them. isAgain: it is the second time, and known already what of it can be seen.
-	function drape({ parts, outside, inside, thick }, away, mark, isAgain) {
-		const { BACK, EQUAL, FRONT, NOTEQUAL } = gl, one = (FAR * NEAR) / (FAR - NEAR) / away ** 2 / SMALLEST, below = mark - 1;
+	function drape({ parts, outside, inside, thick }, mark, isAgain) {
+		const { BACK, EQUAL, FRONT, NOTEQUAL } = gl, below = mark - 1;
 		gl.enable(gl.CULL_FACE);
 		gl.enable(gl.STENCIL_TEST);
-		gl.enable(gl.POLYGON_OFFSET_FILL);
 		gl.stencilMask(mark * 3);
 		for (const [side, push, when, leaves, mask, within] of [
 			[BACK, NEARER, EQUAL, mark, below, 1], // its outside
@@ -321,23 +322,24 @@ export function createPaint(canvas, { light, dark, back }) {
 		]) {
 			if (push === OVER && !below) continue;
 			gl.stencilOp(gl.KEEP, leaves === mark * 2 && !isAgain ? gl.REPLACE : gl.KEEP, isAgain ? gl.KEEP : gl.REPLACE);
-			use(programs.CLOTH, { uWithin: within, uUnder: side === FRONT ? thick : 0 });
+			use(programs.CLOTH, { uWithin: within, uSide: side === FRONT ? 1 : 0, uUnder: side === FRONT ? thick : 0, uPush: push });
 			gl.cullFace(side);
-			gl.polygonOffset(0, push * one);
 			gl.stencilFunc(when, leaves, mask);
 			draw(parts, side === FRONT ? inside : outside);
 		}
 		gl.stencilMask(255);
-		for (const what of [gl.POLYGON_OFFSET_FILL, gl.STENCIL_TEST, gl.CULL_FACE]) gl.disable(what);
+		for (const what of [gl.STENCIL_TEST, gl.CULL_FACE]) gl.disable(what);
 	}
-	// What is in the way of the light now. some: all that throws a shadow. shade: how much of one, 0 to 1: then it only stands in the way of some of the light.
-	function cast(some) {
+	// What is in the way of the light now. some: all that throws a shadow. shade: how much of one, 0 to 1: then it only stands in the way of some of the light. isHalf: only every other picture is made
+	// anew, and the rest the next time. So a phone has half as much to do, and nobody can see that these are late.
+	function cast(some, isHalf) {
+		if (isHalf) half = 1 - half;
 		gl.disable(gl.BLEND);
 		gl.enable(gl.DEPTH_TEST);
 		gl.enable(gl.POLYGON_OFFSET_FILL);
 		gl.polygonOffset(1.5, 2);
 		gl.viewport(0, 0, SHADE, SHADE);
-		for (let k = 0; k < MANY; k++) {
+		for (let k = isHalf ? half : 0; k < MANY; k += isHalf ? 2 : 1) {
 			gl.bindFramebuffer(gl.FRAMEBUFFER, frames[k]);
 			gl.clear(gl.DEPTH_BUFFER_BIT);
 			use(programs.CAST, { uOne: sees.subarray(k * 12, k * 12 + 12) });
@@ -427,12 +429,12 @@ export function createPaint(canvas, { light, dark, back }) {
 		isReady: () => isReady && !gl.isContextLost(),
 		finish() { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }, // waits until all of it is drawn
 		// view: see view.js. some: all there is, from the one that is furthest away to the nearest. Each has its net, where it is (place, and turn, how it is turned),
-		// how much of it can be seen (much), how many came before it (came, for clothes), and how it is lit (gives, and lit, far and door as in stage.js). hasMoved: if not, the shadows are as they were.
+		// how much of it can be seen (much), how many came before it (came, for clothes), and how it is lit (gives, and lit, far and door as in stage.js). hasMoved: if not, the shadows are as they were, and isHalf: see cast().
 		// spots: light on the floor, each as where it is, how large, its color, how much, and how soon it gets less. glow: where a tear is, and how much light comes out of it
-		draw({ view, some, hasMoved, spots, glow }) {
+		draw({ view, some, hasMoved, isHalf = false, spots, glow }) {
 			some = some.filter(({ net }) => kept.has(net.name)); // after the graphics were away, some of them have to be loaded again
 			for (const { net } of some) if (!net.parts) put(net); else if (net.isNew) { move(net); net.isNew = false; }
-			if (hasMoved) cast(some.filter(({ shade }) => shade > 0));
+			if (hasMoved) cast(some.filter(({ shade }) => shade > 0), isHalf);
 			gl.viewport(0, 0, canvas.width, canvas.height);
 			gl.depthMask(true);
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
@@ -445,19 +447,19 @@ export function createPaint(canvas, { light, dark, back }) {
 			gl.enable(gl.DEPTH_TEST);
 			look(1, gl.TEXTURE_2D_ARRAY, shades);
 			look(2, gl.TEXTURE_2D, mirror);
-			const base = { ...colors, uSize: size, uView: view.matrix, uEye: view.eye, uShades: 1, uSees: sees, uFrom: FROM.flat(), uMirror: 2, uLook: 0, uGlow: glow };
+			const base = { ...colors, uSize: size, uView: view.matrix, uEye: view.eye, uShades: 1, uSees: sees, uFrom: FROM.flat(), uMirror: 2, uLook: 0, uGlow: glow, uWide: 1 };
 			for (const one of ["SOLID", "CLOTH"]) use(programs[one], base);
 			// First what hides all that is behind it, from the nearest on, and the clothes as they lie on each other. And then what one can see through, each over the ones further away.
 			const isClear = ({ much, door, net }) => much < 1 || Boolean(door) || net.through > 0, full = some.filter((one) => !isClear(one)), cloth = full.filter(({ net }) => net.isCloth).sort((a, b) => a.came - b.came);
 			let mark = 1;
 			for (const one of [...full.filter(({ net }) => !net.isCloth).reverse(), ...cloth, ...some.filter(isClear)]) {
-				const { net, place, turn, much, gives, away, lit = 0, far = 0, door = null } = one;
+				const { net, place, turn, much, gives, lit = 0, far = 0, door = null } = one;
 				if (much < 0.004) continue;
 				look(0, gl.TEXTURE_2D_ARRAY, kept.get(net.name));
 				gl.bindVertexArray(net.parts.all);
 				use(net.isCloth ? programs.CLOTH : programs.SOLID, { uPlace: place || STILL, uTurn: turn, uMuch: much, uGives: gives, uLit: [lit, far], uOpen: door ? 1 : 0, ...(door && { uDoor: [...door.n, ...door.at], uRim: door.rim, uWide: door.wide }), uTone: net.tone, uInside: net.lining, uRough: net.rough, uFuzz: net.fuzz });
 				if (net.isCloth && (mark > 64 || isClear(one))) { gl.clear(gl.STENCIL_BUFFER_BIT); mark = 1; }
-				const shape = (isAgain = false) => (net.isCloth ? drape(net, away, mark, isAgain) : draw(net.parts));
+				const shape = (isAgain = false) => (net.isCloth ? drape(net, mark, isAgain) : draw(net.parts));
 				if (much < 1 || door) { // only its front can be seen, and not what of itself is behind that
 					gl.colorMask(false, false, false, false);
 					shape();

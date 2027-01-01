@@ -1,10 +1,10 @@
 // What is seen of a garment. The net that moves (weave.js) has few points, so that it is quick. Drawn like that it would look like folded paper. So each of its triangles is cut in four
-// here, and each of those again, and all of it gets round on the way, as Charles Loop found out. Its edges get as thick as its cloth, and what is sewn on rides on top: a lapel, a pocket, a button.
+// here, and each of those again, and all of it gets round on the way, as Charles Loop found out. On a phone they are smaller, and cut once less. Its edges get as thick as its cloth, and what is sewn on rides on top: a lapel, a pocket, a button.
 // models/streaks/clothes_solid.py makes the files, puts what is sewn on there, and cuts the net in the same way for that. In meters: x to the side, y up, z to the front.
 import { fetched, unfold } from "./models.js?v=4";
 
 const ROWS = [0.25, 0.5, 0.75, 1].map((part) => [Math.cos(part * Math.PI), Math.sin(part * Math.PI)]); // the edge of the cloth is half a circle, from its outside to its inside
-const RINGS = 5; // so many points away from its edge its inside is where its outside is: it is only seen through an opening, and would stand out behind a fold
+const RINGS = [3, 5]; // so many points away from its edge its inside is where its outside is, cut once and twice: it is only seen through an opening, and would stand out behind a fold
 
 // One time finer. of: which point each corner of a triangle is. A point has more than one corner where the picture of the cloth is cut: first come the points themselves, and then the other corners.
 function finer({ points, of, index, uv }) {
@@ -78,42 +78,55 @@ export async function loadDress(name) {
 	return { ...head, hang, lies: all, of, uv, index, sewn, picture }; // two pictures in one
 }
 
-// net: see loadDress(). Of what is sewn on, each point is on a triangle of the finest net: which one that is (on), how much of its second and third corner counts there (much), and how far it is from there
-// (off, m): along its first side, across that, and up. ways: the way that it faces, in the same directions. shines: whether it is hard, and shines.
-export function createDress({ points, of, index, uv, thick, sewn: { on, much, off, ways, uv: itsUv, shines, index: its } }) {
-	const one = finer({ points, of, index, uv: Float32Array.from(uv, (each) => each / 65535) }), two = finer(one), { sides, edge } = rims(two), corners = two.of.length, many = on.length, first = corners + edge.length * ROWS.length, whole = first + many;
-	const at = new Float32Array(one.points * 3), turned = new Float32Array(one.points * 3), place = new Map(edge.map(({ at: k }, n) => [k, n]));
+// Of what is sewn on, each point is on a triangle of the net that is cut twice. Where it is on that, or on the one that this was cut out of: its three points, how much each counts, and the two that its first side goes along
+function sits({ of, index }, on, much, isFine) {
+	const trio = new Uint16Array(on.length * 3), parts = new Float64Array(on.length * 3), along = new Uint16Array(on.length * 2);
+	on.forEach((t, n) => {
+		const [a, b, c] = [0, 1, 2].map((k) => of[index[(isFine ? t : t >> 2) * 3 + k]]), v = much[n * 2], w = much[n * 2 + 1], u = 1 - v - w;
+		trio.set([a, b, c], n * 3);
+		const [its, side] = isFine ? [[u, v, w], [a, b]] : [[[u + (v + w) / 2, v / 2, w / 2], [a, b]], [[w / 2, u + (v + w) / 2, v / 2], [b, c]], [[v / 2, w / 2, u + (v + w) / 2], [c, a]], [[(u + w) / 2, (u + v) / 2, (v + w) / 2], [a, c]]][t & 3]; // the order in which finer() cuts them
+		parts.set(its, n * 3);
+		along.set(side, n * 2);
+	});
+	return { trio, parts, along };
+}
 
-	// What is drawn: what is sewn on and the edges, and then the cloth. And for the shadows the net that is only half as fine.
+// net: see loadDress(). Of what is sewn on, each point is on a triangle of the finest net: which one that is (on), how much of its second and third corner counts there (much), and how far it is from there
+// (off, m): along its first side, across that, and up. ways: the way that it faces, in the same directions. shines: whether it is hard, and shines. isFine: cut twice, and not only once.
+export function createDress({ points, of, index, uv, thick, sewn: { on, much, off, ways, uv: itsUv, shines, index: its } }, isFine = true) {
+	const net = { points, of, index, uv: Float32Array.from(uv, (each) => each / 65535) }, one = finer(net), two = isFine ? finer(one) : one, { sides, edge } = rims(two), corners = two.of.length, many = on.length, first = corners + edge.length * ROWS.length, whole = first + many;
+	const at = new Float32Array(one.points * 3), turned = new Float32Array(one.points * 3), place = new Map(edge.map(({ at: k }, n) => [k, n])), { trio, parts, along } = sits(two, on, much, isFine), rings = RINGS[isFine ? 1 : 0];
+
+	// What is drawn: what is sewn on and the edges, and then the cloth. And for the shadows the net that is cut once less.
 	const row = (n, k) => (n ? corners + (n - 1) * edge.length + place.get(k) : k), strips = sides.flatMap(([a, b]) => ROWS.flatMap((_, n) => [row(n, b), row(n, a), row(n + 1, a), row(n, b), row(n + 1, a), row(n + 1, b)]));
-	const casts = Array.from(one.index, (k) => one.of[k]), list = Uint16Array.from([...Array.from(its, (k) => k + first), ...strips, ...two.index, ...casts]), above = its.length + strips.length, cloth = above + two.index.length;
+	const less = isFine ? one : net, casts = Array.from(less.index, (k) => less.of[k]), list = Uint16Array.from([...Array.from(its, (k) => k + first), ...strips, ...two.index, ...casts]), above = its.length + strips.length, cloth = above + two.index.length;
 	const flat = new Uint16Array(whole * 2), gloss = new Uint8Array(whole);
 	for (let k = 0; k < corners * 2; k++) flat[k] = Math.round(two.uv[k] * 65535);
 	edge.forEach(({ at: k }, n) => ROWS.forEach((_, r) => flat.set([flat[k * 2], flat[k * 2 + 1]], (corners + r * edge.length + n) * 2)));
 	flat.set(itsUv, first * 2);
 	// Up to a half it is how near cloth is to its edge, and above that how much what is sewn on shines
 	const near = new Uint8Array(two.points);
-	for (const { at: k } of edge) near[two.of[k]] = RINGS;
-	for (let ring = RINGS; ring > 1; ring--) for (let t = 0; t < two.index.length; t += 3) {
+	for (const { at: k } of edge) near[two.of[k]] = rings;
+	for (let ring = rings; ring > 1; ring--) for (let t = 0; t < two.index.length; t += 3) {
 		const a = two.of[two.index[t]], b = two.of[two.index[t + 1]], c = two.of[two.index[t + 2]];
 		if (near[a] === ring || near[b] === ring || near[c] === ring) { near[a] ||= ring - 1; near[b] ||= ring - 1; near[c] ||= ring - 1; }
 	}
-	for (let k = 0; k < corners; k++) gloss[k] = (near[two.of[k]] / RINGS) * 127;
+	for (let k = 0; k < corners; k++) gloss[k] = (near[two.of[k]] / rings) * 127;
 	for (let n = 0; n < many; n++) gloss[first + n] = shines[n] && 128 + (shines[n] >> 1);
 
 	// Where all of it is, and the way that it faces, when the points of the net are there
 	function show(from, to, outs) {
-		one.round(from, at);
-		two.round(at, to);
+		const once = isFine ? at : to, { index: list_, of: of_ } = one; // cut once. Which way it faces is worked out there
+		one.round(from, once);
+		if (isFine) two.round(at, to);
 		turned.fill(0);
-		const net = one.index, net_ = one.of;
-		for (let t = 0; t < net.length; t += 3) {
-			const a = net_[net[t]] * 3, b = net_[net[t + 1]] * 3, c = net_[net[t + 2]] * 3, ux = at[b] - at[a], uy = at[b + 1] - at[a + 1], uz = at[b + 2] - at[a + 2], vx = at[c] - at[a], vy = at[c + 1] - at[a + 1], vz = at[c + 2] - at[a + 2];
+		for (let t = 0; t < list_.length; t += 3) {
+			const a = of_[list_[t]] * 3, b = of_[list_[t + 1]] * 3, c = of_[list_[t + 2]] * 3, ux = once[b] - once[a], uy = once[b + 1] - once[a + 1], uz = once[b + 2] - once[a + 2], vx = once[c] - once[a], vy = once[c + 1] - once[a + 1], vz = once[c + 2] - once[a + 2];
 			const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
 			turned[a] += x; turned[a + 1] += y; turned[a + 2] += z; turned[b] += x; turned[b + 1] += y; turned[b + 2] += z; turned[c] += x; turned[c + 1] += y; turned[c + 2] += z;
 		}
 		for (let k = 0; k < turned.length; k += 3) { const long = Math.sqrt(turned[k] ** 2 + turned[k + 1] ** 2 + turned[k + 2] ** 2) || 1; turned[k] /= long; turned[k + 1] /= long; turned[k + 2] /= long; }
-		two.faces(turned, outs);
+		if (isFine) two.faces(turned, outs); else outs.set(turned);
 		for (let k = two.points; k < corners; k++) { const n = two.of[k] * 3; for (let i = 0; i < 3; i++) { to[k * 3 + i] = to[n + i]; outs[k * 3 + i] = outs[n + i]; } }
 		// Its edges
 		for (let n = 0; n < edge.length; n++) {
@@ -130,15 +143,15 @@ export function createDress({ points, of, index, uv, thick, sewn: { on, much, of
 		}
 		// What is sewn on
 		for (let n = 0, i = first * 3; n < many; n++, i += 3) {
-			const t = on[n] * 3, a = two.of[two.index[t]] * 3, b = two.of[two.index[t + 1]] * 3, c = two.of[two.index[t + 2]] * 3, v = much[n * 2], w = much[n * 2 + 1], u = 1 - v - w;
+			const k = n * 3, a = trio[k] * 3, b = trio[k + 1] * 3, c = trio[k + 2] * 3, u = parts[k], v = parts[k + 1], w = parts[k + 2], s = along[n * 2] * 3, t = along[n * 2 + 1] * 3;
 			let ux = outs[a] * u + outs[b] * v + outs[c] * w, uy = outs[a + 1] * u + outs[b + 1] * v + outs[c + 1] * w, uz = outs[a + 2] * u + outs[b + 2] * v + outs[c + 2] * w, long = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1;
 			ux /= long; uy /= long; uz /= long;
-			let px = to[b] - to[a], py = to[b + 1] - to[a + 1], pz = to[b + 2] - to[a + 2];
+			let px = to[t] - to[s], py = to[t + 1] - to[s + 1], pz = to[t + 2] - to[s + 2];
 			const up = px * ux + py * uy + pz * uz;
 			px -= ux * up; py -= uy * up; pz -= uz * up;
 			long = Math.sqrt(px * px + py * py + pz * pz) || 1;
 			px /= long; py /= long; pz /= long;
-			const qx = uy * pz - uz * py, qy = uz * px - ux * pz, qz = ux * py - uy * px, k = n * 3, e = off[k], f = off[k + 1], g = off[k + 2], l = ways[k], m = ways[k + 1], o = ways[k + 2];
+			const qx = uy * pz - uz * py, qy = uz * px - ux * pz, qz = ux * py - uy * px, e = off[k], f = off[k + 1], g = off[k + 2], l = ways[k], m = ways[k + 1], o = ways[k + 2];
 			to[i] = to[a] * u + to[b] * v + to[c] * w + px * e + qx * f + ux * g; to[i + 1] = to[a + 1] * u + to[b + 1] * v + to[c + 1] * w + py * e + qy * f + uy * g; to[i + 2] = to[a + 2] * u + to[b + 2] * v + to[c + 2] * w + pz * e + qz * f + uz * g;
 			outs[i] = px * l + qx * m + ux * o; outs[i + 1] = py * l + qy * m + uy * o; outs[i + 2] = pz * l + qz * m + uz * o;
 		}

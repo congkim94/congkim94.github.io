@@ -27,7 +27,8 @@ const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
 // A hard thing, as weave.js wants it
 const hard = ({ which, came, at, turn, body, model, flip, over }) => { const { x, y, z } = body.linvel(), spin = body.angvel(); return { which, came, at, turned: axes(turn), spin: [spin.x, spin.y, spin.z], reach: model.far, parts: model.parts(flip), over, near: NEAR + Math.hypot(x, y, z) * SOONER }; };
 
-export function createGarments() {
+// isFine: how finely they are drawn, see dress.js
+export function createGarments({ isFine = true } = {}) {
 	const all = {};
 
 	function make(name) {
@@ -269,7 +270,7 @@ export function createGarments() {
 		has: (name) => Boolean(all[name]),
 		// Gives its pictures, for paint.js
 		async load(name) {
-			const { picture, ...data } = await loadDress(name), dress = createDress(data);
+			const { picture, ...data } = await loadDress(name), dress = createDress(data, isFine);
 			await new Promise((done) => setTimeout(done, 30));
 			all[name] = { data, dress, held: threads({ ...data, flat: data.lies[0], stands: dress.stands }, LIKE[name]), hangs: shaped(data.hang), lies: data.lies.map(shaped), thick: data.lies.map((at) => layers(at).thick) };
 			if (Object.keys(all).length < 3) await rehearse(name);
