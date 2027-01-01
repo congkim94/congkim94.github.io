@@ -74,9 +74,10 @@ void main() { vec3 at = uOne * vec4(uPlace * vec4(aAt, 1.0), 1.0); gl_Position =
 precision mediump float;
 void main() {}`];
 // How much of the light of the main lamp gets to a place, and of all the other light. n: the way that it faces. What is far away hardly shades it from light that comes
-// from everywhere, so only what is near counts for that.
+// from everywhere, so only what is near counts for that. uLate: which of the pictures are from the time before, as every other one is then (0 or 1), or -1. And uMoved: how far the
+// thing has got since then, m. In those it still is where it was, and would be in its own shadow. So that is looked up so much nearer to the light.
 const OPEN = `
-uniform mediump sampler2DArrayShadow uShades; uniform mat4x3 uSees[${MANY}]; uniform vec3 uFrom[${MANY}];
+uniform mediump sampler2DArrayShadow uShades; uniform mat4x3 uSees[${MANY}]; uniform vec3 uFrom[${MANY}]; uniform int uLate; uniform float uMoved;
 float lets(int k, vec3 at, float turn) {
 	vec3 q = uSees[k] * vec4(at, 1.0) * 0.5 + 0.5;
 	return texture(uShades, vec4(q.xy + vec2(cos(turn), sin(turn)) * ${(0.9 / SHADE).toFixed(6)}, float(k), q.z));
@@ -86,7 +87,7 @@ vec2 open(vec3 at, vec3 n, float off, float turn) {
 	for (int k = 0; k < ${MANY}; k++) {
 		float much = dot(n, uFrom[k]) + 0.02, a = turn + float(k) * 2.399963;
 		if (much <= 0.0) continue;
-		float one = lets(k, at + uFrom[k] * off, a);
+		float one = lets(k, at + uFrom[k] * ((k & 1) == uLate ? off + uMoved / max(much, 0.3) : off), a);
 		if (k < ${KEYS}) { some.x += one * much; all.x += much; }
 		else { some.y += min(one + 1.0 - lets(k, at + uFrom[k] * (off + ${BESIDE}), a), 1.0) * much; all.y += much; }
 	}
@@ -224,7 +225,7 @@ export function createPaint(canvas, { light, dark, back }) {
 	if (!gl) return null;
 	if (SLOW.test(gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL || gl.RENDERER))) { giveBack(); return null; }
 	const { program, use, ready } = createPrograms(gl), colors = { uLight: rgb(light), uDark: rgb(dark) };
-	let programs = null, square = null, mirror = null, shades = null, frames = [], ground = [], sharpest = null, sees = null, spot = [0, 0, 1, 1], kept = new Map(), isReady = false, half = 0;
+	let programs = null, square = null, mirror = null, shades = null, frames = [], ground = [], sharpest = null, sees = null, spot = [0, 0, 1, 1], kept = new Map(), isReady = false, late = -1;
 
 	function picture(wide, high, kind = gl.RGBA8, many = 1) {
 		const made = gl.createTexture();
@@ -331,15 +332,15 @@ export function createPaint(canvas, { light, dark, back }) {
 		for (const what of [gl.STENCIL_TEST, gl.CULL_FACE]) gl.disable(what);
 	}
 	// What is in the way of the light now. some: all that throws a shadow. shade: how much of one, 0 to 1: then it only stands in the way of some of the light. isHalf: only every other picture is made
-	// anew, and the rest the next time. So a phone has half as much to do, and nobody can see that these are late.
+	// anew, and the rest the next time. So a phone has half as much to do. See OPEN for what is late then.
 	function cast(some, isHalf) {
-		if (isHalf) half = 1 - half;
+		late = isHalf ? (late === 1 ? 0 : 1) : -1;
 		gl.disable(gl.BLEND);
 		gl.enable(gl.DEPTH_TEST);
 		gl.enable(gl.POLYGON_OFFSET_FILL);
 		gl.polygonOffset(1.5, 2);
 		gl.viewport(0, 0, SHADE, SHADE);
-		for (let k = isHalf ? half : 0; k < MANY; k += isHalf ? 2 : 1) {
+		for (let k = isHalf ? 1 - late : 0; k < MANY; k += isHalf ? 2 : 1) {
 			gl.bindFramebuffer(gl.FRAMEBUFFER, frames[k]);
 			gl.clear(gl.DEPTH_BUFFER_BIT);
 			use(programs.CAST, { uOne: sees.subarray(k * 12, k * 12 + 12) });
@@ -430,7 +431,7 @@ export function createPaint(canvas, { light, dark, back }) {
 		// Waits until all of it is drawn, and gives the colors of a small square of it: where its middle is, in parts of how wide and high the panel is, and how many dots wide it is
 		finish(x = 0.5, y = 0.5, wide = 1) { const all = new Uint8Array(wide * wide * 4); gl.readPixels(Math.round(x * canvas.width - wide / 2), Math.round((1 - y) * canvas.height - wide / 2), wide, wide, gl.RGBA, gl.UNSIGNED_BYTE, all); return all; },
 		// view: see view.js. some: all there is, from the one that is furthest away to the nearest. Each has its net, where it is (place, and turn, how it is turned),
-		// how much of it can be seen (much), how many came before it (came, for clothes), and how it is lit (gives, and lit, far and door as in stage.js). hasMoved: if not, the shadows are as they were, and isHalf: see cast().
+		// how much of it can be seen (much), how many came before it (came, for clothes), and how it is lit (gives, and lit, far and door as in stage.js), and how far it has got since the last picture (moved, m). hasMoved: if not, the shadows are as they were, and isHalf: see cast().
 		// spots: light on the floor, each as where it is, how large, its color, how much, and how soon it gets less. glow: where a tear is, and how much light comes out of it
 		draw({ view, some, hasMoved, isHalf = false, spots, glow }) {
 			some = some.filter(({ net }) => kept.has(net.name)); // after the graphics were away, some of them have to be loaded again
@@ -448,17 +449,17 @@ export function createPaint(canvas, { light, dark, back }) {
 			gl.enable(gl.DEPTH_TEST);
 			look(1, gl.TEXTURE_2D_ARRAY, shades);
 			look(2, gl.TEXTURE_2D, mirror);
-			const base = { ...colors, uSize: size, uView: view.matrix, uEye: view.eye, uShades: 1, uSees: sees, uFrom: FROM.flat(), uMirror: 2, uLook: 0, uGlow: glow, uWide: 1 };
+			const base = { ...colors, uSize: size, uView: view.matrix, uEye: view.eye, uShades: 1, uSees: sees, uFrom: FROM.flat(), uMirror: 2, uLook: 0, uGlow: glow, uWide: 1, uLate: late };
 			for (const one of ["SOLID", "CLOTH"]) use(programs[one], base);
 			// First what hides all that is behind it, from the nearest on, and the clothes as they lie on each other. And then what one can see through, each over the ones further away.
 			const isClear = ({ much, door, net }) => much < 1 || Boolean(door) || net.through > 0, full = some.filter((one) => !isClear(one)), cloth = full.filter(({ net }) => net.isCloth).sort((a, b) => a.came - b.came);
 			let mark = 1;
 			for (const one of [...full.filter(({ net }) => !net.isCloth).reverse(), ...cloth, ...some.filter(isClear)]) {
-				const { net, place, turn, much, gives, lit = 0, far = 0, door = null } = one;
+				const { net, place, turn, much, gives, lit = 0, far = 0, moved = 0, door = null } = one;
 				if (much < 0.004) continue;
 				look(0, gl.TEXTURE_2D_ARRAY, kept.get(net.name));
 				gl.bindVertexArray(net.parts.all);
-				use(net.isCloth ? programs.CLOTH : programs.SOLID, { uPlace: place || STILL, uTurn: turn, uMuch: much, uGives: gives, uLit: [lit, far], uOpen: door ? 1 : 0, ...(door && { uDoor: [...door.n, ...door.at], uRim: door.rim, uWide: door.wide }), uTone: net.tone, uInside: net.lining, uRough: net.rough, uFuzz: net.fuzz });
+				use(net.isCloth ? programs.CLOTH : programs.SOLID, { uPlace: place || STILL, uTurn: turn, uMuch: much, uGives: gives, uLit: [lit, far], uMoved: moved, uOpen: door ? 1 : 0, ...(door && { uDoor: [...door.n, ...door.at], uRim: door.rim, uWide: door.wide }), uTone: net.tone, uInside: net.lining, uRough: net.rough, uFuzz: net.fuzz });
 				if (net.isCloth && (mark > 64 || isClear(one))) { gl.clear(gl.STENCIL_BUFFER_BIT); mark = 1; }
 				const shape = (isAgain = false) => (net.isCloth ? drape(net, mark, isAgain) : draw(net.parts));
 				if (much < 1 || door) { // only its front can be seen, and not what of itself is behind that

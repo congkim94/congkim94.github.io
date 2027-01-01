@@ -191,8 +191,9 @@ export function createGarments({ isFine = true } = {}) {
 			},
 
 			// --- How it is seen. part: how much of the next step is over already. door: while it comes through a tear, which holds it together
+			// Gives how far it has got since the last time, m.
 			show(view, part, door = null) {
-				if (isShown) return; // it lies there as before
+				if (isShown) return 0; // it lies there as before
 				const gather = door && gathers(door), on = rests || !every ? 1 : Math.min((waited + part) / every, 1);
 				let most = 0;
 				for (let k = 0; k < size; k += 3) {
@@ -202,10 +203,11 @@ export function createGarments({ isFine = true } = {}) {
 					most = Math.max(most, Math.abs(x - seen[k]), Math.abs(y - seen[k + 1]), Math.abs(z - seen[k + 2]));
 				}
 				isShown = rests;
-				if (most < HAIR && !rests) return; // nobody would see that, and the picture of it is a lot of work
+				if (most < HAIR && !rests) return 0; // nobody would see that, and the picture of it is a lot of work
 				[seen, next] = [next, seen];
 				dress.show(seen, net.points, net.outs);
 				net.isNew = true;
+				return most;
 			},
 			shift(x, z) { for (const all of [at, began, goes]) for (let k = 0; k < size; k += 3) { all[k] += x; all[k + 2] += z; } isShown = false; measure(); heights = null; },
 			// The first place of it on a way from there, and how far that is, or null

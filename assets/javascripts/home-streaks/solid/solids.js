@@ -295,7 +295,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	// --- Time goes by.
 	// How fast any part of a thing is at most, and how far it has got from where it was
 	const pace = ({ body, model }) => Math.hypot(...list(body.linvel())) + Math.hypot(...list(body.angvel())) * model.far;
-	const gone = ({ at, turn, model }, stood) => Math.hypot(...plus(at, stood.at, -1)) + Math.hypot(...axes(turn).map((one, k) => one - stood.turned[k])) * model.far;
+	const off = (at, turned, was, far) => Math.hypot(...plus(at, was.at, -1)) + Math.hypot(...turned.map((one, k) => one - was.turned[k])) * far, gone = ({ at, turn, model }, stood) => off(at, axes(turn), stood, model.far);
 	// In a heap something may tremble on and on, so little that nobody sees it. When nothing moves more than that any more, all of it lies still.
 	function settle() {
 		const awake = solids().filter((thing) => !thing.body.isSleeping() && !isPlaying(thing)), isHeld = awake.some((thing) => hand?.thing === thing);
@@ -369,13 +369,14 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 			const { name, model, garment, flip, door, leaving, age, was, at, wasTurned, turn } = thing, much = leaving ? 1 - smooth(leaving) : 1;
 			const seen = { much, shade: much * (door ? clamp(door.gone / door.lasts, 0, 1) : 1), lit: 0.08 * (1 - smooth(age / 0.7)), door: door && edge(door) };
 			if (garment) {
-				garment.show(view, part, door);
-				const [low, high] = garment.edges(), middle = plus(times(low, 0.5), high, 0.5);
-				return { ...seen, net: garment.net, came: thing.came, place: null, turn: null, gives: [garment.net.light, garment.net.light], far: 0.2 * clamp(-middle[2] / view.deep, 0, 1), away: view.depth(middle) };
+				const moved = garment.show(view, part, door), [low, high] = garment.edges(), middle = plus(times(low, 0.5), high, 0.5);
+				return { ...seen, moved, net: garment.net, came: thing.came, place: null, turn: null, gives: [garment.net.light, garment.net.light], far: 0.2 * clamp(-middle[2] / view.deep, 0, 1), away: view.depth(middle) };
 			}
 			const now = was ? plus(was, plus(at, was, -1), part) : at, how = axes(was ? mixed(wasTurned, turn, part) : turn);
 			if (flip) for (const k of [0, 1, 2]) how[k] *= -1;
-			return { ...seen, net: models[name].net, turn: how, place: [...how.map((one) => one * model.reach), ...now], gives: [model.key, model.key * model.rim], far: 0.2 * clamp(-now[2] / view.deep, 0, 1), away: view.depth(now) };
+			const moved = thing.drawn ? off(now, how, thing.drawn, model.far) : 0; // since the last picture
+			thing.drawn = { at: now, turned: how };
+			return { ...seen, moved, net: models[name].net, turn: how, place: [...how.map((one) => one * model.reach), ...now], gives: [model.key, model.key * model.rim], far: 0.2 * clamp(-now[2] / view.deep, 0, 1), away: view.depth(now) };
 		}).sort((a, b) => b.away - a.away);
 		paint.draw({ view, some: all, hasMoved, isHalf: isPhone && raf > 0, spots, glow: shine.much > 0.01 ? [...view.onWall([shine.x, shine.y], -view.deep + 0.1), shine.much * 1.5] : [0, 0, 0, 0] });
 		hasMoved = false;
@@ -386,7 +387,8 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		left += Math.min(passed, its.longest);
 		last = now;
 		taken = Math.floor(left / STEP); // so many steps since the last picture
-		for (; left >= STEP; left -= STEP) { step(); lamp = clamp(lamp + ((things.length ? 1 : -1) * STEP) / 0.8, 0, 1); hasMoved = true; }
+		for (; left >= STEP; left -= STEP) { step(); lamp = clamp(lamp + ((things.length ? 1 : -1) * STEP) / 0.8, 0, 1); }
+		hasMoved = true; // also between two steps
 		draw(left / STEP);
 		late = passed > SLOW ? late + passed : Math.max(late - passed * 0.7, 0);
 		if (late > 1 && dots > its.least && sharp * FEWER > best * its.fewest && !isSharp) { sharp *= FEWER; late = 0; }
