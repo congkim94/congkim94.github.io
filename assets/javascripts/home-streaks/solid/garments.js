@@ -2,18 +2,23 @@
 // something is, it is live cloth (weave.js): it falls over that and hangs from it, and what can lies the way that was worked out. In the hand it always is.
 // In meters and seconds (view.js).
 import { NAMES, falls, few, loadFabric } from "../fabric.js?v=1";
+import { MADE } from "../made.js?v=1";
 import { gathers } from "../through.js?v=6";
 import { STEP } from "./engine.js?v=1";
 import { axes, plus } from "./space.js?v=1";
 import { AHEAD, RIGHT, UP } from "./view.js?v=1";
-import { createWeave, practice, shaped, threads } from "./weave.js?v=1";
+import { WEIGHT, createWeave, practice, shaped, threads } from "./weave.js?v=2";
 
-// bends and wide: how stiff each is over a fold, and as a whole. rough: how little it shines, and light: how bright the lamps are for it, so that it looks like on a phone.
-const LIKE = { pants: { bends: 0.11, wide: 0.03, rough: 0.9, light: 1.17 }, bomber: { bends: 0.26, wide: 0.08, rough: 0.55, light: 1.1 }, shirt: { bends: 0.08, wide: 0.02, rough: 0.88, light: 1.43 }, blazer: { bends: 0.26, wide: 0.08, rough: 0.82, light: 1.28 } };
+// bends and wide: how stiff each is over a fold, and as a whole. calms: how soon its parts stop moving against each other, per second. rough: how little it shines, and light: how bright the
+// lamps are for it, so that it looks like on a phone.
+const LIKE = {
+	pants: { bends: 0.5, wide: 0.25, calms: 9, rough: 0.9, light: 1.17 }, bomber: { bends: 0.9, wide: 0.6, calms: 11, rough: 0.55, light: 1.1 },
+	shirt: { bends: 0.35, wide: 0.12, calms: 7, rough: 0.88, light: 1.43 }, blazer: { bends: 0.9, wide: 0.55, calms: 11, rough: 0.82, light: 1.28 },
+};
 const NEAR = 0.03, SOONER = 0.045, INTO = 0.005; // m that something is away from it and still counts as in its way, and how many seconds ahead of that when it is fast. And m from which on it pushes into cloth that lies there
-const GRIP = 0.05; // m around the place where the hand holds it
-const SOON = 0.6; // seconds until what was let go goes where it should lie
-const BOX = 0.03, LIFTS = 0.008; // m, for how high it lies, for what falls on it. And how much higher than that what it lies on itself has to get to move it
+const GRIP = 0.05, FOLLOWS = 19; // m around the place where the hand holds it, and how soon it follows the hand, per second: the heavier, the later
+const FADES = 0.25, FRONT = 0.02, BACK = 0.06, FALLS = 1, EDGE = 0.02; // seconds before the end of a fall from when on nothing draws it to its place any more. How much what is let go would rather lie with its top to the back, and how much on its back, and how long it may take to get down
+const BOX = 0.03, LIFTS = 0.015, MOVES = 0.006; // m, for how high it lies, for what falls on it. How much higher than that what it lies on itself has to get to move it, and how far what is hard has to get
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high), smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 
@@ -27,7 +32,7 @@ export function createGarments() {
 		const { data, held, hangs, lies } = all[name], { points, corners, of, index } = data, size = points * 3;
 		const at = new Float64Array(size), fast = new Float64Array(size), goes = new Float64Array(size), speed = new Float64Array(size), before = new Float64Array(size), weave = createWeave(held, at, fast);
 		const net = { isCloth: true, name, points: new Float32Array(corners * 3), outs: new Float32Array(corners * 3), uv: data.uv, index, picture: data.picture.image, tone: data.tone, inside: data.inside, rough: LIKE[name].rough, light: LIKE[name].light, parts: null, isNew: false };
-		let which = 0, time = 0, c = 1, s = 0, isLive = false, rests = false, grip = null, since = SOON, every = 2, waited = 0, heights = null, last = new Map(); // and where the hard things near it were the last time
+		let which = 0, time = 0, c = 1, s = 0, isLive = false, rests = false, grip = null, downs = 0, every = 2, waited = 0, heights = null, last = new Map(); // and where the hard things near it were the last time
 		const low = [0, 0, 0], high = [0, 0, 0];
 
 		// Where its points would be on an empty floor: with its middle there, and turned around.
@@ -45,6 +50,8 @@ export function createGarments() {
 			}
 		}
 		const around = (solids) => solids.map(hard).filter(({ at: [x, y, z], reach, near }) => { const far = reach + near; return x > low[0] - far && x < high[0] + far && y > low[1] - far && y < high[1] + far && z > low[2] - far && z < high[2] + far; });
+		// Is it somewhere else than when this came to rest?
+		const hasMoved = ({ came, at: here, turned: how, reach }) => { const then = last.get(came); return !then || Math.hypot(...plus(here, then.at, -1)) + Math.hypot(...how.map((one, k) => one - then.turned[k])) * reach > MOVES; };
 		// Is any of its points where something hard is, or near that? isIn: only when it is in there
 		function meets(solids, some, isIn = false) {
 			return solids.some(({ at: [x, y, z], turned: r, reach, parts, near: most = NEAR }) => {
@@ -84,57 +91,65 @@ export function createGarments() {
 					if (!(near.length && meets(near, goes)) && (isEven || low[1] > 0.3)) { at.set(goes); weave.outs(); return; }
 					isLive = true; // from here on it is cloth
 					fast.set(speed);
-					weave.wake(lies[which]);
+					weave.wake(lies[which], true);
 				} else if (time < lasts && !grip) { time += STEP; lead(middle); }
 				else speed.fill(0);
-				since += STEP;
+				downs -= STEP;
 				every = rarely ? 4 : 2;
 				if (++waited < every) return;
 				waited = 0;
 				measure();
 				heights = null;
 				const near = [...around(solids), corner];
-				weave.step(STEP * every, { solids: near.map((one) => ({ ...one, from: last.get(one.came) || one })), ground, walls, grip, guide: grip ? null : { goes, speed, much: smooth(since / SOON) } });
+				weave.step(STEP * every, { solids: near.map((one) => ({ ...one, from: last.get(one.came) || one })), ground, walls, grip, guide: grip ? null : time < lasts ? { goes, speed, much: smooth((lasts - time) / FADES) } : downs > 0 ? { goes } : null });
+				if (grip) grip.from = grip.to;
 				last = new Map(near.map((one) => [one.came, one]));
 				if (!grip && time >= lasts && weave.isStill()) rest();
 			},
 			isLive: () => isLive,
-			// It moves again. isGently: it only has to make a little room.
-			wakes(isGently = false) { if (!rests) return; rests = false; isLive = true; speed.fill(0); last.clear(); weave.wake(lies[which], isGently); },
+			// Something pushes it: there it gives way. isLoose: what it lay on is gone, so it falls.
+			wakes(isLoose = false) { if (!rests) return; rests = false; isLive = true; last.clear(); weave.wake(lies[which], isLoose); },
 			// Does one of these things touch it, or push into it?
-			feels: (solids, isIn = false) => rests && meets(around(solids), at, isIn),
+			feels: (solids, isIn = false) => rests && meets(around(solids).filter(hasMoved), at, isIn),
 
 			// --- The hand
-			hold(place, to) {
+			hold(place) {
 				let best = 0, least = Infinity;
 				for (let k = 0; k < points; k++) { const far = Math.hypot(at[k * 3] - place[0], at[k * 3 + 1] - place[1], at[k * 3 + 2] - place[2]); if (far < least) { least = far; best = k; } }
-				const from = [at[best * 3], at[best * 3 + 1], at[best * 3 + 2]];
-				grip = Array.from({ length: points }, (_, k) => [k, [0, 1, 2].map((n) => at[k * 3 + n] - from[n])]).filter(([, off]) => Math.hypot(...off) < GRIP).map(([k, off]) => [k, 0.5 * (1 - Math.hypot(...off) / GRIP) + 0.06, ...plus(to, off), off]);
-				rests = false; isLive = true; weave.wake(hangs);
+				const from = [at[best * 3], at[best * 3 + 1], at[best * 3 + 2]], spots = Array.from({ length: points }, (_, k) => [k, [0, 1, 2].map((n) => at[k * 3 + n] - from[n])]).filter(([, off]) => Math.hypot(...off) < GRIP);
+				grip = { from, to: from, turn: [0, 0, 0, 1], spots: spots.map(([k, off]) => [k, 0.5 * (1 - Math.hypot(...off) / GRIP) + 0.06, off, off]) };
+				rests = false; isLive = true; last.clear(); weave.wake(hangs, true);
 			},
-			pull(to) { for (const one of grip) { const off = one[5]; one[2] = to[0] + off[0]; one[3] = to[1] + off[1]; one[4] = to[2] + off[2]; } },
-			// Let go, it comes down near by, in the way that it has to change the least for. half: how wide the floor is to both sides there, and deep: how far back it goes
+			pull(to) { grip.to = plus(grip.to, plus(to, grip.to, -1), 1 - Math.exp((-FOLLOWS * STEP) / (1 + 0.28 * MADE[name].kg ** 0.6))); },
+			// Let go, it falls over, and is steered a little in the air, so that it comes to lie in one of the ways that were worked out, on its back or on its front. It takes the one that has to change the
+			// least for, and most of all where it is down first. half: how wide the floor is to both sides there, and deep: how far back it goes
 			drop(half, deep) {
 				grip = null;
-				let best = null;
-				const middle = [0, 1, 2].map((n) => { let sum = 0; for (let k = n; k < size; k += 3) sum += at[k]; return sum / points; });
-				data.falls.forEach((fall, way) => {
-					const last = fall.keys.at(-1).at;
-					for (let n = 0; n < 16; n++) {
-						const turn = (n / 16) * Math.PI * 2, p = Math.cos(turn), q = Math.sin(turn);
-						let sum = Math.abs(Math.sin(turn / 2)) * points * 0.02;
-						for (let k = 0; k < size; k += 21) { const x = last[k] * p + last[k + 2] * q, z = last[k + 2] * p - last[k] * q; sum += ((x - at[k] + middle[0]) ** 2 + (z - at[k + 2] + middle[2]) ** 2) * 7; }
-						if (!best || sum < best.sum) best = { sum, way, turn };
+				const some = [];
+				let best = null, all = 0;
+				for (let k = 0; k < size; k += 21) { // where it would come down by itself, and how soon
+					const left = (fast[k + 1] + Math.sqrt(fast[k + 1] ** 2 + 2 * WEIGHT * Math.max(at[k + 1], 0.01))) / WEIGHT, much = 1 / (left + 0.08) ** 4;
+					some.push([k, at[k] + fast[k] * left, at[k + 2] + fast[k + 2] * left, much]);
+					all += much;
+				}
+				lies.forEach(({ at: lie }, way) => {
+					for (const side of [1, -1]) for (let n = 0; n < 24; n++) {
+						const turn = (n / 24) * Math.PI * 2, p = Math.cos(turn), q = Math.sin(turn), there = some.map(([k]) => [lie[k] * p + lie[k + 2] * side * q, lie[k + 2] * side * p - lie[k] * q]);
+						// As near to that as it can get, with all of it on the floor
+						const [x, z] = [[-half, half], [-deep, -EDGE]].map(([from, to], i) => {
+							const ends = there.map((one) => one[i]), low = from - Math.min(...ends), high = to - Math.max(...ends);
+							return high < low ? (low + high) / 2 : clamp(some.reduce((sum, one, m) => sum + (one[i + 1] - there[m][i]) * one[3], 0) / all, low, high);
+						});
+						const cost = some.reduce((sum, one, m) => sum + ((one[1] - there[m][0] - x) ** 2 + (one[2] - there[m][1] - z) ** 2) * one[3], 0) / all + FRONT * Math.sin(turn / 2) ** 2 + (side < 0 ? BACK : 0);
+						if (!best || cost < best.cost) best = { cost, way, side, p, q, x, z };
 					}
 				});
-				which = best.way; c = Math.cos(best.turn); s = Math.sin(best.turn); time = data.falls[which].lasts;
-				lead([0, this.low(), 0]);
-				measure(goes);
-				const x = clamp(middle[0], -half - low[0], Math.max(half - high[0], -half - low[0])), z = clamp(middle[2], -deep - low[2], Math.max(-0.02 - high[2], -deep - low[2]));
-				for (let k = 0; k < size; k += 3) { goes[k] += x; goes[k + 2] += z; }
-				speed.fill(0);
-				since = -0.15;
-				weave.takes(lies[which]);
+				const { way, side, p, q, x, z } = best, { at: lie } = lies[way], tall = Math.max(...Array.from({ length: points }, (_, k) => -side * lie[k * 3 + 1]));
+				for (let k = 0; k < size; k += 3) { goes[k] = lie[k] * p + lie[k + 2] * side * q + x; goes[k + 1] = lie[k + 1] * side + tall; goes[k + 2] = lie[k + 2] * side * p - lie[k] * q + z; }
+				which = way;
+				time = data.falls[way].lasts;
+				downs = FALLS;
+				weave.takes(lies[way]);
 			},
 
 			// --- How it is seen. part: how much of the next step is over already. door: while it comes through a tear, which holds it together
@@ -181,8 +196,9 @@ export function createGarments() {
 					}
 					heights = { wide, deep, all: all_ };
 				}
-				const i = Math.round((x - low[0]) / BOX), j = Math.round((z - low[2]) / BOX);
-				return i < 0 || j < 0 || i >= heights.wide || j >= heights.deep ? 0 : heights.all[j * heights.wide + i];
+				// Between four of these places, so that it has no steps
+				const { wide, deep, all: each } = heights, p = (x - low[0]) / BOX, q = (z - low[2]) / BOX, i = Math.floor(p), j = Math.floor(q), u = p - i, v = q - j, one = (a, b) => (a < 0 || b < 0 || a >= wide || b >= deep ? 0 : each[b * wide + a]);
+				return (one(i, j) * (1 - u) + one(i + 1, j) * u) * (1 - v) + (one(i, j + 1) * (1 - u) + one(i + 1, j + 1) * u) * v;
 			},
 			// How far it reaches in the end from its middle, as seen from above: circles, x, z and how large
 			feet: () => data.falls[which].feet.map(([x, z, r]) => [x * c + z * s, z * c - x * s, r]),

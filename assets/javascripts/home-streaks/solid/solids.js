@@ -8,7 +8,7 @@ import { CM, RISES, createFloor } from "../floor.js?v=6";
 import { SLOWS, edge } from "../through.js?v=6";
 import { anyWay, come, falling } from "./comes.js?v=1";
 import { STEP, createEngine, loadEngine } from "./engine.js?v=1";
-import { createGarments } from "./garments.js?v=1";
+import { createGarments } from "./garments.js?v=2";
 import { loadModel, shape } from "./models.js?v=1";
 import { createPaint } from "./paint.js?v=1";
 import { about, axes, between, dot, mixed, plus, spun, after, times, turned } from "./space.js?v=1";
@@ -195,7 +195,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		const others = clothes().filter((one) => one.came < thing.came && !one.door && hand?.thing !== one && garment.isOver(one.garment)), ground = others.length ? (x, z) => { let high = 0; for (const one of others) high = Math.max(high, one.garment.highAt(x, z)); return high; } : null;
 		garment.step(thing.at, door && door.gone < door.lasts ? [] : solids(), { corner, ground, walls, isEven: !others.length, rarely: clothes().filter((one) => one.garment.isLive() && !one.garment.rests).length > MANY || late > 0.3 });
 		if (door && door.gone >= door.lasts) thing.door = null;
-		if (garment.rests || !beats) for (const one of clothes()) if (one.came > thing.came && one.garment.rests && garment.isOver(one.garment) && one.garment.isLifted(garment.highAt)) one.garment.wakes(true); // what lies on it is pushed up
+		if (garment.rests || !beats) for (const one of clothes()) if (one.came > thing.came && one.garment.rests && garment.isOver(one.garment) && one.garment.isLifted(garment.highAt)) one.garment.wakes(); // what lies on it is pushed up
 	}
 	const isPlaying = (thing) => thing.name === "ball" && (plays || things.every((one) => one.name === "ball"));
 	// The cat only plays to the sides and up. So the ball comes to where she is, or is going to be, and stays there, or she would lose it.
@@ -227,7 +227,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	}
 	function carry() {
 		const { hold, thing, to } = hand, way = view.way(to), hit = engine.first(view.eye, way, thing.body), next = hit ? hit.far : Infinity;
-		if (thing.garment) return thing.garment.pull(carried(way, { below: 0, behind: 0.06, above: HANGS, free: next - 0.06 })); // it hangs down from there, and the rest of it lies over what is under it
+		if (thing.garment) return thing.garment.pull(carried(way, { below: 0, behind: thing.garment.size[1] - PAST, above: HANGS, free: next - 0.06 })); // it hangs down from there, with room to fall on its back, and the rest of it lies over what is under it
 		const held = plus(thing.at, turned(thing.turn, hold.anchor)), all = reaches(thing).map((one) => plus(one, held, -1)), most = (way) => Math.max(...all.map((one) => dot(one, way)));
 		engine.pull(hold, carried(way, { below: most([0, -1, 0]), behind: most([0, 0, -1]), above: LIFTED, free: next - most(AHEAD) - 0.01 }));
 	}
@@ -251,14 +251,14 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		for (const thing of clothes()) wear(thing);
 		if (!(beats = (beats + 1) % 4)) { // what moves may push clothes that lie there, also when it is slow
 			const awake = solids().filter(({ body }) => !body.isSleeping()), fast = awake.filter(({ body }) => Math.hypot(...list(body.linvel())) + Math.hypot(...list(body.angvel())) * 0.2 > PUSHES);
-			if (awake.length) for (const { garment } of clothes()) if (garment.feels(fast)) garment.wakes(); else if (garment.feels(awake, true)) garment.wakes(true);
+			if (awake.length) for (const { garment } of clothes()) if (garment.feels(fast) || garment.feels(awake, true)) garment.wakes();
 		}
 		if (things.some((thing) => thing.leaving >= 1)) {
 			const gone = things.filter((thing) => thing.leaving >= 1);
 			things = things.filter((thing) => !(thing.leaving >= 1));
 			for (const thing of gone) {
 				if (hand?.thing === thing) hand = null;
-				for (const one of clothes()) if (one.garment.rests && (thing.garment || one.garment.feels([thing]))) one.garment.wakes(); // what it lay on is gone
+				for (const one of clothes()) if (one.garment.rests && (thing.garment || one.garment.feels([thing]))) one.garment.wakes(true); // what it lay on is gone
 				if (thing.garment) paint.forget(thing.garment.net); else engine.remove(thing.body);
 			}
 		}
@@ -368,7 +368,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 			if (!found) return false;
 			const { thing, far, place } = found;
 			hand = { thing, hold: null, far, to: at };
-			if (thing.garment) { thing.garment.hold(place, place); thing.came = (came += 1); for (const one of clothes()) if (one !== thing) one.garment.wakes(); } // what lay on it comes down
+			if (thing.garment) { thing.garment.hold(place); thing.came = (came += 1); for (const one of clothes()) if (one !== thing) one.garment.wakes(true); } // what lay on it comes down
 			else hand.hold = engine.hold(thing.body, place, view.eye);
 			wake();
 			return true;
