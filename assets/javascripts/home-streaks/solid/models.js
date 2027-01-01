@@ -3,6 +3,7 @@
 import { cross, dot, plus, times, unit } from "./space.js?v=1";
 
 const AT = "/assets/images/streaks/solid-", NEW = 1; // raise it when a file changes
+const SAME = 0.004; // m. Two sides that are no further apart than that, and face the same way, are one
 
 function unpack(file) {
 	const long = new DataView(file).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long))), bytes = new Uint8Array(file, 4 + long);
@@ -17,10 +18,19 @@ function unpack(file) {
 	// Its corners: the ones that stand out the most, on all its sides
 	const shapes = head.hulls.map((one) => Array.from({ length: one.length / 3 }, (_, k) => one.slice(k * 3, k * 3 + 3))), all = shapes.flat(), ways = Array.from({ length: 36 }, (_, k) => { const z = 1 - (2 * k + 1) / 36, r = Math.sqrt(1 - z * z); return [r * Math.cos(k * 2.399963), r * Math.sin(k * 2.399963), z]; });
 	const outline = [...new Set(ways.map((way) => all.reduce((best, one) => (dot(one, way) > dot(best, way) ? one : best))))];
-	const parts = { [false]: shapes.map(shape), [true]: null }; // as it is, and the other one of a pair
-	return { ...head, outline, far: Math.max(...all.map((one) => Math.hypot(...one))), parts: (isOther) => (parts[isOther] ||= shapes.map((one) => shape(one.map(([x, y, z]) => [-x, y, z])))), points: new Int16Array(take(head.points, 3).buffer), uv: take(head.points, 2), index: take(head.triangles * 3, 1) };
+	const parts = { [false]: joined(shapes), [true]: null }; // as it is, and the other one of a pair
+	return { ...head, outline, far: Math.max(...all.map((one) => Math.hypot(...one))), parts: (isOther) => (parts[isOther] ||= joined(shapes.map((one) => one.map(([x, y, z]) => [-x, y, z])))), points: new Int16Array(take(head.points, 3).buffer), uv: take(head.points, 2), index: take(head.triangles * 3, 1) };
 }
 
+// A thing of several shapes. Where two of them meet there is no way out: such sides come last, after the open ones.
+function joined(shapes) {
+	const all = shapes.map(shape), sides = all.map(({ sides: its }) => Array.from({ length: its.length / 4 }, (_, k) => Array.from(its.slice(k * 4, k * 4 + 4)))), isIn = (k, at) => sides[k].every(([x, y, z, far]) => dot([x, y, z], at) < far);
+	return all.map((one, k) => {
+		const isShut = sides[k].map(([x, y, z, far]) => { const on = shapes[k].filter((each) => dot([x, y, z], each) > far - SAME), middle = times(on.reduce((sum, each) => plus(sum, each), [0, 0, 0]), 1 / on.length); return all.some((_, n) => n !== k && isIn(n, plus(middle, [x, y, z], SAME * 2))); });
+		const open = sides[k].filter((_, n) => !isShut[n]);
+		return open.length ? { ...one, sides: Float32Array.from([...open, ...sides[k].filter((_, n) => isShut[n])].flat()), open: open.length * 4 } : one;
+	});
+}
 // The flat sides of one of its shapes, for what falls over it (weave.js): each as the way out, and how far that is from the middle of the model. Those that are almost the same count as one.
 export function shape(points) {
 	const all = [];
@@ -31,10 +41,10 @@ export function shape(points) {
 		let far = dot(way, a);
 		const off = points.map((one) => dot(way, one) - far);
 		if (off.some((one) => one > 1e-5)) { if (off.some((one) => one < -1e-5)) return; way = times(way, -1); far = -far; }
-		if (!all.some(([x, y, z, d]) => dot(way, [x, y, z]) > 0.985 && Math.abs(d - far) < 0.004)) all.push([...way, far]);
+		if (!all.some(([x, y, z, d]) => dot(way, [x, y, z]) > 0.985 && Math.abs(d - far) < SAME)) all.push([...way, far]);
 	})));
 	const middle = [0, 1, 2].map((k) => points.reduce((sum, one) => sum + one[k], 0) / points.length);
-	return { sides: Float32Array.from(all.flat()), middle, far: Math.max(...points.map((one) => Math.hypot(...plus(one, middle, -1)))), slim: Math.min(...all.map(([x, y, z]) => { const along = points.map((one) => dot([x, y, z], one)); return Math.max(...along) - Math.min(...along); })) };
+	return { sides: Float32Array.from(all.flat()), open: all.length * 4, middle, far: Math.max(...points.map((one) => Math.hypot(...plus(one, middle, -1)))), slim: Math.min(...all.map(([x, y, z]) => { const along = points.map((one) => dot([x, y, z], one)); return Math.max(...along) - Math.min(...along); })) };
 }
 
 export async function loadModel(name) {

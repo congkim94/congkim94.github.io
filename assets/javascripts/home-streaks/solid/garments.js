@@ -6,28 +6,28 @@ import { gathers } from "../through.js?v=6";
 import { STEP } from "./engine.js?v=1";
 import { axes, plus } from "./space.js?v=1";
 import { AHEAD, RIGHT, UP } from "./view.js?v=1";
-import { createWeave, practice, threads } from "./weave.js?v=1";
+import { createWeave, practice, shaped, threads } from "./weave.js?v=1";
 
 // bends and wide: how stiff each is over a fold, and as a whole. rough: how little it shines, and light: how bright the lamps are for it, so that it looks like on a phone.
 const LIKE = { pants: { bends: 0.11, wide: 0.03, rough: 0.9, light: 1.17 }, bomber: { bends: 0.26, wide: 0.08, rough: 0.55, light: 1.1 }, shirt: { bends: 0.08, wide: 0.02, rough: 0.88, light: 1.43 }, blazer: { bends: 0.26, wide: 0.08, rough: 0.82, light: 1.28 } };
-const NEAR = 0.03; // m that something is away from it and still counts as in its way
+const NEAR = 0.03, SOONER = 0.045, INTO = 0.005; // m that something is away from it and still counts as in its way, and how many seconds ahead of that when it is fast. And m from which on it pushes into cloth that lies there
 const GRIP = 0.05; // m around the place where the hand holds it
-const SOON = 0.6; // seconds until what was let go lies the way it should
-const BOX = 0.03; // m, for how high it lies, for what falls on it
+const SOON = 0.6; // seconds until what was let go goes where it should lie
+const BOX = 0.03, LIFTS = 0.008; // m, for how high it lies, for what falls on it. And how much higher than that what it lies on itself has to get to move it
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high), smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 
 // A hard thing, as weave.js wants it
-export const hard = ({ which, at, turn, body, model, flip }) => { const { x, y, z } = body.linvel(), spin = body.angvel(); return { which, at, turned: axes(turn), speed: [x, y, z], spin: [spin.x, spin.y, spin.z], reach: model.far, parts: model.parts(flip) }; };
+const hard = ({ which, came, at, turn, body, model, flip }) => { const { x, y, z } = body.linvel(), spin = body.angvel(); return { which, came, at, turned: axes(turn), spin: [spin.x, spin.y, spin.z], reach: model.far, parts: model.parts(flip), near: NEAR + Math.hypot(x, y, z) * SOONER }; };
 
 export function createGarments() {
 	const all = {};
 
 	function make(name) {
-		const { data, held } = all[name], { points, corners, of, index } = data, size = points * 3;
-		const at = new Float64Array(size), fast = new Float64Array(size), goes = new Float64Array(size), speed = new Float64Array(size), before = new Float64Array(size), weave = createWeave(data, held, at, fast);
+		const { data, held, hangs, lies } = all[name], { points, corners, of, index } = data, size = points * 3;
+		const at = new Float64Array(size), fast = new Float64Array(size), goes = new Float64Array(size), speed = new Float64Array(size), before = new Float64Array(size), weave = createWeave(held, at, fast);
 		const net = { isCloth: true, name, points: new Float32Array(corners * 3), outs: new Float32Array(corners * 3), uv: data.uv, index, sides: [data.picture.image], tone: data.tone, inside: data.inside, rough: LIKE[name].rough, light: LIKE[name].light, parts: null, isNew: false };
-		let which = 0, time = 0, c = 1, s = 0, isLive = false, rests = false, grip = null, guides = 1, since = 0, every = 2, waited = 0, heights = null;
+		let which = 0, time = 0, c = 1, s = 0, isLive = false, rests = false, grip = null, since = SOON, every = 2, waited = 0, heights = null, last = new Map(); // and where the hard things near it were the last time
 		const low = [0, 0, 0], high = [0, 0, 0];
 
 		// Where its points would be on an empty floor: with its middle there, and turned around.
@@ -44,15 +44,16 @@ export function createGarments() {
 				low[n] = least; high[n] = most;
 			}
 		}
-		const isNear = ({ at: [x, y, z], model: { far } }) => x > low[0] - far - NEAR && x < high[0] + far + NEAR && y > low[1] - far - NEAR && y < high[1] + far + NEAR && z > low[2] - far - NEAR && z < high[2] + far + NEAR;
-		// Is any of its points where something hard is?
-		function meets(solids, some) {
-			return solids.some(({ at: [x, y, z], turned: r, reach, parts }) => {
+		const around = (solids) => solids.map(hard).filter(({ at: [x, y, z], reach, near }) => { const far = reach + near; return x > low[0] - far && x < high[0] + far && y > low[1] - far && y < high[1] + far && z > low[2] - far && z < high[2] + far; });
+		// Is any of its points where something hard is, or near that? isIn: only when it is in there
+		function meets(solids, some, isIn = false) {
+			return solids.some(({ at: [x, y, z], turned: r, reach, parts, near: most = NEAR }) => {
+				const near = isIn ? INTO : most;
 				for (let k = 0; k < size; k += 3) {
 					const dx = some[k] - x, dy = some[k + 1] - y, dz = some[k + 2] - z;
-					if (dx * dx + dy * dy + dz * dz > (reach + NEAR) ** 2) continue;
+					if (dx * dx + dy * dy + dz * dz > (reach + near) ** 2) continue;
 					const a = r[0] * dx + r[1] * dy + r[2] * dz, b = r[3] * dx + r[4] * dy + r[5] * dz, d = r[6] * dx + r[7] * dy + r[8] * dz;
-					if (parts.some(({ sides, middle, far }) => { if (Math.hypot(a - middle[0], b - middle[1], d - middle[2]) > far + NEAR) return false; for (let i = 0; i < sides.length; i += 4) if (sides[i] * a + sides[i + 1] * b + sides[i + 2] * d - sides[i + 3] > NEAR) return false; return true; })) return true;
+					if (parts.some(({ sides, middle, far }) => { if (Math.hypot(a - middle[0], b - middle[1], d - middle[2]) > far + near) return false; for (let i = 0; i < sides.length; i += 4) if (sides[i] * a + sides[i + 1] * b + sides[i + 2] * d - sides[i + 3] > near) return false; return true; })) return true;
 				}
 				return false;
 			});
@@ -79,10 +80,11 @@ export function createGarments() {
 					lead(middle);
 					if (time > lasts && !grip) { at.set(goes); return rest(); }
 					measure(goes);
-					const near = [...solids.filter(isNear).map(hard), ...(high[0] > corner.at[0] - corner.reach ? [corner] : [])];
+					const near = [...around(solids), ...(high[0] > corner.at[0] - corner.reach ? [corner] : [])];
 					if (!(near.length && meets(near, goes)) && (isEven || low[1] > 0.3)) { at.set(goes); weave.outs(); return; }
 					isLive = true; // from here on it is cloth
 					fast.set(speed);
+					weave.wake(lies[which]);
 				} else if (time < lasts && !grip) { time += STEP; lead(middle); }
 				else speed.fill(0);
 				since += STEP;
@@ -91,13 +93,16 @@ export function createGarments() {
 				waited = 0;
 				measure();
 				heights = null;
-				weave.step(STEP * every, { solids: [...solids.filter(isNear).map(hard), corner], ground, walls, grip, guide: grip ? null : { goes, speed, much: guides * smooth(since / SOON) + 1 - guides } });
+				const near = [...around(solids), corner];
+				weave.step(STEP * every, { solids: near.map((one) => ({ ...one, from: last.get(one.came) || one })), ground, walls, grip, guide: grip ? null : { goes, speed, much: smooth(since / SOON) } });
+				last = new Map(near.map((one) => [one.came, one]));
 				if (!grip && time >= lasts && weave.isStill()) rest();
 			},
 			isLive: () => isLive,
-			wakes() { if (!rests) return; rests = false; isLive = true; speed.fill(0); weave.wake(); },
-			// Does one of these things push it?
-			feels: (solids) => rests && meets(solids.filter(isNear).map(hard), at),
+			// It moves again. isGently: it only has to make a little room.
+			wakes(isGently = false) { if (!rests) return; rests = false; isLive = true; speed.fill(0); last.clear(); weave.wake(lies[which], isGently); },
+			// Does one of these things touch it, or push into it?
+			feels: (solids, isIn = false) => rests && meets(around(solids), at, isIn),
 
 			// --- The hand
 			hold(place, to) {
@@ -105,7 +110,7 @@ export function createGarments() {
 				for (let k = 0; k < points; k++) { const far = Math.hypot(at[k * 3] - place[0], at[k * 3 + 1] - place[1], at[k * 3 + 2] - place[2]); if (far < least) { least = far; best = k; } }
 				const from = [at[best * 3], at[best * 3 + 1], at[best * 3 + 2]];
 				grip = Array.from({ length: points }, (_, k) => [k, [0, 1, 2].map((n) => at[k * 3 + n] - from[n])]).filter(([, off]) => Math.hypot(...off) < GRIP).map(([k, off]) => [k, 0.5 * (1 - Math.hypot(...off) / GRIP) + 0.06, ...plus(to, off), off]);
-				rests = false; isLive = true; weave.wake();
+				rests = false; isLive = true; weave.wake(hangs);
 			},
 			pull(to) { for (const one of grip) { const off = one[5]; one[2] = to[0] + off[0]; one[3] = to[1] + off[1]; one[4] = to[2] + off[2]; } },
 			// Let go, it comes down near by, in the way that it has to change the least for. half: how wide the floor is to both sides there, and deep: how far back it goes
@@ -128,7 +133,8 @@ export function createGarments() {
 				const x = clamp(middle[0], -half - low[0], Math.max(half - high[0], -half - low[0])), z = clamp(middle[2], -deep - low[2], Math.max(-0.02 - high[2], -deep - low[2]));
 				for (let k = 0; k < size; k += 3) { goes[k] += x; goes[k + 2] += z; }
 				speed.fill(0);
-				guides = 1; since = -0.15;
+				since = -0.15;
+				weave.takes(lies[which]);
 			},
 
 			// --- How it is seen. part: how much of the next step is over already. door: while it comes through a tear, which holds it together
@@ -163,6 +169,8 @@ export function createGarments() {
 				const [[left, , back], [right, , front]] = other.edges();
 				return low[0] < right && high[0] > left && low[2] < front && high[2] > back;
 			},
+			// Has what it lies on pushed up through it? highAt: how high that is
+			isLifted(highAt) { for (let k = 0; k < size; k += 6) if (highAt(at[k], at[k + 2]) > at[k + 1] + LIFTS) return true; return false; },
 			// How high it lies there, for what lies on it
 			highAt(x, z) {
 				if (!heights) {
@@ -191,7 +199,8 @@ export function createGarments() {
 		async load(name) {
 			const data = await loadFabric(name);
 			if (!Object.keys(all).length) for (const _ of practice()) await new Promise((done) => setTimeout(done, 30));
-			all[name] = { data, held: threads(data, LIKE[name]) };
+			const held = threads(data, LIKE[name]);
+			all[name] = { data, held, hangs: shaped(held, data.hang), lies: data.falls.map(({ keys }) => shaped(held, keys.at(-1).at)) };
 		},
 	};
 }

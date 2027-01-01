@@ -26,9 +26,7 @@ export function createView({ width, height, px }, floor) {
 		// Where that is seen: x and y, px, and how many px a meter is there.
 		sees(at) { const big = lens / depth(at); return [width / 2 + at[0] * big, front - (at[1] * RISES - at[2] * TILT) * big, big]; },
 		// The place that is seen there, on an upright wall so far back.
-		onWall(at, z) { const to = way(at), far_ = (z - eye[2]) / to[2]; return plus(eye, to, far_); },
-		// And the one at a height
-		atHeight(at, y) { const to = way(at), far_ = (y - eye[1]) / to[1]; return far_ > 0 ? plus(eye, to, far_) : null; },
+		onWall(at, z) { const to = way(at); return plus(eye, to, (z - eye[2]) / to[2]); },
 		// What is seen in the lower right corner of the panel, from there on: eight places around that, from below the floor up to near the camera
 		corner: ([left, top]) => [[left, top], [width + 40, top], [left, height + 60], [width + 40, height + 60]].map((at) => { const to = way(at); return plus(eye, to, (-0.02 - eye[1]) / to[1]); }).flatMap((at) => [at, plus(times(at, 0.3), eye, 0.7)]),
 		// The side that goes from the camera through two places at the edge of the panel, as the way to the inside. Seen from the camera it is no more than a line.

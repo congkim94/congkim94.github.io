@@ -12,11 +12,11 @@ const PULL = 19, FASTEST = 9, STRONG = 40, SWINGS = 3.5, KEEPS = 14; // how fast
 
 const way = ([x, y, z]) => ({ x, y, z }), turn = ([x, y, z, w]) => ({ x, y, z, w }), list = ({ x, y, z }) => [x, y, z], listed = ({ x, y, z, w }) => [x, y, z, w];
 
-export async function loadEngine() {
-	const answer = await fetch(FILE);
+let isThere = null; // once is enough, also when the experience is changed and comes back. When it fails it can be tried again
+export const loadEngine = () => (isThere ||= fetch(FILE).then((answer) => {
 	if (!answer.ok) throw new Error(FILE);
-	await start(new Response(answer.body.pipeThrough(new DecompressionStream("gzip")), { headers: { "Content-Type": "application/wasm" } }));
-}
+	return start(new Response(answer.body.pipeThrough(new DecompressionStream("gzip")), { headers: { "Content-Type": "application/wasm" } }));
+}).catch((error) => { isThere = null; throw error; }));
 
 export function createEngine() {
 	const world = new World(way([0, -FALLS, 0])), ray = new Ray(way([0, 0, 0]), way([0, 0, -1])), owners = new Map();
