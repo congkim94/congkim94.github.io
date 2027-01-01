@@ -1,6 +1,5 @@
-"""Draws clothes as they lie on the floor, or on their way there: what clothes_drop.py made of them.
-FLAT=1 PX=1200 SPP=48 OUT=<folder> python <what>.py, then
-OUT=<folder> PX=600 SPP=36 LIE=0 python clothes_lies.py <what> <what clothes_drop.py kept>.npz <which of its pictures, -1 is the last> <name>"""
+"""What the cloth looks like: its weave, its seams, and what is sewn on. clothes_skin.py takes the picture of it.
+The front of the shirt is from shirt.py: FLAT=1 PX=1200 SPP=48 OUT=<folder> python shirt.py"""
 import sys, numpy as np
 from kit import *
 what, kept, name = sys.argv[1], np.load(sys.argv[2]), sys.argv[4]; at, v, f = kept['falls'][int(sys.argv[3])], kept['rest'], kept['faces']
@@ -239,10 +238,10 @@ if what == 'blazer':
     def over(p): # That half is held by two buttons: between them it is a roll, which ends at the pocket. And it pulls from there
         x, y = p.T; bell = lambda d_, wide: np.exp(-(d_/wide)**2); up, t_ = near(p, FOLD); roll = .03*(1-.25*t_)*soft((1-t_)/.2)*(.5+.5*soft((x+.205)/.05))*soft((up+.004)/.018)*np.exp(-(np.maximum(up-.014, 0)/.046)**1.4)
         d_, t_ = near(p, [(-.14,.43), (-.09,.409), (-.028,.394), (.051,.4)]); roll -= .007*bell(d_, .014)*soft(t_/.2+.4)*soft((1-t_)/.4)
-        d_, t_ = near(p, [(-.1,.315), (-.03,.215), (.05,.14), (.12,.07)]); roll += (.01*bell(d_-.06, .035)-.014*bell(d_, .026))*soft(t_/.25)*soft((1-t_)/.2)
+        d_, t_ = near(p, [(-.1,.315), (-.03,.215), (.05,.14), (.12,.07)]); roll += (.009*bell(d_-.055, .035)-.005*bell(d_, .026))*soft(t_/.3)*soft((1-t_)/.3)
         d_, t_ = near(p, [(.075,.648), (.135,.683), (.2,.72)]); roll += (.004*bell(d_+.032, .02)-.008*bell(d_, .014))*soft(t_/.2+.4)*soft((1-t_)/.45)
         d_, t_ = near(p, [(-.12,.462), (-.05,.49), (.03,.545)]); roll += (.004*bell(d_+.02, .014)-.004*bell(d_, .012))*soft(t_/.15)*soft((1-t_)/.6)
-        return .006+roll+.006*soft(1-np.hypot(x+.02, y-.62)/.09)+.012*soft((.33-y)/.2)*soft((-.05-x)/.14)
+        return np.maximum(.006+roll+.006*soft(1-np.hypot(x+.02, y-.62)/.09)+.012*soft((.33-y)/.2)*soft((-.05-x)/.14), .0035) # never under the cloth that it lies on
     hem = [(-.157,.488), (-.167,.464), (-.178,.44), (-.187,.416), (-.24,.395), (-.24,.27), (-.2165,.238), (-.212,.205), (-.204,.175), (-.19,.15), (-.168,.127), (-.13,.1035), (-.0638,.0709), (.0248,.0372), (.1045,.0115), (.13,-.01), (.24,-.01)]
     piece('panel', hem+ARMS[0][::-1]+[(.25,.8), (.085,.86), (.067,.83)]+ROLL[:0:-1], over, .0035, wool, -.005, 2, 9)
     rolls = lambda p: over(p)+.0035+.0085*soft(beside(p, ROLL)/.02)-.0045*soft(beside(p, ROLL)/.075)
@@ -264,7 +263,3 @@ if what == 'bomber': # its collar is thicker
     thick = o.vertex_groups.new(name='thick'); [thick.add([i], float(.45+.55*np.clip((p[1]-NECK-.01)/.05, 0, 1)), 'REPLACE') for i, p in enumerate(v)]; t.vertex_group = 'thick'; t.thickness = .019
 t.offset = -1; t.material_offset = 1; t.material_offset_rim = 2; t.use_even_offset = False
 subsurf(o, 2); add(o, None)
-e = group((-90,0,0) if os.environ.get('FRONT') else (0,0,0)) # FRONT=1: how it looks before it falls, seen from right in front
-if os.environ.get('FRONT'): shoot(name, LIGHT*SIZE[2], rim=SIZE[3]); sys.exit()
-e.rotation_mode = 'QUATERNION'
-floor_shots(name, LIGHT*SIZE[2], SIZE[3], SIZE[0], e, Matrix().to_quaternion(), (0,0)) # where its hem came down is in the middle of each

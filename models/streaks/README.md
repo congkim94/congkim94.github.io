@@ -1,12 +1,12 @@
-# The things that fall out of the tear (`/streaks.html`)
+# The things that fall out of the tear (Rift, on the home page)
 
 Each file is a model in Blender's Python. `kit.py` has the materials, the light and the camera they share.
 They are drawn after the real products, and no product photo is in them. The sticker on the MacBook (`sticker.png`) is cut out of a picture from Cong.
 
 1. `uv venv -p python3.11 blender && uv pip install -p blender/bin/python bpy==4.5.14 pillow numpy scipy`
 2. In this folder: `OUT=<folder> PX=330 SPP=64 <python> macbook.py`. `PX` is the longer side: ball 100, passport 160,
-   pixel 180, cap 270, manta 260, boot 280, roller 280, macbook 420, tabi 320, sony 340, shirt 480, aer 350, suitcase 420, racket 620, bike 860.
-   The jacket, the pants and the blazer are made in another way, see below.
+   pixel 180, cap 270, manta 260, boot 280, roller 280, macbook 420, tabi 320, sony 340, aer 350, suitcase 420, racket 620, bike 860.
+   Clothes are made in another way, see below.
 3. `<python> shapes.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks/shapes.js` makes the
    pictures for the page and the circles they bump into each other with. It needs all of them, or else the names of those that are new.
 
@@ -32,30 +32,29 @@ What is flat falls over and lies there. The floor is seen from above, so those h
 
 2. `<python> lying.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks` puts all of them into one picture,
    and writes down where they are in it.
+3. `<python> onto.py ../../assets/images/streaks ../../assets/javascripts/home-streaks` finds out where each place of their front is in there,
+   so that the page can turn the one picture into the other while they fall over, without a second outline.
 
 ### Clothes
 
-The jacket (`bomber`), the pants, the blazer and the shirt are cloth, and do what cloth does: they hang, fall, crumple and topple over. That is worked out
-here, and the page shows it:
+The jacket (`bomber`), the pants, the blazer and the shirt are cloth, and do what cloth does: they hang, turn over in the air, come down and crumple. That is
+worked out here. The page gets a net of points for each, a picture of its cloth, and where every point is, and how much light it gets, in some moments of
+each fall. It draws the net live (`clothes.js`, `stage.js`), so there is one piece of cloth all the way, and its light and its color stay the same.
 
-- `clothes.py` has the shape of each, how stiff it is, and which moments there are pictures of.
-- `clothes_drop.py` makes a net of that, lets it hang, and lets it fall to the floor.
-- `clothes_lies.py` draws it then: the cloth, the seams and what is sewn on. The front of the shirt is from `shirt.py`.
-- `clothes_moves.py` finds out where each bit of it goes from one picture to the next. The page bends each picture into the next one with that, so that a few
-  of them are enough for it to move smoothly.
-
-`bash clothes_all.sh <python> <what> <folder> <name:yaw,lean,roll> …` does all of that, and puts the pictures into `<folder>/all`. It takes about ten minutes, and
-needs `scikit-image` and `pymeshlab` as well. For the shirt, first run `FLAT=1 PX=1200 SPP=48 OUT=<folder> <python> shirt.py`. These are the ways they fall:
+`clothes.py` has the shape of each, how stiff it is, and the ways it falls. `bash clothes_all.sh <python> <folder> bomber pants blazer shirt` does all of the
+rest, and puts `cloth-….bin` and `cloth-….webp` into the folder, for `assets/images/streaks`. It takes about twenty minutes for each, and needs `scikit-image`
+and `pymeshlab` as well (and `apt install libopengl0` on a server). `QUICK=1` is for a try. These are its steps:
 
 | | |
 | --- | --- |
-| bomber | ja:0,-33,-8 jb:0,-30,20 jc:0,-33,-28 |
-| pants | pa:0,-10,-6 pb:0,-14,24 pc:12,-8,-30 |
-| blazer | ba:0,-33,8 bb:6,-31,-22 bc:-5,-34,18 |
-| shirt | sa:0,-12,-7 sb:0,-16,20 sc:0,-10,-34 |
+| `clothes_hang.py` | makes a net of the shape, and lets it hang |
+| `clothes_look.py`, `clothes_skin.py` | the cloth, the seams and what is sewn on, and all of that laid flat in one picture |
+| `clothes_light.py` | how much light reaches each point |
+| `clothes_fall.py` | how it falls and comes to lie |
+| `clothes_keys.py` | the moments of that which the page needs to show the rest |
+| `clothes_fewer.py`, `clothes_pack.py` | as few points as are enough at that size, packed |
 
-Then put all of them into one folder for `lying.py`. When only clothes are in there, it makes only theirs: a picture for each (`lying-….webp`), and `clothes.js`.
-The page fetches those once the first thing has come out of a tear.
+`clothes_net.py` and `rounds.py` (the circles for when it bumps into something) are what they share. When a file changes, raise its `?v=` in `clothes.js`.
 
 ## The cat
 

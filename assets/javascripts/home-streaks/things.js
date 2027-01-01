@@ -2,15 +2,15 @@
 // floor (floor.js). What is flat falls over and lies there, clothes come to lie in their own way (clothes.js), and the rest stands. Where
 // there is no more room, the ones that have been there longest go. They are pictures (models/streaks) that the graphics chip
 // draws (stage.js), and circles when they bump into each other.
-import { shapes } from "./shapes.js?v=11";
-import { after, back as backTo, chance, closest, createLies, nearest, smooth } from "./lies.js?v=5";
+import { shapes } from "./shapes.js?v=12";
+import { after, back as backTo, closest, createLies, nearest, smooth } from "./lies.js?v=5";
 import { createClothes } from "./clothes.js?v=3";
 import { createCloth } from "./cloth.js?v=11";
 import { createStage } from "./stage.js?v=1";
 import { cover } from "./dots.js?v=1";
 import { CM, RISES, TILT, createFloor, seats } from "./floor.js?v=5";
 import { SLOWS, edge, gathers } from "./through.js?v=5";
-import { SLIDES, SLIMMEST, arrive, lasting, lowest, sideways } from "./arrive.js?v=5";
+import { SLIDES, SLIMMEST, arrive, lasting, lowest, sideways } from "./arrive.js?v=6";
 
 // How long the longer side of each really is, cm, and how much it jumps. So next to each other they have the sizes they have in a room. The first is
 // what the hint lets out. The last number is how much the air holds it up, for what is light.

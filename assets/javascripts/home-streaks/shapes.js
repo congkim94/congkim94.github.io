@@ -1,6 +1,6 @@
 // Made by models/streaks/shapes.py from the pictures in assets/images/streaks. Everything is in parts of the longer side:
 // box is the picture, middle its center of mass in it, body its area, turn how hard it is to turn, and circles (x and y
-// from the middle, and radius) are what it is made of when it bumps into something. hull: the corners around clothes.
+// from the middle, and radius) are what it is made of when it bumps into something.
 export const shapes = {
 	ball: { box: [1.0, 0.99], middle: [0.49, 0.49], body: 0.758, turn: 0.1207, circles: [[0.0, -0.0, 0.484]] },
 	racket: { box: [0.323, 1.0], middle: [0.169, 0.348], body: 0.165, turn: 0.0579, circles: [[-0.009, -0.108, 0.16], [-0.019, -0.188, 0.145], [0.001, -0.028, 0.146], [-0.029, -0.228, 0.119], [0.011, 0.102, 0.094], [0.051, 0.622, 0.029], [0.041, 0.492, 0.029], [0.031, 0.372, 0.029], [0.021, 0.232, 0.047], [0.011, 0.042, 0.115], [0.021, 0.292, 0.034], [0.011, 0.182, 0.06], [0.031, 0.332, 0.03], [0.031, 0.422, 0.025], [0.041, 0.542, 0.025], [0.051, 0.572, 0.025], [0.041, 0.452, 0.025], [-0.099, -0.138, 0.075], [0.001, -0.078, 0.153], [0.021, 0.172, 0.062], [0.001, 0.042, 0.114]] },

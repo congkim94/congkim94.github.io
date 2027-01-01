@@ -1,7 +1,7 @@
 // What the graphics chip draws of the tears (pull.js), in two steps. First the light that goes out from them, one piece of a tear at a time: that has no edges, so few dots
 // are enough. Then the openings, in squares that only look at the pieces that come near to them (see squares() in pull.js).
-import { APART, MOST, POINTS } from "./pull.js?v=11";
-import { GIVES, PASSES, RAGGED } from "./ragged.js?v=2";
+import { APART, MOST, POINTS } from "./pull.js?v=12";
+import { GIVES, RAGGED } from "./ragged.js?v=2";
 
 export const parts = ["room", "smoke", "haze", "hot", "gold", "white", "ink"]; // --flame-… of the theme: darker to hotter, then the words
 export const inShader = (part) => `u${part[0].toUpperCase()}${part.slice(1)}`; // room is uRoom
