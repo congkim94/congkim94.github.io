@@ -11,30 +11,37 @@ const LEAST = 0.024, GIVES = [[0.3, 0.85, 1], [1, 0.68, 0.5], [Infinity, 0.52, 0
 const NONE = -0.08; // where there is no cloth: below the floor
 export const IN = 0.004;
 const LOST = 0.012, SOON = 0.15, FASTEST = 0.25, TIMES = 4, HOLDS = 0.9; // so far in there the engine has it. What gets in deeper is stopped, and the engine gets it out again. Only what is in there so far that the engine can't is taken out here: how much of that in one step, and m/s at most. How often all the places that touch it are gone through for that, and how well cloth holds on to them
-const DENTS = 0.14; // what is round makes a dent, and has to roll out of that: how much slower it gets there, in parts of how soon it would fall
+const DENTS = 0.1; // what is round makes a dent, and has to roll out of that: how much slower it gets there, in parts of how soon it would fall. So it stays where the cloth is nearly flat
 
 export const kinds = GIVES.length, kindOf = (kg) => GIVES.findIndex(([most]) => kg <= most); // how many kinds of weight there are, and which of them something is
 
 // How thick a garment is at each of its points, front and back together: how far it is from the lowest to the highest of them that are about there, as seen from above. And how high the lowest one is
 export function layers(at) {
-	const many = at.length / 3, places = new Map(), thick = new Float32Array(many), lows = new Float32Array(many), key = (x, z) => Math.floor(x / AROUND) * 4096 + Math.floor(z / AROUND);
-	for (let k = 0; k < at.length; k += 3) { const where = key(at[k], at[k + 2]), some = places.get(where); if (some) some.push(k); else places.set(where, [k]); }
-	for (let k = 0; k < at.length; k += 3) {
-		let low = at[k + 1], high = low;
-		for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const n of places.get(key(at[k] + i * AROUND, at[k + 2] + j * AROUND)) || []) {
-			if ((at[n] - at[k]) ** 2 + (at[n + 2] - at[k + 2]) ** 2 > AROUND * AROUND) continue;
-			if (at[n + 1] < low) low = at[n + 1]; else if (at[n + 1] > high) high = at[n + 1];
+	const many = at.length / 3, thick = new Float32Array(many), lows = new Float32Array(many), [x0, x1, z0, z1] = ends(at), wide = Math.floor((x1 - x0) / AROUND) + 1, deep = Math.floor((z1 - z0) / AROUND) + 1;
+	const first = new Int32Array(wide * deep).fill(-1), next = new Int32Array(many), place = (k, at0, n) => Math.floor((at[k * 3 + n] - at0) / AROUND); // the points in a box, one after the other
+	for (let k = 0; k < many; k++) { const box = place(k, z0, 2) * wide + place(k, x0, 0); next[k] = first[box]; first[box] = k; }
+	for (let k = 0; k < many; k++) {
+		const x = at[k * 3], y = at[k * 3 + 1], z = at[k * 3 + 2], i = place(k, x0, 0), j = place(k, z0, 2);
+		let low = y, high = y;
+		for (let q = Math.max(j - 1, 0); q <= Math.min(j + 1, deep - 1); q++) for (let p = Math.max(i - 1, 0); p <= Math.min(i + 1, wide - 1); p++) for (let n = first[q * wide + p]; n >= 0; n = next[n]) {
+			const dx = at[n * 3] - x, dz = at[n * 3 + 2] - z, its = at[n * 3 + 1];
+			if (dx * dx + dz * dz > AROUND * AROUND) continue;
+			if (its < low) low = its; else if (its > high) high = its;
 		}
-		thick[k / 3] = high - low;
-		lows[k / 3] = low;
+		thick[k] = high - low;
+		lows[k] = low;
 	}
 	return { thick, lows };
 }
-// at: where the points of a garment are, thick: how thick it is at each of them, and hangs: how high over what it lies on. ground(x, z): how high that is there. Gives how high it is at each place, for each kind of weight.
-export function createBed(at, thick, hangs, ground) {
+// How far some points reach: to the left, to the right, to the back and to the front
+function ends(at) {
 	let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
 	for (let k = 0; k < at.length; k += 3) { const x = at[k], z = at[k + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
-	const left = Math.floor((x0 - FAR) / CELL) * CELL, back = Math.floor((z0 - FAR) / CELL) * CELL, wide = Math.ceil((x1 + FAR - left) / CELL) + 1, deep = Math.ceil((z1 + FAR - back) / CELL) + 1, soft = new Float32Array(wide * deep), lifts = new Float32Array(wide * deep), much = new Float32Array(wide * deep);
+	return [x0, x1, z0, z1];
+}
+// at: where the points of a garment are, thick: how thick it is at each of them, and hangs: how high over what it lies on. ground(x, z): how high that is there. Gives how high it is at each place, for each kind of weight.
+export function createBed(at, thick, hangs, ground) {
+	const [x0, x1, z0, z1] = ends(at), left = Math.floor((x0 - FAR) / CELL) * CELL, back = Math.floor((z0 - FAR) / CELL) * CELL, wide = Math.ceil((x1 + FAR - left) / CELL) + 1, deep = Math.ceil((z1 + FAR - back) / CELL) + 1, soft = new Float32Array(wide * deep), lifts = new Float32Array(wide * deep), much = new Float32Array(wide * deep);
 	for (let k = 0; k < at.length; k += 3) {
 		const p = (at[k] - left) / CELL, q = (at[k + 2] - back) / CELL, far = FAR / CELL;
 		for (let j = Math.ceil(q - far); j <= q + far; j++) for (let i = Math.ceil(p - far); i <= p + far; i++) {
@@ -64,20 +71,30 @@ function highOn({ left, back, wide, deep, heights }, x, z, kind) {
 	slope[1] = (isBack ? c - a : d - b) / CELL;
 	return isBack ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
 }
-// How high a hard thing is at a place, or 0. It is made of parts, each with flat sides: its top is the lowest of those that look up there. one: see hard() in garments.js
-export function topOf({ at: [x, y, z], turned: [r0, r1, r2, r3, r4, r5, r6, r7, r8], reach, parts }, px, pz) {
-	const dx = px - x, dz = pz - z;
-	if (dx * dx + dz * dz > reach * reach) return 0;
-	let top = 0;
-	for (const { sides } of parts) {
-		let high = Infinity, low = -Infinity;
-		for (let s = 0; s < sides.length && high > low; s += 4) {
-			const u = sides[s], v = sides[s + 1], w = sides[s + 2], ny = r1 * u + r4 * v + r7 * w, far = sides[s + 3] - (r0 * u + r3 * v + r6 * w) * dx - (r2 * u + r5 * v + r8 * w) * dz;
-			if (ny > 1e-4) high = Math.min(high, far / ny); else if (ny < -1e-4) low = Math.max(low, far / ny); else if (far < 0) high = -Infinity;
+// How high a hard thing is, place by place, or 0 where it isn't. It is made of parts, each with flat sides: its top is the lowest of those that look up there. one: see hard() in garments.js. wider: so many m around it count, too
+export function topsOf({ at: [x, y, z], turned: [r0, r1, r2, r3, r4, r5, r6, r7, r8], reach, parts }, wider = 0) {
+	// Each part as it is turned: its middle, how far it reaches, and how high each of its sides is there, and to the right and the front. First come those that look up (ups), and then those that look down
+	const all = parts.map(({ sides, middle: [a, b, c], far }) => {
+		const ups = [], downs = [];
+		for (let s = 0; s < sides.length; s += 4) {
+			const u = sides[s], v = sides[s + 1], w = sides[s + 2], nx = r0 * u + r3 * v + r6 * w, ny = r1 * u + r4 * v + r7 * w, nz = r2 * u + r5 * v + r8 * w, up = Math.abs(ny) > 1e-4 ? ny : 1e-4; // what is upright is as good as steep
+			(up > 0 ? ups : downs).push(y + (sides[s + 3] + wider) / up, -nx / up, -nz / up);
 		}
-		if (high > low) top = Math.max(top, y + high);
-	}
-	return top;
+		return { px: r0 * a + r3 * b + r6 * c, pz: r2 * a + r5 * b + r8 * c, far: (far + wider) ** 2, flat: Float64Array.from([...ups, ...downs]), ups: ups.length };
+	});
+	return (right, front) => {
+		const dx = right - x, dz = front - z;
+		let top = 0;
+		if (dx * dx + dz * dz > (reach + wider) * (reach + wider)) return top;
+		for (const { px, pz, far, flat, ups } of all) {
+			if ((dx - px) * (dx - px) + (dz - pz) * (dz - pz) > far) continue;
+			let high = Infinity, s = 0;
+			for (; s < ups && high > top; s += 3) { const one = flat[s] + flat[s + 1] * dx + flat[s + 2] * dz; if (one < high) high = one; }
+			for (; s < flat.length && high > top; s += 3) if (flat[s] + flat[s + 1] * dx + flat[s + 2] * dz > high) high = 0;
+			if (high > top) top = high;
+		}
+		return top;
+	};
 }
 
 // Goes through the places all over a thing (feet), or the lowest one of a ball: where each is, how high the beds are there, and how steep
@@ -107,7 +124,12 @@ export function stop(body, like, beds, falls, step, isLost) {
 		const long = 1 / Math.sqrt(nx * nx + ny * ny), tx = ny * long, ty = -nx * long;
 		on.push({ ax, ay, az, wants, pushes: [0, 0, 0], ways: [[nx, ny, nz], [tx, ty, 0], [-nz * ty, nz * tx, nx * ty - ny * tx]], spins: null, gives: null }); // the way out, and two ways along the bed
 	});
-	if (like.rolls && most > -0.002) { const part = Math.max(1 - (DENTS * falls * step) / like.rolls / (Math.hypot(wx, wy, wz) || 1), 0); wx *= part; wy *= part; wz *= part; body.setAngvel({ x: wx, y: wy, z: wz }, false); }
+	if (like.rolls && most > -0.002) {
+		const less = DENTS * falls * step, goes = Math.max(1 - less / (Math.hypot(vx, vz) || 1), 0), turns = Math.max(1 - less / like.rolls / (Math.hypot(wx, wy, wz) || 1), 0);
+		vx *= goes; vz *= goes; wx *= turns; wy *= turns; wz *= turns;
+		body.setLinvel({ x: vx, y: v.y, z: vz }, false);
+		body.setAngvel({ x: wx, y: wy, z: wz }, false);
+	}
 	if (!on.length) return most > LOST;
 	// What a push on one of these ways does: to how it turns (spins), and how much faster that place gets on that way (gives)
 	const light = 1 / body.mass(), { m11, m12, m13, m22, m23, m33 } = body.effectiveWorldInvInertia();

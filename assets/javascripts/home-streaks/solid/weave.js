@@ -11,6 +11,7 @@ const AIR = 0.35; // how much the air slows it down, per second
 const THICK = 0.011, THIN = 0.017, SLIM = 0.045, MIDDLE = 0.008; // how far cloth stays away from what is hard, and from what is as slim as a handle, which would slip through between two points. And the middle between two of them
 const WRONG = 0.35; // what looks down more than that is the lower side of something hard. Cloth over that doesn't get out there, and cloth under it not on its upper side
 const APART = 0.016, CELL = 0.024, LOOKS = 3; // how far two layers stay apart, how large the boxes are that they are looked for in, and every how many steps
+const WALL = 0.03; // m from a wall, where that is looked at
 const BEHIND = 0.12, SIDES = 0.5, BETWEEN = 0.009, ASIDE = 0.1; // m that the back of a garment is behind its front at most, and how much that has to face up or down, m that they stay apart, and that they can have slid along each other for that
 const CLOSE = 0.6, ROUNDS = 2; // how far it is from one patch to the next at most, in parts of how large they are, and how often it is worked out how each is turned
 const HOLDS = 0.75, FLOOR = 0.9, RUBS = 0.35, SLIPS = 0.3, GRIPS = [0.05, 0.4]; // how well what is hard holds on to cloth, and how well the floor does, and cloth on cloth. And how much of that the floor does when it has just come down, and from when to when it gets there, s: so it slips flat, and isn't upset
@@ -281,8 +282,11 @@ export function createWeave(net, at, fast) {
 			}
 		}
 		if (!found.count) return found;
-		// Threads with both ends near the same part of it
-		for (let e = 0; e < from.length; e++) for (let both = found.near[from[e] / 3] & found.near[to[e] / 3]; both; both &= both - 1) { found.threads = room(found.threads, found.past); found.threads[found.past++] = e; found.threads[found.past++] = 31 - Math.clz32(both & -both); }
+		// Threads with both ends near the same part of it: where these two are in sides
+		for (let e = 0; e < from.length; e++) {
+			const a = from[e] / 3, b = to[e] / 3;
+			for (let both = found.near[a] & found.near[b]; both; both &= both - 1) { const m = 31 - Math.clz32(both & -both); found.threads = room(found.threads, found.past); found.threads[found.past++] = a * parts.length + m; found.threads[found.past++] = b * parts.length + m; }
+		}
 		// Where cloth doesn't get out of it: below, or above when it lies on the cloth
 		parts.forEach(({ sides }, m) => { for (let s = 0; s < sides.length; s += 4) { const up = r1 * sides[s] + r4 * sides[s + 1] + r7 * sides[s + 2]; found.wrong[m][s / 4] = (isOver ? up : -up) > WRONG ? 1 : 0; } });
 		return found;
@@ -325,8 +329,8 @@ export function createWeave(net, at, fast) {
 		}
 		// Between two points that are on different sides of it an edge or a corner can be in the cloth. There the middle of the thread is taken out of it, and both of them with that.
 		for (let i = 0; i < past; i += 2) {
-			const e = threads[i], m = threads[i + 1], k = from[e], n = to[e], many__ = parts.length;
-			if (before[(k / 3) * many__ + m] === before[(n / 3) * many__ + m]) continue;
+			if (before[threads[i]] === before[threads[i + 1]]) continue;
+			const m = threads[i] % parts.length, k = ((threads[i] - m) / parts.length) * 3, n = ((threads[i + 1] - m) / parts.length) * 3;
 			const { sides, open } = parts[m], dx = at[k] - x, dy = at[k + 1] - y, dz = at[k + 2] - z, ex = at[n] - x, ey = at[n + 1] - y, ez = at[n + 2] - z;
 			const a = r0 * dx + r1 * dy + r2 * dz, b = r3 * dx + r4 * dy + r5 * dz, c = r6 * dx + r7 * dy + r8 * dz, p = r0 * ex + r1 * ey + r2 * ez, q = r3 * ex + r4 * ey + r5 * ez, o = r6 * ex + r7 * ey + r8 * ez;
 			let least = Infinity, side = -1, deep = 0;
@@ -342,6 +346,8 @@ export function createWeave(net, at, fast) {
 			for (const one of [k, n]) { at[one] += nx; at[one + 1] += ny; at[one + 2] += nz; was[one] += nx; was[one + 1] += ny; was[one + 2] += nz; nudged[one / 3] |= moves; }
 		}
 	}
+	// A wall: the way inside, and how far along that it is. may: how far a point can get until the next step, besides what it goes now
+	const isAt = ([nx, ny, nz, far], may) => { for (let k = 0, n = 0; k < many; k++, n += 3) if (at[n] * nx + at[n + 1] * ny + at[n + 2] * nz - far < goes[k] + may) return true; return false; };
 	function keepIn([nx, ny, nz, far]) {
 		for (let k = 0; k < size; k += 3) { const off = at[k] * nx + at[k + 1] * ny + at[k + 2] * nz - far; if (off < 0) { at[k] -= nx * off; at[k + 1] -= ny * off; at[k + 2] -= nz * off; } }
 	}
@@ -445,6 +451,7 @@ export function createWeave(net, at, fast) {
 			if (grip) turnGrip(grip);
 			for (let k = 0, n = 0; k < many; k++, n += 3) goes[k] = Math.sqrt(fast[n] * fast[n] + fast[n + 1] * fast[n + 1] + fast[n + 2] * fast[n + 2]) * seconds * 1.2;
 			const close = solids.map((one) => touchy(one, 0.012 + moved * 0.4 + Math.hypot(...one.at.map((x, k) => x - one.from.at[k])) + Math.hypot(...one.spin) * one.reach * seconds));
+			const reach = WALL + moved + (grip ? Math.hypot(...plus(grip.to, grip.from, -1)) : 0), sides = walls.filter((one) => isAt(one, reach));
 			for (let n = 0; n < STEPS; n++) {
 				fall(h, slow, guide);
 				stays.set(held);
@@ -456,7 +463,7 @@ export function createWeave(net, at, fast) {
 				unstick();
 				keepOrder();
 				for (let i = 0; i < solids.length; i++) keepOut(midway(solids[i], (n + 1) / STEPS, seconds), close[i], h);
-				for (const one of walls) keepIn(one);
+				for (const one of sides) keepIn(one);
 				keepUp(holds);
 				for (let k = 0; k < size; k++) { const one = (at[k] - was[k]) / h; fast[k] = one > FASTEST ? FASTEST : one < -FASTEST ? -FASTEST : one; }
 			}

@@ -11,7 +11,7 @@ async function makeThings(how) {
 	if (isComputer) {
 		let solids = null;
 		try {
-			solids = (await import("./home-streaks/solid/solids.js?v=5")).createSolids(how);
+			solids = (await import("./home-streaks/solid/solids.js?v=6")).createSolids(how);
 			if (solids) { await solids.load(); return solids; }
 		} catch { solids?.end(); }
 	}

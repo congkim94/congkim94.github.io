@@ -3,12 +3,12 @@
 // In meters and seconds (view.js).
 import { MADE } from "../made.js?v=1";
 import { gathers } from "../through.js?v=6";
-import { createBed, layers, topOf } from "./beds.js?v=1";
+import { createBed, layers, topsOf } from "./beds.js?v=2";
 import { createDress, loadDress } from "./dress.js?v=3";
-import { STEP } from "./engine.js?v=2";
+import { STEP } from "./engine.js?v=3";
 import { about, after, axes, plus } from "./space.js?v=1";
 import { AHEAD, RIGHT, UP } from "./view.js?v=1";
-import { WEIGHT, createWeave, shaped, threads } from "./weave.js?v=4";
+import { WEIGHT, createWeave, shaped, threads } from "./weave.js?v=5";
 
 // How firm each is. patch: how large the parts of it are that keep their shape, m from their middle to their edge, and firm: how soon they get back to it, radians per second. calms: how soon its parts stop
 // moving against each other, per second. rough: how little it shines, fuzz: how much light its fibers catch, and light: how bright the lamps are for it, so that it looks like on a phone.
@@ -20,7 +20,7 @@ const NEAR = 0.03, SOONER = 0.045, INTO = 0.005; // m that something is away fro
 const GRIP = 0.05, FOLLOWS = 19; // m around the place where the hand holds it, and how soon it follows the hand, per second: the heavier, the later
 const FRONT = 0.02, BACK = 0.06, FALLS = 1, EDGE = 0.02, SPARE = 0.1, VARIES = 0.008, TOO_LARGE = 3; // how much what falls would rather lie with its top to the back, and how much on its back, and how long it may take to get down. m that it stays away from the front edge, and that it can reach past the wall. How much it is all the same which way it lies, and how much it matters that it fits
 const THICKER = [0.6, 1.5, 0.01], HANGS = 0.3, BESIDE = 0.03; // how thick it can be where it lies there, in parts of how thick it is when it lies flat, and m more than that. How high it can hang over what it lies on. And m around what lies on it, where that presses it down, too
-const BOX = 0.03, LIFTS = 0.015, MOVES = 0.006, GONE = 0.03; // m, for how high it lies, for what falls on it. How much higher than that what it lies on itself has to get to move it, and how far what is hard has to get, and until that counts as gone
+const BOX = 0.03, LIFTS = 0.015, MOVES = 0.006, GONE = 0.03, HAIR = 0.0002; // m, for how high it lies, for what falls on it. How much higher than that what it lies on itself has to get to move it, and how far what is hard has to get, and until that counts as gone. And what is too little to be seen
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
 
@@ -32,9 +32,9 @@ export function createGarments() {
 
 	function make(name) {
 		const { data, dress, held, hangs, lies, thick } = all[name], { points, index, of, hang } = data, size = points * 3;
-		const at = new Float64Array(size), fast = new Float64Array(size), goes = new Float64Array(size), seen = new Float64Array(size), soft = new Float32Array(points), lifts = new Float32Array(points), weave = createWeave(held, at, fast), { began, out } = weave;
+		const at = new Float64Array(size), fast = new Float64Array(size), goes = new Float64Array(size), soft = new Float32Array(points), lifts = new Float32Array(points), weave = createWeave(held, at, fast), { began, out } = weave;
 		const net = { isCloth: true, name, points: new Float32Array(dress.many * 3), outs: new Float32Array(dress.many * 3), uv: dress.uv, shines: dress.shines, index: dress.index, outside: dress.outside, inside: dress.inside, casts: dress.casts, thick: data.thick, tone: data.tone, lining: data.inside, rough: LIKE[name].rough, fuzz: LIKE[name].fuzz, light: LIKE[name].light, parts: null, isNew: false };
-		let which = 0, turn = 0, time = 0, isLive = false, rests = false, isShown = false, grip = null, downs = 0, every = 0, waited = 0, heights = null, last = new Map(), props = null; // and where the hard things near it were the last time. And since it came to rest: the ones under it, which hold it up, and where each was then
+		let which = 0, turn = 0, time = 0, isLive = false, rests = false, isShown = false, grip = null, downs = 0, every = 0, waited = 0, heights = null, last = new Map(), props = null, seen = new Float32Array(size), next = new Float32Array(size); // and where the hard things near it were the last time. And since it came to rest: the ones under it, which hold it up, and where each was then. And where its points are in the picture, and in the next one
 		const low = [0, 0, 0], high = [0, 0, 0];
 
 		// How it is turned in the air, so long before it touches the floor or after that
@@ -78,7 +78,7 @@ export function createGarments() {
 			for (const [came, one] of last) if (!props.has(came) && !one.over?.has(me) && covers(one)) props.set(came, one.at);
 		}
 		// Is it over that, as seen from above?
-		function covers(one) { for (let k = 0; k < size; k += 3) if (topOf(one, at[k], at[k + 2]) > 0) return true; return false; }
+		function covers(one) { const top = topsOf(one); for (let k = 0; k < size; k += 3) if (top(at[k], at[k + 2]) > 0) return true; return false; }
 
 		const self = {
 			net,
@@ -121,12 +121,12 @@ export function createGarments() {
 			isDown: () => isLive && !grip && weave.isDown(),
 			// What it is for what falls on it (beds.js). under: the hard things that it lies on, and over: those that lie on it. ground: see weave.js. It is as thick, and hangs as high, as it was before something lay on it.
 			bed(under, over, ground) {
-				const its = under.map(hard).filter(isNear), on = over.map(hard).filter(isNear), below = (x, z) => its.reduce((high, one) => Math.max(high, topOf(one, x, z)), ground ? ground(x, z) : 0);
+				const tops = around(under).map((one) => topsOf(one)), below = (x, z) => { let high = ground ? ground(x, z) : 0; for (const top of tops) high = Math.max(high, top(x, z)); return high; };
 				if (rests) {
-					const { thick: now, lows } = layers(at), flat = thick[which], [least, most, more] = THICKER, isUnder = (x, z) => on.some((one) => [[0, 0], [BESIDE, 0], [-BESIDE, 0], [0, BESIDE], [0, -BESIDE]].some(([i, j]) => topOf(one, x + i, z + j) > 0));
+					const { thick: now, lows } = layers(at), flat = thick[which], [least, most, more] = THICKER, on = around(over).map((one) => topsOf(one, BESIDE));
 					for (let k = 0; k < points; k++) {
 						const x = at[k * 3], z = at[k * 3 + 2];
-						if (on.length && isUnder(x, z)) continue;
+						if (on.some((top) => top(x, z) > 0)) continue;
 						soft[k] = clamp(now[k], flat[k] * least, flat[k] * most + more);
 						lifts[k] = clamp(lows[k] - below(x, z), 0, HANGS);
 					}
@@ -155,25 +155,26 @@ export function createGarments() {
 			// where it is down first. half: how wide the floor is to both sides there, and deep: how far back it goes
 			drop(half, deep) {
 				grip = null;
-				const some = [];
+				const lands = new Float64Array(Math.ceil(size / 21) * 3);
 				let best = null, all = 0;
-				for (let k = 0; k < size; k += 21) { // where it would come down by itself, and how soon
-					const left = (fast[k + 1] + Math.sqrt(fast[k + 1] ** 2 + 2 * WEIGHT * Math.max(at[k + 1], 0.01))) / WEIGHT, much = 1 / (left + 0.08) ** 4;
-					some.push([k, at[k] + fast[k] * left, at[k + 2] + fast[k + 2] * left, much]);
-					all += much;
+				for (let k = 0, n = 0; k < size; k += 21, n += 3) { // where some of its points would come down by themselves, and how much each counts: the sooner, the more
+					const left = (fast[k + 1] + Math.sqrt(fast[k + 1] ** 2 + 2 * WEIGHT * Math.max(at[k + 1], 0.01))) / WEIGHT;
+					lands[n] = at[k] + fast[k] * left; lands[n + 1] = at[k + 2] + fast[k + 2] * left;
+					all += lands[n + 2] = 1 / (left + 0.08) ** 4;
 				}
 				lies.forEach(({ at: lie }, way) => {
 					const own = Math.random() * VARIES;
-					for (const side of [1, -1]) for (let n = 0; n < 24; n++) {
-						const angle = (n / 24) * Math.PI * 2, p = Math.cos(angle), q = Math.sin(angle), there = some.map(([k]) => [lie[k] * p + lie[k + 2] * side * q, lie[k + 2] * side * p - lie[k] * q]);
+					for (const side of [1, -1]) for (let turned = 0; turned < 24; turned++) {
+						const angle = (turned / 24) * Math.PI * 2, p = Math.cos(angle), q = Math.sin(angle);
+						let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, dx = 0, dz = 0, far = 0; // how far it reaches then, and how far those points have to go for it
+						for (let k = 0, n = 0; k < size; k += 21, n += 3) {
+							const right = lie[k] * p + lie[k + 2] * side * q, front = lie[k + 2] * side * p - lie[k] * q, a = lands[n] - right, b = lands[n + 1] - front, much = lands[n + 2] / all;
+							if (right < x0) x0 = right; if (right > x1) x1 = right; if (front < z0) z0 = front; if (front > z1) z1 = front;
+							dx += a * much; dz += b * much; far += (a * a + b * b) * much;
+						}
 						// As near to that as it can get, with all of it on the floor
-						let lacks = 0;
-						const [x, z] = [[-half, half], [-deep - SPARE, -EDGE]].map(([from, to], i) => {
-							const ends = there.map((one) => one[i]), least = from - Math.min(...ends), most = to - Math.max(...ends);
-							lacks += Math.max(least - most, 0) ** 2;
-							return most < least ? (least + most) / 2 : clamp(some.reduce((sum, one, m) => sum + (one[i + 1] - there[m][i]) * one[3], 0) / all, least, most);
-						});
-						const cost = some.reduce((sum, one, m) => sum + ((one[1] - there[m][0] - x) ** 2 + (one[2] - there[m][1] - z) ** 2) * one[3], 0) / all + FRONT * Math.sin(angle / 2) ** 2 + (side < 0 ? BACK : 0) + lacks * TOO_LARGE + own;
+						const [x, z] = [[dx, -half - x0, half - x1], [dz, -deep - SPARE - z0, -EDGE - z1]].map(([wants, least, most]) => (most < least ? (least + most) / 2 : clamp(wants, least, most))), lacks = Math.max(x1 - x0 - half * 2, 0) ** 2 + Math.max(z1 - z0 - deep - SPARE + EDGE, 0) ** 2;
+						const cost = far - 2 * (x * dx + z * dz) + x * x + z * z + FRONT * Math.sin(angle / 2) ** 2 + (side < 0 ? BACK : 0) + lacks * TOO_LARGE + own;
 						if (!best || cost < best.cost) best = { cost, way, side, p, q, x, z };
 					}
 				});
@@ -190,14 +191,18 @@ export function createGarments() {
 			show(view, part, door = null) {
 				if (isShown) return; // it lies there as before
 				const gather = door && gathers(door), on = rests || !every ? 1 : Math.min((waited + part) / every, 1);
+				let most = 0;
 				for (let k = 0; k < size; k += 3) {
 					let x = began[k] + (at[k] - began[k]) * on, y = began[k + 1] + (at[k + 1] - began[k + 1]) * on, z = began[k + 2] + (at[k + 2] - began[k + 2]) * on;
 					if (gather) { const place = [x, y, z], [px, py, big] = view.sees(place), [gx, gy, near] = gather(px, py); [x, y, z] = plus(plus(plus(place, RIGHT, (gx - px) / big), UP, (py - gy) / big), AHEAD, -near / big); }
-					seen[k] = x; seen[k + 1] = y; seen[k + 2] = z;
+					next[k] = x; next[k + 1] = y; next[k + 2] = z;
+					most = Math.max(most, Math.abs(x - seen[k]), Math.abs(y - seen[k + 1]), Math.abs(z - seen[k + 2]));
 				}
+				isShown = rests;
+				if (most < HAIR && !rests) return; // nobody would see that, and the picture of it is a lot of work
+				[seen, next] = [next, seen];
 				dress.show(seen, net.points, net.outs);
 				net.isNew = true;
-				isShown = rests;
 			},
 			shift(x, z) { for (const all of [at, began, goes]) for (let k = 0; k < size; k += 3) { all[k] += x; all[k + 2] += z; } isShown = false; measure(); heights = null; },
 			// The first place of it on a way from there, and how far that is, or null
@@ -253,6 +258,7 @@ export function createGarments() {
 		for (let k = 0; k < 80; k++) {
 			one.step([0, 0.7 - k * 0.02, -0.5], [box], { isOut: k > 5, corner, ground: k % 2 ? () => 0 : null, walls: [[0, 0, 1, -2]], half: 0.7, deep: 1 });
 			one.show(null, 1);
+			if (k > 40 && k % 4 === 0) one.bed([box], [box], null);
 			if (k % 2) await new Promise((done) => setTimeout(done, 30));
 		}
 	}

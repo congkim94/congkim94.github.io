@@ -2,7 +2,7 @@
 // the other sides it ends where the panel does, as seen from the camera (view.js): so nothing can get out of sight, and what leans there leans on the
 // edge of the panel. In meters and seconds.
 import { CoefficientCombineRule, ColliderDesc, Ray, RigidBodyDesc, World, start } from "../../vendor/rapier3d.js?v=1";
-import { CELL, kinds } from "./beds.js?v=1";
+import { CELL, kinds } from "./beds.js?v=2";
 import { between, cross, dot, plus, times, turned, undone, unit } from "./space.js?v=1";
 
 const FILE = "/assets/javascripts/vendor/rapier3d.bin?v=1";
