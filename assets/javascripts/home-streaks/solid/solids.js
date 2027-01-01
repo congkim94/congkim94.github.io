@@ -30,7 +30,7 @@ const HANGS = 0.42, PAST = 0.15; // m that clothes in the hand are above the flo
 const PLAY = 0.37; // how far back the ball comes down that the cat is going to play with (0 at the front, 1 at the wall)
 const TOYS = ["ball", "cap", "manta", "passport", "sony"], WEAKER = 0.35, LOW = 0.18; // what is light enough for her to play with, how much slower than a ball the others get, and how high it can lie, m
 const SQUARE = 0.05, HIGHER = 2; // m: how large the squares are in which she knows the floor, and from how high up it is looked at for that
-const STANDS = 0.1; // m: what is that high stands there, and she can smell at it
+const STANDS = 0.1, WINDOW = 0.6; // m: what is that high stands there, and she can smell at it. And what is further to one side of her than that isn't seen in front of her
 const PUSHES = 0.05, MANY = 1; // m/s. What is slower than that doesn't move clothes that lie there. And how many clothes can move at the same time without less work on each. On a phone that is only the one in the hand
 const RARELY = 4; // steps. A phone works out its clothes once for each picture, when it is too slow to do that more often, but no less often than that. So it doesn't fall further and further behind
 const BEATS = 12, GOT = 0.004, GIVESUP = 0.4; // steps: how often it is looked who lies on whom, and how high the clothes are that still move. And m that something that lies on them can be off before it is moved. And seconds that something tries to get out of them, before it is under them
@@ -135,6 +135,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		if (wants === dots) return;
 		dots = wants;
 		cover(canvas, panel, dots);
+		hasMoved = true; // it is empty now
 	}
 
 	// Draws something that isn't there, and then again what is, so that nobody sees it. So the chip has done all of it before when it counts. Gives how long it took at best, ms. enough: when it gets there it is done
@@ -342,6 +343,14 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	const shines = () => (motionOk ? glow() : { much: 0, x: 0, y: 0 }); // the light of the tears, which goes again by itself
 	const isStill = () => lamp === (things.length ? 1 : 0) && !shines().much && !hand && things.every(rests);
 
+	// Does it cover the cat? It has to be in front of her and not far to one side, and not all of it lower in the picture than her paws. low and high: between which places it is. Of her toy all is in front of her (2).
+	function covers(thing, low, high) {
+		const { x, z, slope } = cat, near = z + Math.abs(slope) * WINDOW;
+		if (low[0] > x + WINDOW || high[0] < x - WINDOW || (high[2] < z - Math.abs(slope) * WINDOW && thing !== toy?.thing)) return 0;
+		if (thing === toy?.thing) return 2;
+		return Math.min(...reaches(thing).map((one) => view.sees(one)[1])) < view.sees([x, 0, near])[1] ? 1 : 0;
+	}
+
 	// part: how much of the next step is over already
 	function draw(part = 1) {
 		if (!paint.isReady() || !view) return;
@@ -356,20 +365,23 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 			const seen = { shade: door ? clamp(door.gone / door.lasts, 0, 1) : 1, lit: 0.08 * (1 - smooth(age / 0.7)), door: door && edge(door) };
 			if (garment) {
 				const moved = garment.show(view, part, door), [low, high] = garment.edges(), middle = plus(times(low, 0.5), high, 0.5);
-				return { ...seen, moved, net: garment.net, came: thing.came, place: null, turn: null, gives: [garment.net.light, garment.net.light], far: 0.2 * clamp(-middle[2] / view.deep, 0, 1), away: view.depth(middle), front: high[2] };
+				return { ...seen, moved, net: garment.net, came: thing.came, place: null, turn: null, gives: [garment.net.light, garment.net.light], far: 0.2 * clamp(-middle[2] / view.deep, 0, 1), away: view.depth(middle), covers: cat && covers(thing, low, high) };
 			}
 			const now = was ? plus(was, plus(at, was, -1), part) : at, how = axes(was ? mixed(wasTurned, turn, part) : turn);
 			if (flip) for (const k of [0, 1, 2]) how[k] *= -1;
 			const moved = thing.drawn ? off(now, how, thing.drawn, model.far) : 0; // since the last picture
 			thing.drawn = { at: now, turned: how };
-			return { ...seen, moved, net: models[name].net, turn: how, place: [...how.map((one) => one * model.reach), ...now], gives: [model.key, model.key * model.rim], far: 0.2 * clamp(-now[2] / view.deep, 0, 1), away: view.depth(now), front: thing === toy?.thing ? Infinity : now[2] + model.far };
+			return { ...seen, moved, net: models[name].net, turn: how, place: [...how.map((one) => one * model.reach), ...now], gives: [model.key, model.key * model.rim], far: 0.2 * clamp(-now[2] / view.deep, 0, 1), away: view.depth(now), covers: cat && covers(thing, now.map((v) => v - model.far), now.map((v) => v + model.far)) };
 		}).sort((a, b) => b.away - a.away);
 		const how = { view, some: all, isHalf: isPhone && raf > 0, spots, glow: shine.much > 0.01 ? [...view.onWall([shine.x, shine.y], -view.deep + 0.1), shine.much * 1.5] : [0, 0, 0, 0] };
 		if (cat) { // first what is in front of her
-			cat.front.copy(paint.draw({ ...how, hasMoved, wall: cat }) ? canvas : null);
+			const isAny = paint.draw({ ...how, hasMoved, wall: cat });
+			cat.front.copy(isAny ? canvas : null);
+			if (!hasMoved && (!isAny || paint.again())) return; // all of it is as it was drawn last
 			hasMoved = false;
 		}
 		paint.draw({ ...how, hasMoved });
+		if (cat && !raf) paint.keep();
 		hasMoved = false;
 	}
 	function tick(now) {
@@ -517,7 +529,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 			return { size: SQUARE * 10, left: left * 10, columns, rows, high, cloth, things: stands };
 		},
 		// She is there now. What is in front of this upright plane is drawn once more, over her (cat-front.js). It goes through x and z, and comes nearer by so much to the right (slope). null: she isn't there any more
-		before(front, { x = 0, z = 0, slope = 0 } = {}) { cat = front && { front, x: x / 10, z: z / 10, slope }; if (view && !raf) draw(); },
+		before(front, { x = 0, z = 0, slope = 0 } = {}) { cat = front && { front, x: x / 10, z: z / 10, slope }; if (cat && view && !raf) draw(); },
 		wake, // when a tear opens
 		// for the tests: what follows
 		clear() { for (const one of clothes()) lift(one); for (const { body, garment } of things) { if (body) engine.remove(body); if (garment) paint.forget(garment.net); } things = []; toy = null; row = THINGS.map((_, k) => k); },

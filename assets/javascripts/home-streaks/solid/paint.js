@@ -144,7 +144,13 @@ in vec2 vAt; uniform vec4 uColor; uniform float uSoft; out vec4 color;
 ${NOISE}
 void main() { float a = pow(max(1.0 - dot(vAt, vAt), 0.0), uSoft) * uColor.a; a = max(a + (noise() - 0.5) / 255.0, 0.0); color = vec4(uColor.rgb * a, a); }`];
 
-const WINDOW = 0.6; // m: what is further to the side of the cat than that isn't seen in front of her
+// A picture that was drawn before, dot by dot: see again()
+const AGAIN = [`#version 300 es
+layout(location = 0) in vec2 aAt;
+void main() { gl_Position = vec4(aAt * 2.0 - 1.0, 0.0, 1.0); }`, `#version 300 es
+precision mediump float;
+uniform sampler2D uPicture; out vec4 color;
+void main() { color = texelFetch(uPicture, ivec2(gl_FragCoord.xy), 0); }`];
 // The wall that only hides what is behind it: see draw()
 const WALL = [`#version 300 es
 layout(location = 0) in vec2 aAt; uniform mat4 uView; uniform vec3 uWall;
@@ -234,7 +240,7 @@ export function createPaint(canvas, { light, dark, back }) {
 	if (!gl) return null;
 	if (SLOW.test(gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL || gl.RENDERER))) { giveBack(); return null; }
 	const { program, use, ready } = createPrograms(gl), colors = { uLight: rgb(light), uDark: rgb(dark) };
-	let programs = null, square = null, mirror = null, shades = null, frames = [], ground = [], sharpest = null, sees = null, spot = [0, 0, 1, 1], kept = new Map(), isReady = false, late = -1;
+	let programs = null, square = null, mirror = null, shades = null, frames = [], ground = [], sharpest = null, sees = null, spot = [0, 0, 1, 1], kept = new Map(), last = null, isReady = false, late = -1; // last: see keep()
 
 	function picture(wide, high, kind = gl.RGBA8, many = 1) {
 		const made = gl.createTexture();
@@ -256,9 +262,10 @@ export function createPaint(canvas, { light, dark, back }) {
 
 	async function build() {
 		isReady = false;
-		programs = Object.fromEntries(Object.entries({ MIRROR, CAST, FLOOR, SOFT, GROUNDED, SPOT, WALL, SOLID: THING(false), CLOTH: THING(true) }).map(([name, text]) => [name, program(text)]));
+		programs = Object.fromEntries(Object.entries({ MIRROR, CAST, FLOOR, SOFT, GROUNDED, SPOT, AGAIN, WALL, SOLID: THING(false), CLOTH: THING(true) }).map(([name, text]) => [name, program(text)]));
 		sharpest = gl.getExtension("EXT_texture_filter_anisotropic");
 		kept = new Map();
+		last = null;
 		square = gl.createVertexArray();
 		gl.bindVertexArray(square);
 		gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -442,12 +449,12 @@ export function createPaint(canvas, { light, dark, back }) {
 		// view: see view.js. some: all there is, from the one that is furthest away to the nearest. Each has its net, where it is (place, and turn, how it is turned),
 		// how many came before it (came, for clothes), and how it is lit (gives, and lit, far and door as in stage.js), and how far it has got since the last picture (moved, m). hasMoved: if not, the shadows are as they were, and isHalf: see cast().
 		// spots: light on the floor, each as where it is, how large, its color, how much, and how soon it gets less. glow: where a tear is, and how much light comes out of it
-		// wall: for what is in front of the cat: an upright plane there, see before() in solids.js. Then only what is nearer than that is drawn, and nothing of the floor. front: how near each thing comes, m. Says if there is any.
+		// wall: for what is in front of the cat: an upright plane there, see before() in solids.js. Then only the things that cover her are drawn, as far as they are nearer than that, and nothing of the floor. covers: 1 for these, and 2 for what is all in front of it. Says if there are any. If not, nothing was drawn.
 		draw({ view, some, hasMoved, isHalf = false, spots, glow, wall = null }) {
 			some = some.filter(({ net }) => kept.has(net.name)); // after the graphics were away, some of them have to be loaded again
 			for (const { net } of some) if (!net.parts) put(net); else if (net.isNew) { move(net); net.isNew = false; }
 			if (hasMoved) cast(some.filter(({ shade }) => shade > 0), isHalf);
-			if (wall) some = some.filter(({ front }) => front > wall.z - Math.abs(wall.slope) * WINDOW);
+			if (wall) some = some.filter(({ covers }) => covers);
 			if (!some.length && wall) return false;
 			gl.viewport(0, 0, canvas.width, canvas.height);
 			gl.depthMask(true);
@@ -487,14 +494,31 @@ export function createPaint(canvas, { light, dark, back }) {
 			};
 			const order = [...full.filter(({ net }) => !net.isCloth).reverse(), ...cloth, ...some.filter(isClear)];
 			if (wall) { // what is all in front of it comes before the wall, and that hides the rest as far as it is behind it
-				order.filter(({ front }) => front === Infinity).forEach(paint);
+				order.filter(({ covers }) => covers > 1).forEach(paint);
 				gl.colorMask(false, false, false, false);
 				use(programs.WALL, { uView: view.matrix, uWall: [wall.x, wall.z, wall.slope] });
 				rectangle();
 				gl.colorMask(true, true, true, true);
 			}
-			order.filter(({ front }) => !wall || front < Infinity).forEach(paint);
+			order.filter(({ covers }) => !wall || covers < 2).forEach(paint);
 			gl.disable(gl.DEPTH_TEST);
+			return true;
+		},
+		// Keeps all that was drawn last, and puts it back. That is a lot less work than to draw it once more. again: says if there was something.
+		keep() {
+			const { width, height } = canvas;
+			if (last?.width !== width || last.height !== height) { gl.deleteTexture(last?.made ?? null); last = { made: picture(width, height), width, height }; }
+			look(0, gl.TEXTURE_2D, last.made);
+			gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+		},
+		again() {
+			if (!last || last.width !== canvas.width || last.height !== canvas.height) return false;
+			gl.viewport(0, 0, last.width, last.height);
+			gl.disable(gl.BLEND);
+			look(0, gl.TEXTURE_2D, last.made);
+			use(programs.AGAIN, { uPicture: 0 });
+			rectangle();
+			gl.enable(gl.BLEND);
 			return true;
 		},
 		end: giveBack,

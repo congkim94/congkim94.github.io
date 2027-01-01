@@ -45,6 +45,7 @@ const FASTEST = 2800; // px/s
 const HIT = 80; // px/s. What hits harder than this wakes what it hits
 const PLAY = 0.37; // how far back the ball comes down that the cat is going to play with
 const SQUARE = 0.5, FLAT = 3, TALL = 3; // dm: how large the squares are in which the cat knows the floor. cm: what is flatter than that she walks over, and not around. And dm, how high the rest is for her
+const WINDOW = 6; // dm: what is further to the side of the cat than that isn't seen in front of her
 const ASKS = 2; // how often one that came down on another looks for a better place
 const LIFTED = 40; // px that a thing in the hand is above the floor, as long as it is in front of that
 const DOTS = 3, MOST = 3.2e6; // dots to a px, and in all
@@ -522,15 +523,17 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 	const isStill = () => isLit() && things.every((thing) => thing.rests && !thing.pressed) && !hand;
 
 	const BLACK = [0, 0, 0], WARM = [1, 0.98, 0.95];
-	function draw() {
+	// isSame: all of it is as it was drawn last, and only the cat is somewhere else
+	function draw(isSame = false) {
 		if (stage.isLost()) return;
 		const { width } = room, order = inOrder(), shine = shines();
 		for (const thing of order) if (thing.garment) dress(thing); // before the rest, as their shadows are worked out apart from that
 		if (cat) { // first what stands in front of her. What lies there is lower down in the picture
 			const some = order.filter((thing) => thing === toy?.thing || thing === hand?.thing || (!thing.laid && !thing.wears && !thing.door && isAhead(thing)));
-			stage.start();
+			if (some.length) stage.start();
 			for (const thing of some) paint(thing, shine, true);
 			cat.front.copy(some.length ? canvas : null);
+			if (isSame && !some.length) return;
 		}
 		stage.start();
 		stage.spot(width / 2, floor.line(0.45), width * 0.78, floor.rise() * 1.15, WARM, 0.075 * lamp, 2.2);
@@ -540,7 +543,11 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 		}
 		for (const thing of order) paint(thing, shine);
 	}
-	const isAhead = ({ x, back }) => -back * deep() > cat.z + clamp((x - room.width / 2) / unit(back) - cat.x, -4, 4) * cat.slope; // is it in front of the cat?
+	// Is it in front of the cat, not far to one side, and not all of it lower in the picture than her paws?
+	function isAhead(thing) {
+		const { x, back, reach } = thing, aside = (x - room.width / 2) / unit(back) - cat.x;
+		return -back * deep() > cat.z + clamp(aside, -4, 4) * cat.slope && Math.abs(aside) < WINDOW + reach / unit(0) && top(thing) < floor.line(-(cat.z + Math.abs(cat.slope) * WINDOW) / deep());
+	}
 	// shine: the light of the tears. isAlone: without its shadow
 	function paint(thing, shine, isAlone = false) {
 		const { x, y, back, door } = thing;
@@ -718,7 +725,7 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 			}
 			return { size: SQUARE, left, columns, rows, high, cloth, things: stands };
 		},
-		before(front, { x = 0, z = 0, slope = 0 } = {}) { cat = front && { front, x, z, slope }; if (room && !raf) draw(); },
+		before(front, { x = 0, z = 0, slope = 0 } = {}) { cat = front && { front, x, z, slope }; if (cat && room && !raf) draw(true); },
 		wake, // when a tear opens
 		rouse, // for the tests, as is what follows
 		clear() { for (const { garment } of things) garment?.end(); things = []; toy = null; row = THINGS.map((_, k) => k); },
