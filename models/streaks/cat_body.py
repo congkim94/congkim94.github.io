@@ -29,7 +29,8 @@ W = net.smooth(W, 6, .5, lo(y, 1.2, 1.8)[:, None] * (1 - lo(x, 2.55, 2.95))[:, N
 # --- Cong's cat is rounder than the model. So each part gets thicker around its bone, by this much. Not under her chest, where
 # her front legs are when she sits.
 THICK = dict(pelvis=1.19, loin1=1.19, loin2=1.18, back1=1.16, back2=1.13, chest=1.11, neck1=1.17, neck2=1.15, thigh=1.27, shin=1.17, foot=1.05, blade=1.14, arm=1.2, forearm=1.12, hand=1.05)
-THICK.update({f'tail{i}': g for i, g in enumerate((1.2, 1.17, 1.14, 1.12, 1.1, 1.1, 1.1, 1.09, 1.07))}); more = np.zeros_like(V)
+THICK.update({f'tail{i}': g for i, g in enumerate((1.2, 1.19, 1.19, 1.2, 1.23, 1.28, 1.38, 1.62, 2.2))}); # her tail is as thick all the way to its round tip
+more = np.zeros_like(V)
 for k, b in enumerate(B):
     e = b['b'] - b['a']; q = V - b['a'] - np.clip((V - b['a']) @ e / (e @ e), 0, 1)[:, None] * e
     if b['name'] in ('back1', 'back2', 'chest', 'neck1'): q[:, 1] *= 1 - .85 * (q[:, 1] < 0) * ramp(x, .45, 1.15)

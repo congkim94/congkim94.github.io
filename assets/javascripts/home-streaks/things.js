@@ -82,7 +82,7 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 
 	const load = () => Promise.all([...new Set(THINGS.map(([name]) => name))].filter((name) => !clothes.isCloth(name)).map((name) => {
 		const picture = new Image();
-		picture.src = `/assets/images/streaks/${name}.webp?v=10`;
+		picture.src = `/assets/images/streaks/${name}.webp?v=11`;
 		return picture.decode().then(() => { pictures[name] = { image: picture }; }, () => {});
 	})).then(() => { lies.load(); }); // the first one that falls is a ball, so nothing waits for that
 

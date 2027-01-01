@@ -1,7 +1,7 @@
 # Guidi PL2, black: the zip runs down the front, the toe turns up, and there is a loop to pull it on.
 from kit import *
 start()
-L=mat('leather','#1b1c1a',.4,coat=.25,bump=(9,.35),noise=(5,'#2d2d29')); sole=mat('sole','#25251f',.8,bump=(16,.7)); metal=mat('zip','#d2c39c',.28,.95); inn=mat('in','#0c0c0b',.9); th=mat('thread','#6b675a',.7)
+L=mat('leather','#1b1c1a',.4,coat=.25,bump=(9,.35),noise=(5,'#2d2d29')); sole=mat('sole','#11110f',.62,coat=.04,bump=(16,.35)); stack=[mat('stack%d'%i,a,b,coat=.22,bump=(26,.3),noise=(7,'#23221d')) for i,(a,b) in enumerate([('#0e0e0c',.42),('#161512',.5),('#0c0c0a',.38),('#181713',.52),('#100f0d',.44),('#0b0b0a',.7)])]; metal=mat('zip','#d2c39c',.28,.95); inn=mat('in','#0c0c0b',.9); th=mat('thread','#6b675a',.7)
 K=240; c=lambda x,y:((x-480)/K,(450-y)/K)
 # front (or upper) and back (or lower) point of each ring, as seen from the side, and its half width
 T=[(380,38,48,98,78),(402,120,62,160,80),(410,220,88,250,80),(408,310,116,330,78),(406,370,122,390,78),(420,430,134,445,80),(455,475,118,490,86),(510,525,98,540,96),(560,572,82,600,103),(605,618,76,660,108),(640,640,92,712,110),(675,648,215,732,112),(710,648,340,764,120),(750,642,450,806,132),(790,630,550,842,142),(830,622,650,848,146),(872,628,740,832,140),(908,650,812,803,120),(934,676,870,770,90),(950,704,922,738,46)]
@@ -37,16 +37,17 @@ def plate(name,t0,t1,grow,m):
     f+=[(0,1,2,3),tuple(4*k-4+i for i in range(4))]; o=mesh(name,v,f,m,False); b=o.modifiers.new('b','BEVEL'); b.width=.018; b.segments=2; b.limit_method='ANGLE'; b.angle_limit=.9
 plate('welt',-4,10,5,sole); plate('sole',11,32,1,sole)
 at=lambda x:next(a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]) for a,b in zip(curve,curve[1:]) if a[0]<=x<=b[0])
-N=6
+# Six layers, each with soft edges, a little smaller than the one above it, and round at the back. The last one is rubber.
+N=6; HALF=10
 for i in range(N):
-    def edge(t,x): return (at(x)+28)*(1-t)+(862+(x-75)*.03)*t
-    v=[];f=[];xs=[80+j*236/12 for j in range(13)]; t0,t1=i/N,(i+1)/N-.006
-    for x in xs:
-        w=(wide(min(max(x,96),300))-4-i*1.2)/K
-        for t,s in((t0,1),(t1,1),(t1,-1),(t0,-1)): xx=x-6*t*(1-(x-80)/236)-3*t*(x-80)/236; v.append((*c(xx,edge(t,x)),w*s))
-    for j in range(12):
-        for q in range(4): f.append((4*j+q,4*j+(q+1)%4,4*j+4+(q+1)%4,4*j+4+q))
-    f+=[(0,1,2,3),(48,49,50,51)]; mesh('heel',v,f,sole,False)
+    def edge(t,x): return (at(max(x,81))+28)*(1-t)+(862+(x-75)*.03)*t
+    t0,t1=i/N,(i+1)/N-.009; ring=[]
+    for side in(1,-1):
+        xs=[70+248*(1-math.cos(math.pi*j/HALF))/2 for j in range(HALF+1)]
+        for x in (xs if side>0 else xs[::-1]):
+            u=(x-70)/248; w=(wide(min(max(x,97),300))-1)*min(1,(u*5+.02)**.5)*min(1,((1-u)*12+.3)**.5)*(1+.03*math.sin(math.pi*u)); ring.append((x,w*side))
+    k=len(ring); v=[(*c(x+8*t*(1-2*(x-70)/248),edge(t,x)),w*(1-.05*t)/K) for t in(t0,t1) for x,w in ring]
+    o=mesh('heel',v,[tuple(range(k)),tuple(range(2*k-1,k-1,-1))]+[(j,(j+1)%k,k+(j+1)%k,k+j) for j in range(k)],stack[i],False); b=o.modifiers.new('b','BEVEL'); b.width=.008; b.segments=2; b.limit_method='ANGLE'; b.angle_limit=.9
 x=300
 while x<955:
     y=at(x); a=math.atan2(-(at(min(x+4,966))-y),4); slab('st',.028,.01,.012,.004,th,(*c(x,y-5),(wide(x)+3)/K),.002,1,(0,0,a),2); x+=11

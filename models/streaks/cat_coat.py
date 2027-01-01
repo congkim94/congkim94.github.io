@@ -20,15 +20,16 @@ wide = soft(np.log2(light), 9); hair = np.log2(light) - wide; stripes = wide - s
 bump = lambda c, r: np.exp(-(((x - c[0]) / r[0]) ** 2 + ((y - c[1]) / r[1]) ** 2 + ((z - c[2]) / r[2]) ** 2))
 head = sm(x, 2.95, 3.3) * sm(y, 3.05, 3.25); tail = sm(-x, 2.05, 2.4); legs = sm(-y, -1.75, -1.2); belly = sm(-nrm[..., 1], .25, .8) * sm(y, 1.3, 1.6) * (1 - head); behind = sm(-x, -1.7, -.2); out = np.abs(inhead[..., 2]); ear = sm(inhead[..., 1] - (.2 - .82 * (out - .06)), -.02, .02) * sm(out, .05, .08) * sm(x, 2.8, 3.0); throat = np.clip(bump((2.72, 2.95, 0), (.42, .36, .75)) * (1 - head) + .6 * bump((2.95, 3.12, 0), (.3, .22, .6)), 0, 1)
 
-# --- Gray, with peach between it: a hair here and there in front, and more of it on her back, in soft patches.
+# --- Charcoal, darker along her back, and brown in it: brindled, in streaks that run down her sides, and a hair here and there in front.
 def cloud(fine, seed):
     g = np.random.default_rng(seed).normal(size=(40, 40, 40, 3)).astype(np.float32); g /= np.linalg.norm(g, axis=3, keepdims=True); q = pos * fine + 20; i = np.floor(q).astype(int); u = q - i; w = u * u * u * (u * (u * 6 - 15) + 10); o = 0
     for k in np.ndindex(2, 2, 2): k = np.array(k); h = g[tuple(np.moveaxis((i + k) % 40, 2, 0))]; o = o + np.abs(1 - k - w).prod(-1) * ((u - k) * h).sum(-1)
     return o * 1.6
-big, mid, small, fine = cloud(.85, 11), cloud(2.1, 12), cloud(4.6, 13), cloud(9.5, 14)
-shade = .365 + .05 * mid + .045 * small + .03 * fine + .03 * np.clip(stripes, -1, 1) - .14 * throat - .05 * tail - .1 * tail * sm(-x, 3.2, 4.6) - .06 * sm(-y, -.45, -.05) - .08 * sm(-y, -.3, -.12) * sm(x, 2.2, 2.4) + .05 * belly + .09 * bump((2.62, 1.98, 0), (.35, .26, .26))
-peach = .2 + .17 * behind * (1 - .6 * legs) + .06 * bump((.6, 3.1, 0), (2.6, .9, 2)) - .1 * legs - .05 * tail - .25 * throat + .3 * big + .26 * mid + .2 * small + .16 * fine + .26 * hair
-col = over(ramp(shade, ['#1d1c1d', '#3b3a3c', '#605f63', '#8a888d', '#b6b4b8']), ramp(shade + .02, ['#2a231f', '#574a42', '#8a7667', '#b79c86', '#d9c0a8']), sm(peach, -.02, .98) * .82)
+big, mid, small, fine = cloud(.85, 11), cloud(2.1, 12), cloud(4.6, 13), cloud(9.5, 14); pos = np.stack([x + .3 * y, y, z], 2); streaks, thin = cloud(np.array([3.3, 1.15, 1.6]), 21), cloud(np.array([7.2, 2.5, 3.4]), 22)
+body = (1 - head) * (1 - legs) * (1 - tail); spine = body * sm(nrm[..., 1], .35, .95)
+shade = .285 + .03 * mid + .03 * small + .03 * fine + .02 * np.clip(stripes, -1, 1) - .1 * throat - .03 * tail - .05 * tail * sm(-x, 3.2, 4.6) - .05 * sm(-y, -.45, -.05) - .07 * sm(-y, -.3, -.12) * sm(x, 2.2, 2.4) + .05 * legs + .06 * belly - .065 * spine + .1 * bump((2.62, 1.98, 0), (.35, .26, .26))
+peach = .31 + .13 * behind * (1 - .6 * legs) + .05 * bump((.6, 3.1, 0), (2.6, .9, 2)) - .14 * legs - .14 * tail - .28 * throat - .08 * spine + .2 * big + (.5 * streaks + .3 * thin) * (1 - .45 * legs) * (1 - .4 * tail) + .12 * small + .14 * fine + .34 * hair - .26 * head * (1 - ear)
+col = over(ramp(shade, ['#171617', '#353335', '#59575a', '#84828a', '#b6b4b8']), ramp(shade + .07, ['#1f1a17', '#4b3e34', '#80695a', '#ab9280', '#cfbba8']), sm(peach, .12, .95) * .78)
 # What is hers alone: a pale bar over her chest up to her left shoulder, one peach paw, and a few spots on her legs.
 line = y - (2.4 - .5 * z) + .07 * mid + .05 * hair; bar = np.exp(-(line / .105) ** 2) * sm(-z, -.24, .1) * sm(z, -.95, -.55) * sm(x, 1.75, 2.2) * sm(nrm[..., 0], -.35, .2); bar = np.maximum(bar, .42 * np.exp(-((y - 2.55) / .1) ** 2 - ((z - .5) / .16) ** 2) * sm(x, 2.0, 2.4))
 paw = .86 * np.exp(-((y - .2) / .2) ** 2) * sm(z, .3, .42) * sm(x, 1.75, 2.0) * sm(nrm[..., 2], .1, .75) * (1 - sm(x, 2.4, 2.52)); spots = .4 * bump((2.3, 1.0, -.55), (.3, .16, .25)) + .35 * bump((-1.9, .95, .5), (.3, .14, .3)) + .34 * bump((-1.2, 2.2, -.85), (.3, .2, .3)) + .38 * bump((1.2, 2.1, .8), (.35, .15, .3))

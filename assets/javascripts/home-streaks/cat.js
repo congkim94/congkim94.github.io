@@ -6,7 +6,7 @@ import { createMind } from "./cat-mind.js?v=5";
 import { createDrawing } from "./cat-draw.js?v=6";
 import { CM } from "./floor.js?v=5";
 
-const BODY = "/assets/images/streaks/cat.bin?v=5", COAT = "/assets/images/streaks/cat-coat.webp?v=2";
+const BODY = "/assets/images/streaks/cat.bin?v=6", COAT = "/assets/images/streaks/cat-coat.webp?v=3";
 const WIDE = 9, HIGH = 7.6, UNDER = 1.8; // what her canvas shows, dm, and how much of that is below her feet, as she comes nearer when she turns around. It goes where she goes
 const DOWN = 0.5; // how far from above she is seen, radians, as the floor is (floor.js)
 const COMES = 800; // ms after the ball
