@@ -1,7 +1,7 @@
 // Where everything is in the room, and where that is seen in the panel. It is the same floor as on a phone (floor.js), seen from the same place.
 // But here that is a camera: what is higher up is nearer to it, and so looks a little larger.
 // In meters: x goes to the right, y up and z to the front, and 0 is in the middle of the front edge of the floor.
-import { RISES, TILT } from "../floor.js?v=6";
+import { RISES, TILT } from "../floor.js?v=7";
 import { cross, dot, plus, times, unit } from "./space.js?v=1";
 
 export const RIGHT = [1, 0, 0], UP = [0, RISES, -TILT], AHEAD = [0, -TILT, -RISES]; // as the camera sees it

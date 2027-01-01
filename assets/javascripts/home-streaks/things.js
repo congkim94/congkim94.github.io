@@ -1,17 +1,17 @@
 // The things that fall out of a tear. Each comes through it from the other side (through.js), and falls to a free place on the
-// floor (floor.js). What is flat falls over and lies there, clothes come to lie in their own way (clothes.js), and the rest stands. Where
-// there is no more room, the ones that have been there longest go. They are pictures (models/streaks) that the graphics chip
+// floor (floor.js). What is flat falls over and lies there, clothes come to lie in their own way (clothes.js), and the rest stands. Each of
+// them comes once, and stays. They are pictures (models/streaks) that the graphics chip
 // draws (stage.js), and circles when they bump into each other.
 import { MADE, THINGS } from "./made.js?v=1";
 import { shapes } from "./shapes.js?v=12";
-import { after, back as backTo, closest, createLies, nearest, smooth } from "./lies.js?v=6";
-import { createClothes } from "./clothes.js?v=5";
+import { after, back as backTo, closest, createLies, nearest, smooth } from "./lies.js?v=7";
+import { createClothes } from "./clothes.js?v=6";
 import { createCloth } from "./cloth.js?v=11";
 import { createStage } from "./stage.js?v=2";
 import { cover } from "./dots.js?v=1";
-import { CM, RISES, TILT, createFloor, seats } from "./floor.js?v=6";
+import { CM, RISES, TILT, createFloor, seats } from "./floor.js?v=7";
 import { SLOWS, edge, gathers } from "./through.js?v=6";
-import { SLIDES, SLIMMEST, arrive, lasting, lowest, sideways } from "./arrive.js?v=8";
+import { SLIDES, SLIMMEST, arrive, lasting, lowest, sideways } from "./arrive.js?v=9";
 
 const FLOOR = { grips: 0.5, dulls: 0 };
 const heft = (kg) => kg ** 0.6; // the bike is 180 times as heavy as a ball. That much would crush the pile, so it is less here
@@ -37,7 +37,6 @@ const UPRIGHT = 210, SWAYS = 17, NEXT = 0.6; // how soon what was hit stands upr
 const SIDES = 4; // px that they stay away from the sides
 const LEAVES = 0.55; // seconds
 const THIN = 2.5, HIGHEST = 16, CARELESS = 0.55; // cm that something is thick at most, so that others can lie on it, px that it may lie above the floor then, and how often something does that without looking for a place of its own
-const COVERED = 0.3, LAID = 0.55, CROWDED = 1.3; // so much of a thing that another one comes to lie on, and it goes, and more when someone puts that there. And so much of the floor that they take in all
 const WAITS = 0.12; // seconds until it comes, while its light already gets dim
 const SHINES = 0.9; // for so many seconds after it came out the light of the tear can be seen on it
 const CLEAR = 0.3; // seconds after that until it can come to rest
@@ -61,7 +60,7 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 	canvas.setAttribute("aria-hidden", "true");
 	before.after(canvas);
 	const redraw = () => { if (room && !raf) draw(); }, stage = createStage(canvas, { light, dark, back: redraw }), pictures = {}, floor = createFloor(), lies = createLies({ stage, loaded: redraw }), clothes = createClothes({ stage, loaded: redraw });
-	let things = [], row = THINGS.map((_, k) => k), room = null, raf = 0, last = 0, left = 0, waits = 0, tried = false, hand = null, pressed = new Map(), laid = 0, lamp = 0, plays = false, beats = 0, came = 0;
+	let things = [], row = THINGS.map((_, k) => k), room = null, raf = 0, last = 0, left = 0, waits = 0, hand = null, pressed = new Map(), laid = 0, lamp = 0, plays = false, beats = 0, came = 0;
 
 	const load = () => Promise.all([...new Set(THINGS.map(([name]) => name))].filter((name) => !clothes.isCloth(name)).map((name) => {
 		const picture = new Image();
@@ -76,7 +75,7 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 		const dots = Math.min(window.devicePixelRatio || 1, DOTS, Math.sqrt(MOST / (width * height)));
 		stage.size(...cover(canvas, panel, dots), dots);
 		const inPanel = (element) => { const { left: x, top, right, bottom } = element.getBoundingClientRect(); return { left: x - foot.left, top: top - foot.top, right: right - foot.left, bottom: bottom - foot.top }; };
-		const top = inPanel(under).bottom + 14, year = inPanel(ledge);
+		const top = under.offsetTop + under.offsetHeight + 14, year = inPanel(ledge); // the words may still be on their way in, so this is where they end when they are there
 		// As large as there is room for: the widest of them has to fit between the sides, and the tallest that stands under the words.
 		const stands = THINGS.filter(([name]) => !MADE[name].lies), wide = Math.max(...THINGS.map(([name, long]) => long * (MADE[name].lies ? 1 : shapes[name].box[0]))), high = Math.max(...stands.map(([name, long]) => long * shapes[name].box[1]));
 		const scale = Math.max(floor.fits(wide, high, width, height - top), SMALLEST), lines = room && things.map((thing) => floor.line(thing.back));
@@ -276,36 +275,15 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 	const isHard = (thing) => !thing.wears && thing.lies > 0 && MADE[thing.name].lies <= THIN;
 	const bears = (other, thing) => Boolean(other.laid) && other.over < HIGHEST * room.scale && (Boolean(other.wears) || (isHard(other) && (Boolean(thing.wears) || isHard(thing))));
 	const counts = (thing) => things.filter((other) => other !== thing && !other.leaving && hand?.thing !== other);
-	// What the others take of the floor, or will when they have come down, what they hide of it, and which of them it may lie on. Those that came last are worth the most.
+	// What the others take of the floor, or will when they have come down, what they hide of it, and which of them it may lie on.
 	function around(thing) {
 		const others = counts(thing), isTheBall = (other) => plays && other === theBall();
 		return {
-			others: others.flatMap((other, k) => (bears(other, thing) && !isTheBall(other) ? [] : floor.ground(other, ...spot(other)).map((one) => [...one, 0.3 + (0.7 * (k + 1)) / others.length]))),
+			others: others.flatMap((other) => (bears(other, thing) && !isTheBall(other) ? [] : floor.ground(other, ...spot(other)))),
 			beds: others.filter((other) => bears(other, thing)).map((other) => ({ on: floor.ground(other, ...spot(other)), isHard: isHard(other) })),
 			veils: others.flatMap((other) => floor.veil(other, ...spot(other))),
 			shy: Math.random() < CARELESS ? 0.04 : 0.45, // it lies where it falls, or rather finds a place of its own
 		};
-	}
-	// What it would cover for the most part makes room for it. And when it gets crowded, the ones that came first go.
-	const takes = (thing) => floor.ground(thing, 0, 0, goal(thing).angle).reduce((sum, [, , r]) => sum + r * r, 0) * 2.4; // px²: the circles lie on each other
-	function makeRoom(thing, { x, back, angle }, much = COVERED) {
-		const feet = floor.ground(thing, x, back, angle);
-		let all = takes({ ...thing, plan: null, fall: angle }) + counts(thing).reduce((sum, other) => sum + takes(other), 0);
-		for (const other of counts(thing)) {
-			if (all < floor.area() * CROWDED) break;
-			if (plays && other === theBall()) continue;
-			all -= takes(other);
-			other.leaving = 0.001;
-		}
-		for (const other of counts(thing)) {
-			if (bears(other, thing) || (plays && other === theBall())) continue;
-			let all = 0, covered = 0;
-			for (const [fx, fz, r] of floor.ground(other, ...spot(other))) {
-				all += r * r;
-				covered += r * r * clamp(Math.max(...feet.map(([gx, gz, q]) => (q + r - Math.hypot(fx - gx, fz - gz)) / (2 * Math.min(q, r)))), 0, 1);
-			}
-			if (covered > all * much) other.leaving = 0.001;
-		}
 	}
 	// When someone let it go: it comes down near by, the way it reaches with the least turning.
 	function aim(thing) {
@@ -318,7 +296,7 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 			const goes = floor.find(thing, { x, ways: [fall], ...how, roams: 120 }), lasts = Math.max(lasting(thing, floor.line(goes.back) - thing.wears.low(fall, floor.near(goes.back)) - thing.y, room.falls), 0.16);
 			thing.garment.changes();
 			Object.assign(thing, { fall, vx: sideways(goes.x - thing.x, lasts), time: -lasts, plan: { ...goes, from: thing.back, since: -lasts, isWhole: true }, angle: 0, spin: 0, cloth: null, out: 0 });
-			return makeRoom(thing, goes, LAID);
+			return;
 		}
 		const angle = isRound ? 0 : thing.lies ? nearest(thing, ends).lands : thing.stand, goes = floor.find(thing, { x, ways: [angle], ...how });
 		if (isRound && plays) Object.assign(goes, { x, back: PLAY - ASIDE });
@@ -486,13 +464,14 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 			for (const one of things) if (one.rests && !one.laid && one.y + one.low < floor.line(one.back) - 3 && !beside(one, true).length) rouse([one]);
 		}
 		if (things.some((thing) => thing.leaving >= 1)) {
-			for (const thing of things) if (thing.leaving >= 1) { rouse(beside(thing)); thing.garment?.end(); if (hand?.thing === thing) hand = null; } // what lay on it comes down
+			for (const thing of things) if (thing.leaving >= 1) { rouse(beside(thing)); thing.garment?.end(); row.push(thing.which); if (hand?.thing === thing) hand = null; } // what lay on it comes down, and it can come out again
 			things = things.filter((thing) => !(thing.leaving >= 1));
 			sink();
 		}
-		// Too high: the first one goes, and the rest comes down. When that has lain down and it wasn't enough, the one goes that sticks out.
+		// The words stay free: what has come to lie in front of them goes, the highest first.
 		waits = things.some((thing) => thing.leaving || !(thing.rests || thing.door || thing.out < CLEAR)) ? 0.25 : waits - STEP;
-		if (waits <= 0) leave();
+		const high = waits <= 0 ? things.filter(isTooHigh) : [];
+		if (high.length) high.reduce((one, other) => (top(other) < top(one) ? other : one)).leaving = 0.001;
 	}
 	const footOf = (thing) => floor.line(thing.back) - (thing.laid ? thing.over + (thing.hop || 0) : 0); // where the floor is for it
 	// The net that clothes hang on in the hand goes where their body goes.
@@ -501,11 +480,6 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 		thing.cloth ||= createCloth({ places: garment.places(), width: shape.box[0] * size, height: shape.box[1] * size, middle: shape.middle.map((one) => one * size), size, pose, ...HANGS[name] });
 		thing.cloth.fit(size, x, y);
 		thing.cloth.step(STEP * 2, pose, { width: room.width, foot: footOf(thing) }, room.falls);
-	}
-	function leave() {
-		const out = things.find((thing) => isTooHigh(thing)), goes = tried ? out : out && things.find((thing) => thing !== hand?.thing);
-		tried = Boolean(goes) && !tried;
-		if (goes) goes.leaving = 0.001;
 	}
 
 	// --- How it looks.
@@ -652,13 +626,10 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 				const how = arrive(thing, { door, hand: way, room, floor, around: () => around(thing), spot: name === "ball" && (plays || things.every((one) => one.name === "ball")) ? PLAY - ASIDE : null });
 				if (how === null) continue;
 				if (!how) return false; // it waits until there is room next to the one before
-				// There is one of each. When it is still there from before, it goes, and comes out again.
-				for (const other of things) if (other.which === which && !other.leaving) other.leaving = 0.001;
-				row = [...row.filter((one) => one !== which), which];
+				row = row.filter((one) => one !== which);
 				const { door: tear, from: [x, y], angle, spin, yaw, vx, vy, back, passes: through, lasts, goes } = how;
 				Object.assign(thing, { x, y, angle, spin, yaw, vx, vy, back, born: tear.at, door: { ...tear, waits: WAITS, gone: 0, lasts: through }, came: (came += 1) });
 				if (isCloth) Object.assign(thing, { garment: clothes.make(name), fall: goes.angle, time: -lasts });
-				makeRoom(thing, goes);
 				thing.plan = { ...goes, from: back, starts: Infinity, since: -lasts, lasts: Math.max(lasts - through, 0.05), whole: lasts, yaw, isWhole: true, over: thing.lies ? heap(thing, goes) : 0 };
 				tear.opens(WAITS + through);
 				if (!isCloth) place(thing);
@@ -725,10 +696,10 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 		},
 		wake, // when a tear opens
 		rouse, // for the tests, as is what follows
-		clear() { for (const { garment } of things) garment?.end(); things = []; },
+		clear() { for (const { garment } of things) garment?.end(); things = []; row = THINGS.map((_, k) => k); },
 		dress: () => clothes.load(),
 		fall(at, way) { this.drop((wide, middle, isOther) => ({ at, n: [0, isOther ? -1 : 1], along: [1, 0], rim: () => [[at[0] - wide, at[1]], [at[0] + wide, at[1]]], opens() {} }), way); }, // out of nowhere
-		next(name) { const which = THINGS.findIndex(([one], k) => one === name && row.includes(k)); row = [which, ...row.filter((one) => one !== which)]; }, // what comes next
+		next(name) { const which = THINGS.findIndex(([one], k) => one === name && row.includes(k)); if (which >= 0) row = [which, ...row.filter((one) => one !== which)]; }, // what comes next
 		// for the tests: seconds that go by, and what there is
 		pass(seconds) { cancelAnimationFrame(raf); raf = 0; lamp = things.length ? 1 : 0; let gone = 0; for (; gone < seconds && !isStill(); gone += STEP) step(); draw(); return gone; },
 		look: () => ({ room, resting: !raf, things: things.map((thing) => {

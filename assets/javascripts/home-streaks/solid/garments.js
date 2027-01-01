@@ -7,7 +7,7 @@ import { createBed, layers, topsOf } from "./beds.js?v=2";
 import { createDress, loadDress } from "./dress.js?v=3";
 import { STEP } from "./engine.js?v=3";
 import { about, after, axes, plus } from "./space.js?v=1";
-import { AHEAD, RIGHT, UP } from "./view.js?v=1";
+import { AHEAD, RIGHT, UP } from "./view.js?v=2";
 import { WEIGHT, createWeave, shaped, threads } from "./weave.js?v=5";
 
 // How firm each is. patch: how large the parts of it are that keep their shape, m from their middle to their edge, and firm: how soon they get back to it, radians per second. calms: how soon its parts stop
@@ -23,6 +23,7 @@ const THICKER = [0.6, 1.5, 0.01], HANGS = 0.3, BESIDE = 0.03; // how thick it ca
 const BOX = 0.03, LIFTS = 0.015, MOVES = 0.006, GONE = 0.03, HAIR = 0.0002; // m, for how high it lies, for what falls on it. How much higher than that what it lies on itself has to get to move it, and how far what is hard has to get, and until that counts as gone. And what is too little to be seen
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
+const across = (at) => { let low = Infinity, high = -Infinity; for (let k = 0; k < at.length; k += 3) { low = Math.min(low, at[k]); high = Math.max(high, at[k]); } return high - low; }; // how wide it is as it hangs, m
 
 // A hard thing, as weave.js wants it
 const hard = ({ which, came, at, turn, body, model, flip, over }) => { const { x, y, z } = body.linvel(), spin = body.angvel(); return { which, came, at, turned: axes(turn), spin: [spin.x, spin.y, spin.z], reach: model.far, parts: model.parts(flip), over, near: NEAR + Math.hypot(x, y, z) * SOONER }; };
@@ -31,14 +32,14 @@ export function createGarments() {
 	const all = {};
 
 	function make(name) {
-		const { data, dress, held, hangs, lies, thick } = all[name], { points, index, of, hang } = data, size = points * 3;
+		const { data, dress, held, hangs, lies, thick, wide } = all[name], { points, index, of, hang } = data, size = points * 3;
 		const at = new Float64Array(size), fast = new Float64Array(size), goes = new Float64Array(size), soft = new Float32Array(points), lifts = new Float32Array(points), weave = createWeave(held, at, fast), { began, out } = weave;
 		const net = { isCloth: true, name, points: new Float32Array(dress.many * 3), outs: new Float32Array(dress.many * 3), uv: dress.uv, shines: dress.shines, index: dress.index, outside: dress.outside, inside: dress.inside, casts: dress.casts, thick: data.thick, tone: data.tone, lining: data.inside, rough: LIKE[name].rough, fuzz: LIKE[name].fuzz, light: LIKE[name].light, parts: null, isNew: false };
-		let which = 0, turn = 0, time = 0, isLive = false, rests = false, isShown = false, grip = null, downs = 0, every = 0, waited = 0, heights = null, last = new Map(), props = null, seen = new Float32Array(size), next = new Float32Array(size); // and where the hard things near it were the last time. And since it came to rest: the ones under it, which hold it up, and where each was then. And where its points are in the picture, and in the next one
+		let which = 0, turn = 0, aside = 0, time = 0, isLive = false, rests = false, isShown = false, grip = null, downs = 0, every = 0, waited = 0, heights = null, last = new Map(), props = null, seen = new Float32Array(size), next = new Float32Array(size); // and where the hard things near it were the last time. And since it came to rest: the ones under it, which hold it up, and where each was then. And where its points are in the picture, and in the next one
 		const low = [0, 0, 0], high = [0, 0, 0];
 
 		// How it is turned in the air, so long before it touches the floor or after that
-		const flies = (seconds) => { const [lean, roll, leans, rolls] = data.flies[which]; return axes(after(about([0, 1, 0], turn), after(about([1, 0, 0], lean + leans * seconds), about([0, 0, 1], roll + rolls * seconds)))); };
+		const flies = (seconds) => { const [lean, roll, leans, rolls] = data.flies[which]; return axes(after(about([0, 1, 0], turn), after(about([1, 0, 0], aside ? lean : lean + leans * seconds), about([0, 0, 1], aside || roll + rolls * seconds)))); };
 		const put = (r, k) => { const [x, y, z] = [0, 1, 2].map((n) => hang[k * 3 + n] - hangs.middle[n]); return [0, 1, 2].map((n) => r[n] * x + r[3 + n] * y + r[6 + n] * z); };
 		function fly(middle) {
 			const r = flies(time), isFirst = !every;
@@ -83,9 +84,9 @@ export function createGarments() {
 		const self = {
 			net,
 			get rests() { return rests; },
-			size: [0.5, data.long, 0.2], // about, when it comes
-			// It is going to fall in that way, turned around by so much, and then that long until it touches the floor.
-			starts(way, around) { which = way; turn = around; },
+			get size() { return aside ? [data.long, wide, 0.2] : [0.5, data.long, 0.2]; }, // about, when it comes
+			// It is going to fall in that way, turned around by so much, and on its side by so much (off), or as it hangs. And then that long until it touches the floor.
+			starts(way, around, off = 0) { which = way; turn = around; aside = off; },
 			comes(lasts) { time = -lasts; },
 			// A few of its points, from its middle, so long after it touches the floor. And how high its middle is then
 			few: (seconds) => { const r = flies(seconds); return data.some.map((k) => put(r, k)); },
@@ -271,7 +272,7 @@ export function createGarments() {
 		async load(name) {
 			const { picture, ...data } = await loadDress(name), dress = createDress(data);
 			await new Promise((done) => setTimeout(done, 30));
-			all[name] = { data, dress, held: threads({ ...data, flat: data.lies[0], stands: dress.stands }, LIKE[name]), hangs: shaped(data.hang), lies: data.lies.map(shaped), thick: data.lies.map((at) => layers(at).thick) };
+			all[name] = { data, dress, held: threads({ ...data, flat: data.lies[0], stands: dress.stands }, LIKE[name]), hangs: shaped(data.hang), lies: data.lies.map(shaped), thick: data.lies.map((at) => layers(at).thick), wide: across(data.hang) };
 			if (Object.keys(all).length < 3) await rehearse(name);
 			return picture;
 		},
