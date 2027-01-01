@@ -3,9 +3,9 @@ python lying.py <folder with name_angle.png and name_angle_shade.png> <folder fo
 import sys, glob, os, re, json, math
 from PIL import Image, ImageEnhance
 src, out, js = sys.argv[1:4]
-PX = dict(racket=376, tabi=200, sony=216, macbook=256, passport=108, pixel=120); GAP = 2
+PX = dict(racket=376, racket_black=376, tabi=200, sony=216, macbook=256, passport=108, pixel=120); GAP = 2
 NEED = dict(sony=132, macbook=212, passport=88, pixel=104) # how large the page shows them at most. What was drawn larger is made as small as that
-TONE = dict(tabi=1.25, sony=1.12, racket=1.14, macbook=.95) # so that they are as bright as their front, which they take the place of
+TONE = dict(tabi=1.25, sony=1.12, racket=1.14, racket_black=1.14, macbook=.95) # so that they are as bright as their front, which they take the place of
 def toned(im, name): a = im.getchannel("A"); im = ImageEnhance.Brightness(im.convert("RGB")).enhance(TONE.get(name.split("-")[0], 1)); im.putalpha(a); return im
 def cropped(im, least=6): box = im.getchannel("A").point(lambda a: 255 if a > least else 0).getbbox(); return im.crop(box), box
 def packed(cuts, wide, file, quality=80):
@@ -17,7 +17,7 @@ def packed(cuts, wide, file, quality=80):
     sheet = sheet.crop((0, 0, wide, y + high)); sheet.save(f"{out}/{file}.webp", quality=quality, alpha_quality=quality, method=6); print(file, sheet.size, os.path.getsize(f"{out}/{file}.webp") // 1024, "KB")
 cuts, all_ = [], {}
 for path in sorted(glob.glob(f"{src}/*_shade.png")):
-    name, turn = re.match(r"([a-z-]+)_(-?[\d.]+)_shade", os.path.basename(path)).groups()
+    name, turn = re.match(r"([a-z_-]+)_(-?[\d.]+)_shade", os.path.basename(path)).groups()
     own, shade = toned(Image.open(path.replace("_shade", "")).convert("RGBA"), name), Image.open(path).convert("RGBA"); less = NEED.get(name, PX[name.split("-")[0]]) / PX[name.split("-")[0]]
     if less < 1: own, shade = (im.convert("RGBa").resize([round(v * less) for v in im.size], Image.LANCZOS).convert("RGBA") for im in (own, shade))
     mid = own.width / 2; own, box = cropped(own); half, under = cropped(shade.resize([v // 2 for v in shade.size], Image.BOX), 5)

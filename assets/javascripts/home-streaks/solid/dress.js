@@ -1,7 +1,7 @@
 // What is seen of a garment. The net that moves (weave.js) has few points, so that it is quick. Drawn like that it would look like folded paper. So each of its triangles is cut in four
 // here, and each of those again, and all of it gets round on the way, as Charles Loop found out. Its edges get as thick as its cloth, and what is sewn on rides on top: a lapel, a pocket, a button.
 // models/streaks/clothes_solid.py makes the files, puts what is sewn on there, and cuts the net in the same way for that. In meters: x to the side, y up, z to the front.
-import { fetched, unfold } from "./models.js?v=5";
+import { fetched, unfold } from "./models.js?v=6";
 
 const ROWS = [0.25, 0.5, 0.75, 1].map((part) => [Math.cos(part * Math.PI), Math.sin(part * Math.PI)]); // the edge of the cloth is half a circle, from its outside to its inside
 const RINGS = 5; // so many points away from its edge its inside is where its outside is: it is only seen through an opening, and would stand out behind a fold

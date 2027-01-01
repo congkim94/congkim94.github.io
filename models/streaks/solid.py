@@ -14,9 +14,11 @@ name = sys.argv[1]
 # how fine the net is that it is cut from, in parts of its longest side, and how closely the shapes follow it, 0 to 1: the smaller, the closer.
 LONG, MANY, SIZE, FINE, CLOSE = dict(
 	ball=(6.7, 900, 128, 90, 1), passport=(12.6, 500, 256, 220, 1), pixel=(14.75, 900, 256, 240, 1), macbook=(30.5, 1200, 512, 260, 1),
-	suitcase=(72.4, 4600, 1024, 150, .12), aer=(56.5, 3800, 1024, 150, .2), roller=(34.5, 1600, 512, 100, 1), racket=(68.4, 3600, 512, 420, .1),
+	suitcase=(72.4, 4600, 1024, 150, .12), aer=(56.5, 3800, 1024, 150, .2), roller=(34.5, 1600, 512, 100, 1), racket=(68.4, 3600, 512, 420, .1), racket_black=(68.4, 3600, 512, 420, .1),
 	boot=(27.5, 3800, 512, 170, .09), tabi=(29, 3200, 512, 150, .1), cap=(25.5, 3200, 512, 160, .1), sony=(19.2, 3000, 512, 110, .07), manta=(20, 2200, 256, 170, .1),
 )[name]
+KEY = dict(racket_black=.8) # how bright the main lamp is for it, if not as for its picture: in what is black and shines, that lamp is all one sees
+FREE = 8 # px around the strings of a racket where there is nothing, so that nothing else shows at their edge
 FINER = 2 # its pictures are made so many times as large first, or their edges would be rough
 
 import bpy, bmesh
@@ -83,7 +85,7 @@ def cut_out(one):
 	return True
 
 parts = [one for one in scene.objects if one.type in ('MESH', 'CURVE', 'FONT') and not one.hide_render]
-strings = [one for one in parts if name == 'racket' and one.name.split('.')[0] == 's'] # they are too thin for a net. They get a picture that one can see through
+strings = [one for one in parts if name.startswith('racket') and one.name.split('.')[0] == 's'] # they are too thin for a net. They get a picture that one can see through
 parts = [one for one in parts if one not in strings]
 thin = [one for one in parts if one.type == 'MESH' and cut_out(one)]
 graph.update()
@@ -169,12 +171,12 @@ if strung:
 	scene.view_settings.view_transform = 'Standard'; scene.view_settings.look = 'None'; scene.cycles.samples = 64; scene.render.filepath = f'{kit.OUT}/_strings.png'; bpy.ops.render.render(write_still=True)
 	from PIL import Image
 	strings_ = np.array(Image.open(scene.render.filepath).convert('RGBA')).astype('f4')[::-1] / 255; os.remove(scene.render.filepath)
-	pad = np.zeros((SIZE, SIZE, 4), 'f4'); pad[:, :across] = strings_
+	pad = np.zeros((SIZE, SIZE, 4), 'f4'); pad[:, FREE * 2:FREE * 2 + across] = strings_; free = FREE * (right - left) / across; left -= free; right += free
 	tone = pad[..., :3]; some = pad[..., 3] > .1; near = ndimage.distance_transform_edt(~some, return_distances=False, return_indices=True); tone = tone[tuple(near)]
 	beside = lambda a, value: np.concatenate([a, np.broadcast_to(np.asarray(value, 'f4'), (SIZE, SIZE, a.shape[-1]))], 1)
 	color = np.concatenate([color, tone], 1); faced = beside(faced, (.5, .5, 1)); surface = beside(surface, (1, .4, 0)); more = np.concatenate([more, np.dstack([pad[..., 3] * 0, pad[..., 3], pad[..., 3] * 0])], 1)
-	uv = uv * (.5, 1); first = len(points); end = .5 + .5 * across / SIZE
-	points = np.r_[points, [[left, low_, 0], [right, low_, 0], [right, top, 0], [left, top, 0]]]; uv = np.r_[uv, [[.5, 0], [end, 0], [end, 1], [.5, 1]]]
+	uv = uv * (.5, 1); first = len(points); begins, end = .5 + .5 * FREE / SIZE, .5 + .5 * (FREE * 3 + across) / SIZE
+	points = np.r_[points, [[left, low_, 0], [right, low_, 0], [right, top, 0], [left, top, 0]]]; uv = np.r_[uv, [[begins, 0], [end, 0], [end, 1], [begins, 1]]]
 	index = np.r_[index, [[first, first + 1, first + 2], [first, first + 2, first + 3]]]; seen_through = 2
 	say('its strings')
 
@@ -201,7 +203,7 @@ say(len(hulls), 'shapes of', [len(one) for one in hulls], 'corners')
 # --- Both files
 place = lambda at: (np.asarray(at) - middle) * scale
 points = place(points); reach = float(np.abs(points).max()); order = np.argsort(index[:len(index) - seen_through].min(1), kind='stable'); index[:len(order)] = index[order]
-head = dict(points=len(points), triangles=len(index), through=seen_through, reach=round(reach, 5), size=[round(float(one), 4) for one in size * scale], key=shot['key'], rim=shot['rim'], **({'round': name} if name in ('ball', 'roller') else {}), # what rolls
+head = dict(points=len(points), triangles=len(index), through=seen_through, reach=round(reach, 5), size=[round(float(one), 4) for one in size * scale], key=KEY.get(name, shot['key']), rim=shot['rim'], **({'round': name} if name in ('ball', 'roller') else {}), # what rolls
 	hulls=[[round(float(one), 4) for one in place(part).ravel()] for part in hulls])
 pack(f'{kit.OUT}/solid-{name}.bin', head, np.round(points / reach * 32767), np.round(np.c_[uv[:, 0], 1 - uv[:, 1]] * 65535), index.reshape(-1, 1))
 from PIL import Image

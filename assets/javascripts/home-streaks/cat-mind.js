@@ -1,25 +1,35 @@
 // What the cat does, and when. Each thing it does is told from beginning to end, and asks the body for a little at a
-// time (cat-body.js). Lengths are in decimeters: x along the floor, y up, z towards who looks at it.
-import { HELD, clamp, mix, smooth } from "./cat-body.js?v=4";
+// time (cat-body.js). Lengths are in decimeters: x along the floor, y up, z towards who looks at it. What it plays with
+// is its toy: a ball, something light that lies there, or a place in the clothes.
+import { HELD, clamp, mix, smooth } from "./cat-body.js?v=5";
 
 const HALF = Math.PI / 2;
 const TURNED = 0.1; // it always faces a little towards who looks at it
 const PAW = 2.45, SPRINGS = [4.6, 7.4], CLOSE = 3; // how far ahead of its middle it taps the ball best, from how far it pounces, and how near it can still do that
 const BEHIND = 3.4; // how far behind it the ball is when it turns around. That takes it 2 back
-const SEAT = 1.9; // the room it needs on both sides when it sits
+const SEAT = 1.9, AROUND = 3; // the room it needs on both sides when it sits, and in front of its line when it turns around
 const ROUNDS = 5, AGAIN = 3; // how often it plays with the ball, the first time and after someone moved it
+const SEES = 1.7, LEANS = 0.95; // how far ahead it looks for its way, and how far from straight on it goes, radians
+const LIKES = { ball: 5, toy: 3, cloth: 4, smell: 1.6, stroll: 0.5, bed: 0 }; // what it would rather do. It doesn't do the same twice when there is something else
+const PLAYS = [3, 5], LIES = [9, 16], LONGER = 1.6, LONGEST = 50, DOZES = [18, 7]; // how many things it does among what lies there, before it lies down, and for how long that is, seconds: each time a little longer. When that is longer than so much it dozes off, so long after it lay down
 const between = (low, high) => low + Math.random() * (high - low);
 
-// world: ball() says where it is, tap() sends it off, and it goes from 0 to `right`. The cat comes from outside of `width`.
+// world: toy() says where that is, and tap() sends it off. front: how far it is from its line to the front edge of the floor. left and right: the sides of the panel, and ends: how far it can go on its line. aside(): how far beside that it has to go there, as something is in its way.
+// ideas(): what there is to do, where many things lie, and choose() takes one of them. hasMoved(): what it lies on.
 export function createMind(cat, world) {
 	const { body, legs, spot } = cat;
 	let act = null, rounds = ROUNDS, held = HELD.go, lids = 0, blinks = 2, isGone = false, wasMoved = false, still = 0, name = "", stirs = 0, flicks = 0, hears = 2, eases = 0;
+	let plays = PLAYS[1], lies = between(...LIES), last = "", slept = 0, sleepy = 0; // how many things it still does before it lies down, for how long it does that, what it did last, how long nothing was drawn while it rested, and how far its eyes are shut then
 	const ears = [0, 0]; // how far each is turned
 
 	const way = () => (body.yaw.x > HALF ? -1 : 1);
 	const facing = (side, more = 0) => (side > 0 ? TURNED + more : Math.PI - TURNED - more);
-	const ballAt = (ball) => [ball.x, Math.max(ball.y - 0.1, 0.2), 0.35];
-	const far = (ball, later = 0) => (clamp(ball.x + ball.vx * later, 0.4, world.right - 0.4) - body.x) * way();
+	const ballAt = (ball) => [ball.x, Math.max(ball.y - 0.1, 0.2) + cat.ground(ball.x, 0.35), 0.35];
+	const inside = (x, by) => clamp(x, world.ends[0] + by, world.ends[1] - by), room = (side, x = body.x) => (side > 0 ? world.ends[1] - x : x - world.ends[0]); // how far it can go to that side
+	const far = (ball, later = 0) => (inside(ball.x + ball.vx * later, 0.4) - body.x) * way();
+	const steers = () => clamp(Math.atan2(world.aside(body.x + way() * SEES) - body.z, SEES), -LEANS, LEANS); // to get around what is in its way
+	const climbs = () => Math.max(...[1, 2.2, 3.4].map((by) => Math.abs(cat.ground(body.x + way() * by, body.z) - cat.ground(body.x, body.z)))); // how much higher or lower it is right ahead
+	const nothing = (w) => ({ x: body.x + w * 5, y: 1, vx: 0, vy: 0, held: false, rests: true, isPlace: true }); // what it looks at when it has no toy
 	const quiet = (ball) => Math.hypot(ball.vx, ball.vy) < 3;
 	const reachable = (ball) => ball.y < 1.5;
 	// The paw on the side that can be seen.
@@ -33,23 +43,23 @@ export function createMind(cat, world) {
 	// Says "near" when the ball came to it, and is within reach of its paw before that.
 	function* goTo(ahead, mood = 1) {
 		for (let t = 0; t < 7;) {
-			const ball = world.ball();
+			const ball = world.toy();
 			if (!ball || ball.held) return false;
 			const f = far(ball, clamp(Math.abs(ball.x - body.x) / 26, 0, 0.35)), left = f - ahead;
 			// Behind it: it turns around, as soon as the ball is far enough away to be in front of it then. Until that it looks after
 			// it, and when the ball lies still it goes on a little. From one that lies under it, it steps back.
 			if (f < -0.4 && Math.abs(body.speed) < 9) {
-				const w = way(), isAway = f < -BEHIND, goesOn = quiet(ball) && f < -1.2 && (w > 0 ? world.right - body.x : body.x) > SEAT;
+				const w = way(), isAway = f < -BEHIND, goesOn = quiet(ball) && f < -1.2 && room(w) > SEAT;
 				if (isAway || (quiet(ball) && f < -1.2 && !goesOn)) { yield* turn(-w, !quiet(ball)); continue; }
 				t += yield { speed: goesOn ? 5 : quiet(ball) ? -5 : 0, yaw: facing(w), held: HELD.go, look: ballAt(ball), pupil: 0.6, gains: 40, brakes: 62, quick: 10, follows: !quiet(ball) };
 				continue;
 			}
-			if (f > 1.4 && f < 3 && Math.abs(body.speed) < 7 && reachable(ball)) return "near";
+			if (f > 1.4 && f < 3 && Math.abs(body.speed) < 7 && reachable(ball) && !ball.isPlace) return "near";
 			// A ball that lies still won't get any further away.
 			if (left < 0.4 && (left > -0.4 || (f > CLOSE && quiet(ball))) && Math.abs(body.speed) < 3) return "there";
-			const most = left > 7 ? 27 : left > 3 ? 19 : left > 1.3 ? 11 : 6, speed = left > 0 ? Math.min(most * mood, Math.sqrt(2 * 52 * left)) : f < 1.4 ? -5 : 0, low = clamp(1 - Math.abs(speed) / 14, 0, 1);
+			const turns = steers(), most = Math.min(left > 7 ? 27 : left > 3 ? 19 : left > 1.3 ? 11 : 6, 27 - Math.abs(turns) * 30, 27 - climbs() * 13), speed = left > 0 ? Math.min(most * mood, Math.sqrt(2 * 52 * left)) : f < 1.4 ? -5 : 0, low = clamp(1 - Math.abs(speed) / 14, 0, 1);
 			held = speed > 13 ? HELD.run : low > 0.4 ? HELD.stalk : HELD.go;
-			t += yield { speed, yaw: facing(way()), held, look: ballAt(ball), pupil: 0.6, gains: 90, brakes: 62, quick: 10, follows: !quiet(ball), breath: 0.9 };
+			t += yield { speed, yaw: facing(way(), turns), held, look: ballAt(ball), pupil: 0.6, gains: 90, brakes: 62, quick: 10, follows: !quiet(ball), breath: 0.9 };
 		}
 		return false;
 	}
@@ -60,12 +70,13 @@ export function createMind(cat, world) {
 	const PACES = [[[0.02, 0.18], [0.32, 0.47], [0.6, 0.74]], [[0.16, 0.33], [0.46, 0.61], [0.74, 0.9]], [[0.25, 0.4], [0.58, 0.73]], [[0.42, 0.57], [0.77, 0.93]]];
 	function* turn(side, isQuick = false) {
 		const goal = facing(side), from = body.yaw.x, front = body.front.x, inside = Math.sign(goal - from), lasts = isQuick ? 0.74 : 1.2;
-		const start = cat.bent(from, front).hips, end = cat.bent(goal, goal).hips, hips = [[body.x + start[0], body.z + start[1]], [body.x + start[0] + Math.cos(from) * 0.4, -end[1]]];
-		const at = (u) => ({ yaw: mix(from, goal, smooth((u - 0.26) / 0.74)), front: mix(front, goal, smooth((u - 0.03) / 0.72)), hips: [0, 1].map((k) => mix(hips[0][k], hips[1][k], smooth(u))) });
+		const start = cat.bent(from, front).hips, end = cat.bent(goal, goal).hips, stays = Math.sign(body.z) * Math.max(Math.abs(body.z) - 0.4, 0); // as far beside its line as that is
+		const lacks = Math.max(AROUND - world.front + Math.max(body.z, 0), 0), hips = [[body.x + start[0], body.z + start[1]], [body.x + start[0] + Math.cos(from) * 0.4, stays - end[1]]];
+		const at = (u) => ({ yaw: mix(from, goal, smooth((u - 0.26) / 0.74)), front: mix(front, goal, smooth((u - 0.03) / 0.72)), hips: [mix(hips[0][0], hips[1][0], smooth(u)), mix(hips[0][1], hips[1][1], smooth(u)) - lacks * Math.sin(Math.PI * clamp(u, 0, 1))] });
 		const belongs = (leg, u) => { const { yaw, front: ahead, hips: [x, z] } = at(u), [bx, bz] = cat.bent(yaw, ahead).hips; return cat.home(leg, x - bx, z - bz, 0, yaw, ahead); };
 		const order = [[1, inside], [1, -inside], [0, -inside], [0, inside]].map(([isFore, s], k) => ({ leg: legs.find((leg) => Number(leg.isFore) === isFore && leg.side === s), paces: [...PACES[k]] }));
 		for (let t = 0; t < lasts;) {
-			const ball = world.ball(), u = t / lasts, deep = Math.sin(Math.PI * u);
+			const ball = world.toy(), u = t / lasts, deep = Math.sin(Math.PI * u);
 			for (const { leg, paces } of order) {
 				if (!paces.length || u < paces[0][0]) continue;
 				const [[lifted, lands], next] = paces, over = next ? (lands + next[0]) / 2 : 1; // it stands there until then
@@ -84,7 +95,7 @@ export function createMind(cat, world) {
 		const waits = between(0.3, 0.8), treads = between(0.5, 0.85);
 		let t = 0, next = 0, side = 0;
 		while (t < waits + treads) {
-			const ball = world.ball();
+			const ball = world.toy();
 			if (!ball || ball.held || far(ball) < CLOSE || far(ball) > SPRINGS[1] + 1.2) return false;
 			const u = clamp((t - waits) / 0.25, 0, 1) * clamp((waits + treads - t) / 0.1, 0, 1), beat = Math.sin((t - waits) * 3.3 * Math.PI * 2);
 			if (u > 0.3 && t > next) { cat.lift(legs[side], 0.13, 0.09); side ^= 1; next = t + 0.5 / 3.3; }
@@ -101,12 +112,12 @@ export function createMind(cat, world) {
 	function* pounce() {
 		const w = way(), PUSH = 0.15;
 		for (let t = 0; t < 0.15;) {
-			const ball = world.ball();
+			const ball = world.toy();
 			t += yield { speed: 0, yaw: facing(w), held: { ...HELD.crouch, hip: 1.5, top: 1.44, round: 13, head: 1.55 }, lean: -0.3, leans: 16, look: ball && ballAt(ball), still: true, pupil: 1, quick: 15, fussy: 9 };
 		}
-		const ball = world.ball();
+		const ball = world.toy();
 		if (!ball) return;
-		const flies = 0.3 + clamp((far(ball) - 5) * 0.02, -0.03, 0.05), goal = clamp(ball.x + ball.vx * (flies + PUSH) * 0.8, 0.5, world.right - 0.4), across = Math.max((goal - body.x) * w - 2.2, 1.2);
+		const flies = 0.3 + clamp((far(ball) - 5) * 0.02, -0.03, 0.05), goal = inside(ball.x + ball.vx * (flies + PUSH) * 0.8, 0.45), across = Math.max((goal - body.x) * w - 2.2, 1.2);
 		const vx = (across / (flies + PUSH / 2)) * w, vy = (49 * flies * flies - 0.5) / flies + 0.4, fore = legs.slice(2), hind = legs.slice(0, 2);
 		cat.leap(0, 0, 2.9);
 		body.air.ax = vx / PUSH; body.air.ay = vy / PUSH; body.air.pushes = PUSH;
@@ -115,39 +126,40 @@ export function createMind(cat, world) {
 			const u = clamp((t - PUSH) / flies, 0, 1), isOff = t > PUSH;
 			for (const leg of fore) {
 				leg.free ||= { quick: 26, to: [0, 0, 0] };
-				if (u < 0.3) Object.assign(leg.free, { to: local(leg, 0.95, -0.72, 0.18), folds: 1.5, rolls: 0.9, quick: 26 });
-				else Object.assign(leg.free, { to: [goal - w * 0.12, mix(1.15, 0.62, smooth((u - 0.45) / 0.55)), leg.side * w * 0.26], folds: -0.12, rolls: -0.15, quick: 30 });
+				if (u < 0.3) Object.assign(leg.free, { to: local(leg, 0.95, -0.72, 0.18), isAbove: true, folds: 1.5, rolls: 0.9, quick: 26 });
+				else Object.assign(leg.free, { isAbove: false, to: [goal - w * 0.12, mix(1.15, 0.62, smooth((u - 0.45) / 0.55)), leg.side * w * 0.26], folds: -0.12, rolls: -0.15, quick: 30 });
 			}
 			if (isOff) for (const leg of hind) {
-				leg.free ||= { quick: 20, to: [0, 0, 0] };
+				leg.free ||= { quick: 20, to: [0, 0, 0], isAbove: true };
 				if (u < 0.35) Object.assign(leg.free, { to: local(leg, -1.5, -1.15, 0.22), rolls: 1.1 });
 				else Object.assign(leg.free, { to: local(leg, mix(-0.7, 0.25, smooth((u - 0.35) / 0.55)), -1.12, 0.24), rolls: 0.5, quick: 19 });
 			}
 			if (isOff && !body.air.turned) { body.air.turned = true; body.air.turns = -(0.42 + 0.3) / flies; }
-			t += yield { speed: 0, yaw: facing(w), held: { ...HELD.run, tail: [10, 2, 2, 2, 2, 2, 2, 2, 2] }, look: ballAt(world.ball() || ball), follows: true, pupil: 1, bent: mix(isOff ? -0.12 : 0, 0.4, smooth(u)), headUp: -0.1, glances: 20 };
-			if (isOff && body.air.vy < 0 && spot.chest[1] < 2.2) break; // its front legs take it up from here
+			t += yield { speed: 0, yaw: facing(w), held: { ...HELD.run, tail: [10, 2, 2, 2, 2, 2, 2, 2, 2] }, look: ballAt(world.toy() || ball), follows: true, pupil: 1, bent: mix(isOff ? -0.12 : 0, 0.4, smooth(u)), headUp: -0.1, glances: 20 };
+			if (isOff && body.air.vy < 0 && spot.chest[1] - body.rises.top.x < 2.2) break; // its front legs take it up from here
 		}
 		cat.alight();
-		const caught = world.ball(), isCaught = caught && Math.abs(caught.x - goal) < 0.8 && caught.y < 1.1;
+		const caught = world.toy(), isCaught = caught && Math.abs(caught.x - goal) < 0.8 && caught.y < 1.1;
 		if (isCaught) world.hold();
 		rounds--;
 		for (const leg of fore) { leg.free.to = [goal - w * 0.1, isCaught ? 0.72 : 0.2, leg.side * w * 0.28]; leg.free.quick = 34; }
 		hind.forEach((leg, k) => cat.place(leg, 0.1 + k * 0.03));
 		const caughtAt = { ...HELD.stalk, hip: 1.82, top: 1.96, head: 2.05, round: 14, fore: 0.35, hind: 0.45 };
-		yield* during(isCaught ? between(0.35, 0.8) : 0.16, () => ({ speed: 0, yaw: facing(w), held: caughtAt, look: ballAt(world.ball() || ball), follows: true, pupil: 0.9, quick: 17, brakes: 170, eager: 20 }));
-		if (isCaught) yield* flick(w);
+		yield* during(isCaught ? between(0.35, 0.8) : 0.16, () => ({ speed: 0, yaw: facing(w), held: caughtAt, look: ballAt(world.toy() || ball), follows: true, pupil: 0.9, quick: 17, brakes: 170, eager: 20 }));
+		if (isCaught && caught.isSoft) yield* dig(w);
+		else if (isCaught) yield* flick(w);
 		else for (const leg of fore) if (leg.free) cat.place(leg, 0.14);
 	}
 	// Lets go of it with a flick of one paw, and off it goes again.
 	function* flick(w) {
-		const paw = near(), ball = world.ball();
+		const paw = near(), ball = world.toy();
 		cat.place(other(), 0.16);
 		if (!ball) return cat.place(paw, 0.16);
-		const isTight = (w > 0 ? world.right - ball.x : ball.x) < 3.2, goes = isTight ? -w : w;
+		const isTight = room(w, ball.x) < 3.2, goes = isTight ? -w : w;
 		yield* during(0.1, () => ({ speed: 0, yaw: facing(w), held: { ...HELD.stalk, hip: 1.8, top: 1.8 }, look: ballAt(ball), follows: true, pupil: 0.8, lean: -0.12 }));
 		paw.free = { quick: 46, to: [ball.x + goes * 0.7, 0.35, paw.side * w * 0.2], folds: isTight ? 0.5 : -0.2, at: paw.free?.at };
 		world.tap(goes * between(9, 16), between(3, 8));
-		yield* during(0.12, () => ({ speed: 0, yaw: facing(w), held: { ...HELD.stalk, hip: 1.8, top: 1.8 }, look: ballAt(world.ball() || ball), follows: true, pupil: 0.8, lean: 0.1 }));
+		yield* during(0.12, () => ({ speed: 0, yaw: facing(w), held: { ...HELD.stalk, hip: 1.8, top: 1.8 }, look: ballAt(world.toy() || ball), follows: true, pupil: 0.8, lean: 0.1 }));
 		cat.place(paw, 0.2);
 	}
 
@@ -155,18 +167,18 @@ export function createMind(cat, world) {
 	// back and to the other side for that. When the ball is in a corner it reaches over it, and pulls it out.
 	function* tap(isQuick = false) {
 		const w = way(), paw = near(), low = { ...HELD.stalk, hip: 1.9, top: 1.98, head: 2.06, round: 6 };
-		const want = (more) => { const ball = world.ball(); return { speed: 0, yaw: facing(w), held: low, look: ball && ballAt(ball), follows: true, pupil: 0.85, roll: -paw.side * 0.07, sway: -paw.side * w * 0.07, quick: 11, fussy: 0.6, ...more }; };
+		const want = (more) => { const ball = world.toy(); return { speed: 0, yaw: facing(w), held: low, look: ball && ballAt(ball), follows: true, pupil: 0.85, roll: -paw.side * 0.07, sway: -paw.side * w * 0.07, quick: 11, fussy: 0.6, ...more }; };
 		paw.free = { quick: 21, to: [...paw.points.at(-1)], folds: 1.1, rolls: 0.7 };
-		const ready = () => { const ball = world.ball(), f = ball ? far(ball) : 2.4; paw.free.to = [body.x + w * clamp(f - 0.15, 2.1, 2.45), 1.02, paw.side * w * 0.2]; };
+		const ready = () => { const ball = world.toy(), f = ball ? far(ball) : 2.4; paw.free.to = [body.x + w * clamp(f - 0.15, 2.1, 2.45), 1.02, paw.side * w * 0.2]; };
 		for (let t = 0, waits = isQuick ? 0.13 : between(0.2, 0.55); t < waits;) { ready(); t += yield want({ lean: -0.14 }); }
-		const ball = world.ball(), f = ball ? far(ball, 0.06) : 9;
+		const ball = world.toy(), f = ball ? far(ball, 0.06) : 9;
 		if (ball && f > 0.9 && f < 3.2 && reachable(ball) && !ball.held) {
-			const isTight = (w > 0 ? world.right - ball.x : ball.x) < 2.6;
+			const isTight = ball.isSoft || room(w, ball.x) < 2.6; // clothes it pulls to it, too
 			rounds--;
 			if (isTight) {
-				Object.assign(paw.free, { quick: 36, to: [ball.x + w * 0.42, ball.y + 0.62, paw.side * w * 0.12], folds: -0.1, rolls: -0.1 });
+				Object.assign(paw.free, { quick: 36, to: [ball.x + w * 0.42, ball.y + (ball.isSoft ? 0.3 : 0.62), paw.side * w * 0.12], folds: -0.1, rolls: -0.1 });
 				yield* during(0.12, want({ lean: 0.24, leans: 20 }));
-				Object.assign(paw.free, { quick: 24, to: [ball.x - w * 0.9, 0.3, paw.side * w * 0.2], folds: 0.5, rolls: 0.4 });
+				Object.assign(paw.free, { quick: 24, to: [ball.x - w * 0.9, ball.isSoft ? 0.16 : 0.3, paw.side * w * 0.2], folds: 0.5, rolls: 0.4 });
 				world.tap(-w * between(8, 13), between(4, 8));
 				yield* during(0.16, want({ lean: 0 }));
 			} else {
@@ -184,31 +196,106 @@ export function createMind(cat, world) {
 
 	// --- Stands and looks after it for a moment.
 	function* watch(seconds) {
-		yield* during(seconds, () => { const ball = world.ball(); return { speed: 0, yaw: facing(way()), held: { ...HELD.stalk, hip: 1.95, top: 2.02, head: 2.25 }, look: ball && ballAt(ball), follows: true, pupil: 0.7, ears: 0 }; });
+		yield* during(seconds, () => { const ball = world.toy(); return { speed: 0, yaw: facing(way()), held: { ...HELD.stalk, hip: 1.95, top: 2.02, head: 2.25 }, look: ball && ballAt(ball), follows: true, pupil: 0.7, ears: 0 }; });
 	}
 
 	// --- Walks out from behind the edge of the panel, so that all of it can be seen where it sits.
 	function* comeOut(w) {
-		const left = () => (w > 0 ? SEAT - body.x : body.x + SEAT - world.right);
+		const left = () => SEAT - room(-w);
 		for (let t = 0; t < 2 && left() > 0;) {
-			const ball = world.ball();
-			if (!ball) return;
+			const ball = world.toy() || nothing(w);
 			if (ball.held) wasMoved = true;
 			t += yield { speed: Math.min(4.6, 1.6 + left() * 3), yaw: facing(w), held: HELD.go, look: ballAt(ball), follows: true, pupil: 0.6, gains: 16, brakes: 24, quick: 8 };
 		}
 	}
 
-	// --- Sits down: its hind paws step under it, it lets its hips sink, and lays its tail around itself.
-	function* sit() {
+	// --- Digs in the clothes: its front paws pull them to it, one after the other. Then it wants to know what was there.
+	function* dig(w) {
+		for (let n = 0, strokes = 4 + Math.floor(Math.random() * 5); n < strokes; n++) {
+			const leg = n % 2 ? other() : near(), lasts = between(0.17, 0.24);
+			leg.free ||= { to: [...leg.points.at(-1)], isAbove: true };
+			for (let t = 0, isBack = false; t < lasts;) {
+				const toy = world.toy();
+				if (!toy) break;
+				if (t > lasts * 0.45 && !isBack) { isBack = true; world.tap(-w * between(5, 9), 0); }
+				Object.assign(leg.free, { isAbove: false }, isBack ? { quick: 34, to: [toy.x - w * 0.55, 0.13, leg.side * w * 0.24], folds: 0.25, rolls: 0.2 } : { quick: 30, to: [toy.x + w * 0.3, 0.55, leg.side * w * 0.22], folds: 0.4, rolls: 0.3 });
+				t += yield { speed: 0, yaw: facing(w), held: HELD.dig, look: ballAt(toy), follows: true, pupil: 0.95, quick: 13, roll: -leg.side * 0.05, sway: -leg.side * w * 0.05, twitch: Math.sin(n * 3 + t * 9) * 0.8, breath: 0.9, fussy: 0.5 };
+			}
+		}
+		for (const leg of legs.slice(2)) cat.place(leg, 0.16);
+		yield* sniff(between(0.8, 1.5));
+	}
+
+	// --- Smells at something: its nose goes along it, up and down a little. high: how high that is.
+	function* sniff(seconds, high = 0) {
+		const w = way(), from = between(0, 6);
+		yield* during(seconds, (t) => {
+			const toy = world.toy();
+			return {
+				speed: 0, yaw: facing(w), held: { ...HELD.sniff, head: HELD.sniff.head + high + Math.sin(t * 19) * 0.03, top: HELD.sniff.top + high * 0.3 }, quick: 7, fussy: 0.5, breath: 2.4, pupil: 0.6, glances: 9, follows: true,
+				look: toy && [toy.x + Math.sin(t * 1.7 + from) * 0.3, 0.1 + high + cat.ground(toy.x, 0.35), 0.35 + Math.sin(t * 2.3 + from) * 0.35],
+			};
+		});
+	}
+
+	// --- Kneads the clothes, as cats do where they are going to lie: one front paw after the other presses them down.
+	function* knead(w, seconds) {
+		const x = body.x, BEAT = 0.95;
+		for (let t = 0; t < seconds;) {
+			const beat = Math.sin((t / BEAT) * Math.PI * 2);
+			legs.slice(2).forEach((leg, k) => {
+				const up = smooth(Math.max(k ? beat : -beat, 0) * 1.4);
+				leg.free ||= { to: [0, 0, 0] };
+				Object.assign(leg.free, { quick: 15, to: [x + w * (1.74 + up * 0.1), 0.17 + up * 0.36, leg.side * w * 0.27], folds: up * 0.8, rolls: up * 0.5 });
+			});
+			still = 0; sleepy = 0.4;
+			t += yield { speed: 0, yaw: facing(w, 0.2), held: { ...HELD.stalk, hip: 1.84, top: 1.94, head: 2.02, round: 9 }, quick: 7, look: [x + w * 3.6, 0.9 + body.rises.top.x, 1.2], pupil: 0.45, sway: beat * 0.05, roll: beat * 0.03, breath: 0.7, fussy: 0.5 };
+		}
+		for (const leg of legs.slice(2)) cat.place(leg, 0.2);
+	}
+
+	// --- Lies down, with its front paws ahead of it, and looks around for so many seconds, or dozes. When someone takes away what it lies on it gets up.
+	function* lie(w, seconds) {
+		let t = 0, looks = 0, at = null;
+		slept = 0;
+		while (t + slept < seconds && !world.hasMoved()) {
+			const dozes = seconds > DOZES[0] ? smooth((t + slept - DOZES[1]) / 4) * smooth((seconds - 1 - t - slept) / 0.8) : 0;
+			if (t > looks && dozes < 0.5) { // now at who is there, now at its toy, now at nothing
+				const toy = world.toy(), what = Math.random();
+				at = what < 0.5 ? [body.x + w * 3.4, 8.4, 14] : what < 0.75 && toy && !toy.isSoft ? ballAt(toy) : [body.x + w * between(5, 9), between(1, 5), between(1, 6)];
+				looks = t + between(2.5, 6);
+			}
+			sleepy = mix(mix(0.05, 0.42, smooth((t + slept - 3) / 6)), 0.97, dozes);
+			still = t > 2.5 ? still + 1 : 0;
+			t += yield {
+				speed: 0, yaw: facing(w, 0.3), front: facing(w, 0.42), held: t < 0.35 ? HELD.crouch : dozes ? { ...HELD.lie, head: HELD.lie.head - dozes * 0.38, top: HELD.lie.top - dozes * 0.06 } : HELD.lie, quick: t < 0.35 ? 8 : 5, turns: 2.5, look: dozes > 0.1 ? [body.x + w * 5, 0.9 + body.rises.top.x, 2.2] : at, glances: dozes ? 2 : 8, still: true, pupil: 0.5, tailTurn: -w * smooth((t - 0.6) / 1.4) * 0.4,
+				breath: mix(0.9, 0.36, smooth(t / 7)), fussy: 0.24, twitch: flicks * Math.sin(Math.PI * clamp(stirs / 1.5, 0, 1)) * Math.sin(stirs * 8) * 0.9,
+			};
+		}
+		still = sleepy = 0;
+		yield* during(0.4, { speed: 0, yaw: facing(w), held: HELD.crouch, quick: 7, look: at, pupil: 0.6 });
+	}
+
+	// --- Stretches after that: its front paws go far ahead, its chest down, and its hips stay up.
+	function* stretch() {
+		const w = way(), ahead = () => [body.x + w * 6, 2 + body.rises.top.x, 2.5];
+		yield* during(1.5, (t) => { sleepy = smooth((t - 0.35) / 0.3) * smooth((1.5 - t) / 0.3) * 0.8; return { speed: 0, yaw: facing(w, 0.15), held: HELD.stretch, quick: 5, look: ahead(), pupil: 0.5, breath: 0.6 }; });
+		sleepy = 0;
+		yield* during(0.45, () => ({ speed: 0, yaw: facing(w), held: HELD.go, quick: 7, look: ahead(), pupil: 0.55 }));
+	}
+
+	// --- Sits down: its hind paws step under it, it lets its hips sink, and lays its tail around itself. seconds: for how long, if not until something happens, and then until isOver() says so. Says if it wants to play, as someone has moved its ball
+	function* sit(seconds = Infinity, isOver = () => true) {
 		const w = way();
 		yield* comeOut(w);
 		let t = 0, looks = between(2.2, 3.2), glance = 0;
+		slept = 0;
 		for (;;) {
-			const ball = world.ball();
-			if (!ball) return;
+			if (t + slept > seconds) { if (isOver()) break; seconds += between(3, 6); }
+			const ball = world.toy() || nothing(w);
 			if (ball.held) wasMoved = true;
 			const f = (ball.x - body.x) * w, isPlay = wasMoved && !ball.held && reachable(ball);
-			if (isPlay) { wasMoved = false; rounds = AGAIN; yield* rise(w); return; }
+			if (isPlay) { wasMoved = false; rounds = AGAIN; yield* rise(w); return true; }
 			if (ball.held && f < -2) { yield* rise(w); yield* turn(-w); return; }
 			// It watches the ball. When nothing happens it looks at who is there.
 			const isBored = t > looks && !ball.held && quiet(ball), more = isBored ? 0.42 : 0.24;
@@ -219,9 +306,11 @@ export function createMind(cat, world) {
 				tailTurn: -w * smooth((t - 0.5) / 1.2) * 0.4, breath: mix(1.2, 0.4, smooth(t / 9)), fussy: 0.24, twitch: isBored ? flicks * Math.sin(Math.PI * clamp(stirs / 1.5, 0, 1)) * Math.sin(stirs * 8) * 0.9 : Math.max(Math.sin(t * 1.1), 0) ** 6 * Math.sin(t * 7) * 0.8,
 			};
 		}
+		still = 0;
+		yield* rise(w);
 	}
 	function* rise(w) {
-		yield* during(0.45, () => { const ball = world.ball(); return { speed: 0, yaw: facing(w), held: HELD.stalk, quick: 8, look: ball && ballAt(ball), follows: true, pupil: 0.8 }; });
+		yield* during(0.45, () => { const ball = world.toy(); return { speed: 0, yaw: facing(w), held: HELD.stalk, quick: 8, look: ball && ballAt(ball), follows: true, pupil: 0.8 }; });
 	}
 
 	// --- Something falls out of the tear. All four legs push it up, its back goes round and its fur stands on end. It
@@ -237,13 +326,13 @@ export function createMind(cat, world) {
 		for (let t = 0; t < 0.7;) {
 			const u = clamp((t - PUSH) / flies, 0, 1);
 			if (t > PUSH) for (const leg of legs) {
-				leg.free ||= { quick: 24, to: [0, 0, 0] };
+				leg.free ||= { quick: 24, to: [0, 0, 0], isAbove: true };
 				const { chest, hips } = spot, base = leg.isFore ? chest : hips, c = Math.cos(leg.isFore ? body.front.x : body.yaw.x), s = Math.sin(leg.isFore ? body.front.x : body.yaw.x), along = leg.isFore ? 0.25 : 0.15, out = leg.side * 0.36;
-				Object.assign(leg.free, { to: [base[0] + c * along - s * out, Math.max(base[1] - 1.75, 0.2), base[2] + s * along + c * out], rolls: leg.isFore ? 0.3 : 0.5, folds: 0.15 });
+				Object.assign(leg.free, { to: [base[0] + c * along - s * out, Math.max(base[1] - 1.75, 0.2 + cat.ground(base[0], base[2])), base[2] + s * along + c * out], rolls: leg.isFore ? 0.3 : 0.5, folds: 0.15 });
 			}
 			if (u > 0.4) body.air.turns = 0;
 			t += yield { speed: 0, yaw: facing(away), front: facing(away), turns: 12, held: HELD.arch, look: t < 0.12 ? [...at, 0.3] : null, headUp: 0.1, bent: mix(0.2, 0.5, smooth(u * 2)), ...scared };
-			if (u > 0.5 && body.y < lands) break;
+			if (u > 0.5 && body.y - body.rises.hip.x < lands) break;
 		}
 		cat.alight();
 		legs.forEach((leg, k) => cat.place(leg, 0.03 + k * 0.012));
@@ -252,9 +341,67 @@ export function createMind(cat, world) {
 		for (let t = 0; ;) t += yield { speed: 33, yaw: facing(away), turns: 12, held: HELD.run, gains: 130, quick: 13, ears: 0.8, fur: Math.max(0.9 - t, 0.25), pupil: 1, breath: 2 };
 	}
 
+	// --- Among the things that lie there it does one thing after the other, and then it lies down for a while.
+	function pick() {
+		const ideas = world.ideas(), all = Object.keys(LIKES).filter((kind) => (plays > 0 ? LIKES[kind] : kind === "bed") && ideas.some((one) => one.kind === kind)), others = all.filter((kind) => kind !== last || kind === "ball"), kinds = others.length ? others : all;
+		let left = Math.random() * kinds.reduce((sum, kind) => sum + LIKES[kind], 0);
+		const wants = kinds.find((kind) => (left -= LIKES[kind]) <= 0), tires = (one) => one.way.cost * (1 + Math.random()); // it would rather have it near by
+		return wants && ideas.filter(({ kind }) => kind === wants).map((one) => ({ one, much: tires(one) })).reduce((best, other) => (other.much < best.much ? other : best)).one;
+	}
+	// When there is nothing to play with it lies down, and when there is no place for that it plays on.
+	const finds = () => pick() || ((plays = plays > 0 ? 0 : 2), pick());
+	function* does(idea) {
+		const { kind, side } = idea;
+		name = last = kind;
+		world.choose(idea);
+		if (way() !== side) yield* turn(side);
+		if (kind === "bed") {
+			if (!(yield* goTo(0.6, 0.5))) return;
+			yield* knead(side, between(2, 3.4));
+			yield* lie(side, lies);
+			lies = Math.min(lies * LONGER, LONGEST);
+			plays = Math.round(between(...PLAYS));
+			return yield* stretch();
+		}
+		plays--;
+		if (kind === "ball") return yield* game(Math.round(between(3, ROUNDS)));
+		if (kind === "stroll") {
+			yield* goTo(1, 0.55);
+			return yield* watch(between(0.4, 1.2));
+		}
+		if (kind === "smell") {
+			if (yield* goTo(2.9, 0.6)) yield* sniff(between(1.4, 2.6), 0.4);
+			return yield* watch(between(0.2, 0.6));
+		}
+		if (kind === "cloth" && Math.random() < 0.6 && Math.abs(idea.x - body.x) > SPRINGS[1] + 1) { // something must be in there
+			if (yield* goTo(between(...SPRINGS) - 0.4, 0.75)) { if (yield* lurk()) yield* pounce(); }
+			return yield* watch(between(0.2, 0.5));
+		}
+		if (!(yield* goTo(PAW, 0.7))) return;
+		yield* sniff(between(0.5, 1.1));
+		for (let more = 1 + Math.floor(Math.random() * 2); more > 0 && world.toy() && far(world.toy()) < 3.2; more--) yield* tap(more < 2);
+		if (kind === "cloth") yield* dig(side);
+		yield* watch(between(0.2, 0.6));
+	}
+	// Plays with the ball, until it had enough of it, or someone takes it.
+	function* game(much) {
+		rounds = much;
+		for (let tries = 0; rounds > 0 && tries < 6 && world.toy() && !world.toy().held; tries++) yield* play();
+	}
+	function* among() {
+		const ball = world.toy(), isBall = Boolean(ball) && !ball.isPlace;
+		if (ball?.held && !(yield* sit(between(4, 8), () => !world.toy()?.held))) return; // it watches what someone does with its toy
+		if (isBall && (ball.held || (wasMoved && reachable(ball)))) { wasMoved = false; return yield* game(AGAIN); } // and then it wants its ball
+		wasMoved = false;
+		let idea = finds();
+		if (!idea) yield* sit(between(4, 8), () => (idea = finds()));
+		if (idea) yield* does(idea);
+	}
+
 	// What comes next.
 	function next() {
-		const ball = world.ball();
+		if (world.isHeap()) return among();
+		const ball = world.toy();
 		if (!ball) return leave();
 		if (rounds <= 0 || ball.held || (ball.rests && !reachable(ball))) return sit();
 		return play();
@@ -273,22 +420,22 @@ export function createMind(cat, world) {
 		let more = 1 + Math.floor(Math.random() * 2);
 		while (more-- > 0 && rounds > 0) {
 			yield* tap(more < 1 && Math.random() < 0.5);
-			const ball = world.ball();
+			const ball = world.toy();
 			if (!ball || far(ball) > 3.2 || far(ball) < 1.1) break;
 		}
 		yield* watch(between(0.12, 0.4));
 	}
 	function* leave() { for (;;) yield { speed: 24, yaw: facing(way()), held: HELD.run, gains: 60 }; }
 
-	function set(one, called) { act = one; name = called; }
+	function set(one, called) { name = called; act = one; }
 	function blink(dt) {
 		blinks -= dt;
 		if (blinks < -0.9) blinks = between(2.5, 6);
 		// slowly, when it sits and looks at someone, else in an instant
-		const slow = still > 60, t = -blinks;
+		const slow = still > 60 || sleepy > 0.2, t = -blinks;
 		const shut = t < 0 ? 0 : slow ? smooth(t / 0.28) * (1 - smooth((t - 0.5) / 0.4)) : smooth(t / 0.06) * (1 - smooth((t - 0.09) / 0.1));
 		// and its upper lids hang a little then
-		eases += ((still ? 0.15 : 0) - eases) * (1 - Math.exp(-dt * 1.6));
+		eases += ((sleepy || (still ? 0.15 : 0)) - eases) * (1 - Math.exp(-dt * (sleepy > 0.5 ? 9 : 1.6)));
 		lids = mix(eases, 1, shut);
 	}
 
@@ -303,12 +450,17 @@ export function createMind(cat, world) {
 	}
 
 	return {
-		// It comes in at a run, from this side.
-		comeIn(side) {
-			cat.stand(side > 0 ? -4.6 : world.width + 4.6, facing(side), HELD.run);
-			Object.assign(body, { speed: 22, gait: "gallop", clocked: true });
-			body.gallops.set(1); body.moves.set(1);
-			set(play(), "play");
+		// It comes in at a run, from the side where its ball isn't. Where many things lie it knows what it wants there, and trots. Says if it does.
+		comeIn() {
+			const idea = world.isHeap() ? finds() : null, toy = world.toy();
+			if (!idea && !toy) return false;
+			const side = idea ? idea.side : toy.x - world.left > 4 ? 1 : -1, speed = idea ? 14 : 22; // from the left, as the year is on the right, unless the ball lies there
+			if (idea) { set(does(idea), idea.kind); world.choose(idea); }
+			cat.stand(side > 0 ? world.left - 4.6 : world.right + 4.6, facing(side), HELD.run, idea ? world.aside(side > 0 ? -Infinity : Infinity) : 0);
+			Object.assign(body, { speed, gait: idea ? "walk" : "gallop", clocked: true });
+			body.gallops.set(idea ? 0 : 1); body.moves.set(1);
+			if (!idea) set(play(), "play");
+			return true;
 		},
 		flee(at) { if (isGone) return; isGone = true; set(fright(at), "fright"); },
 		think(dt) {
@@ -324,7 +476,7 @@ export function createMind(cat, world) {
 		test(what) { set({ turn: () => turn(-way()), whirl: () => turn(-way(), true), tap, sit, pounce, fright: () => fright([body.x + 2, 6]) }[what](), what); },
 		// Nothing goes on but its breath.
 		isCalm: () => still > 200 && blinks > 0.4 && stirs <= 0 && ears[0] + ears[1] === 0 && hears > 0.3 && Math.abs(body.gazeYaw.v) + Math.abs(body.yaw.v) + Math.abs(body.top.v) < 0.02,
-		stir() { stirs = 1.5; blinks = Math.random() < 0.7 ? between(0.05, 0.4) : 3; flicks = Math.random() < 0.6 ? 1 : 0; hears = Math.random() < 0.5 ? between(0.1, 0.9) : 3; },
+		stir(seconds) { slept += seconds; stirs = 1.5; blinks = Math.random() < 0.7 ? between(0.05, 0.4) : 3; flicks = Math.random() < 0.6 ? 1 : 0; hears = Math.random() < 0.5 ? between(0.1, 0.9) : 3; },
 		lids: () => lids,
 		look: () => ({ name, rounds, isGone, still }),
 	};

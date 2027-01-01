@@ -5,7 +5,7 @@ They are drawn after the real products, and no product photo is in them. The sti
 
 1. `uv venv -p python3.11 blender && uv pip install -p blender/bin/python bpy==4.5.14 pillow numpy scipy`
 2. In this folder: `OUT=<folder> PX=330 SPP=64 <python> macbook.py`. `PX` is the longer side: ball 100, passport 160,
-   pixel 180, cap 270, manta 260, boot 280, roller 280, macbook 420, tabi 320, sony 340, aer 350, suitcase 420, racket 620, bike 860.
+   pixel 180, cap 270, manta 260, boot 280, roller 280, macbook 420, tabi 320, sony 340, aer 350, suitcase 420, racket and racket_black 620, bike 860.
    Clothes are made in another way, see below.
 3. `<python> shapes.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks/shapes.js` makes the
    pictures for the page and the circles they bump into each other with. It needs all of them, or else the names of those that are new.
@@ -22,7 +22,7 @@ What is flat falls over and lies there. The floor is seen from above, so those h
 
    | | `PX` | `LIGHT` | `LIE` |
    | --- | --- | --- | --- |
-   | racket | 376 | .95 | 62,118,-70,-125 |
+   | racket, racket_black | 376 | .95 | 62,118,-70,-125 |
    | tabi | 200 | 1.1 | 110,-75,150 |
    | tabi, `FLIP=1` | 200 | 1.1 | 75,-110,-150 |
    | sony | 216 | | 0,62,-58,170 |

@@ -144,6 +144,15 @@ in vec2 vAt; uniform vec4 uColor; uniform float uSoft; out vec4 color;
 ${NOISE}
 void main() { float a = pow(max(1.0 - dot(vAt, vAt), 0.0), uSoft) * uColor.a; a = max(a + (noise() - 0.5) / 255.0, 0.0); color = vec4(uColor.rgb * a, a); }`];
 
+const WINDOW = 0.6; // m: what is further to the side of the cat than that isn't seen in front of her
+// The wall that only hides what is behind it: see draw()
+const WALL = [`#version 300 es
+layout(location = 0) in vec2 aAt; uniform mat4 uView; uniform vec3 uWall;
+void main() { float x = (aAt.x - 0.5) * 9.0; gl_Position = uView * vec4(uWall.x + x, aAt.y * 2.5 - 0.05, uWall.y + x * uWall.z, 1.0); }`, `#version 300 es
+precision highp float;
+out vec4 color;
+void main() { color = vec4(0.0); }`];
+
 // A thing. CLOTH: its points move, and all of it is of the same cloth, but for what is sewn on and shines. uUnder: how far its inside is under its outside at an edge, m.
 const THING = (isCloth) => [`#version 300 es
 layout(location = 0) in vec3 aAt; layout(location = 1) in vec2 aUv; layout(location = 2) in vec3 aOut; layout(location = 3) in float aShines;
@@ -156,7 +165,7 @@ void main() {
 }`, `#version 300 es
 precision highp float; precision highp sampler2DArray;
 in vec3 vAt, vOut; in vec2 vUv, vSeen; in float vShines; out vec4 color;
-uniform vec3 uEye; uniform float uMuch;
+uniform vec3 uEye;
 uniform vec2 uGives; // how bright the main lamp is for it, and the others
 uniform vec4 uGlow; // where the light of a tear comes from, and how much of it
 uniform sampler2D uMirror;
@@ -207,7 +216,7 @@ void main() {
 		light += (cloth * max(dot(n, way / far) * 0.7 + 0.3, 0.0) + pow(1.0 - facing, 3.0) * max(dot(n, way / far), 0.0) * 0.6) * falls * deep;
 	}
 	${isCloth ? "light *= mix(1.0, 0.3, within); // little light gets in there" : ""}
-	color = lit(vec4(shown(light), 1.0) * seen, vSeen) * uMuch;
+	color = lit(vec4(shown(light), 1.0) * seen, vSeen);
 	if (color.a < 0.004) discard;
 }`];
 
@@ -244,7 +253,7 @@ export function createPaint(canvas, { light, dark, back }) {
 
 	async function build() {
 		isReady = false;
-		programs = Object.fromEntries(Object.entries({ MIRROR, CAST, FLOOR, SOFT, GROUNDED, SPOT, SOLID: THING(false), CLOTH: THING(true) }).map(([name, text]) => [name, program(text)]));
+		programs = Object.fromEntries(Object.entries({ MIRROR, CAST, FLOOR, SOFT, GROUNDED, SPOT, WALL, SOLID: THING(false), CLOTH: THING(true) }).map(([name, text]) => [name, program(text)]));
 		sharpest = gl.getExtension("EXT_texture_filter_anisotropic");
 		kept = new Map();
 		square = gl.createVertexArray();
@@ -427,38 +436,42 @@ export function createPaint(canvas, { light, dark, back }) {
 		isReady: () => isReady && !gl.isContextLost(),
 		finish() { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }, // waits until all of it is drawn
 		// view: see view.js. some: all there is, from the one that is furthest away to the nearest. Each has its net, where it is (place, and turn, how it is turned),
-		// how much of it can be seen (much), how many came before it (came, for clothes), and how it is lit (gives, and lit, far and door as in stage.js). hasMoved: if not, the shadows are as they were.
+		// how many came before it (came, for clothes), and how it is lit (gives, and lit, far and door as in stage.js). hasMoved: if not, the shadows are as they were.
 		// spots: light on the floor, each as where it is, how large, its color, how much, and how soon it gets less. glow: where a tear is, and how much light comes out of it
-		draw({ view, some, hasMoved, spots, glow }) {
+		// wall: for what is in front of the cat: an upright plane there, see before() in solids.js. Then only what is nearer than that is drawn, and nothing of the floor. front: how near each thing comes, m. Says if there is any.
+		draw({ view, some, hasMoved, spots, glow, wall = null }) {
 			some = some.filter(({ net }) => kept.has(net.name)); // after the graphics were away, some of them have to be loaded again
 			for (const { net } of some) if (!net.parts) put(net); else if (net.isNew) { move(net); net.isNew = false; }
 			if (hasMoved) cast(some.filter(({ shade }) => shade > 0));
+			if (wall) some = some.filter(({ front }) => front > wall.z - Math.abs(wall.slope) * WINDOW);
+			if (!some.length && wall) return false;
 			gl.viewport(0, 0, canvas.width, canvas.height);
 			gl.depthMask(true);
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
 			gl.enable(gl.BLEND);
 			const size = [view.width, view.height];
-			for (const [x, y, wide, high, color, much, soft] of spots) { use(programs.SPOT, { uSize: size, uBox: [x, y, wide, high], uColor: [...color, much], uSoft: soft }); rectangle(); }
-			look(0, gl.TEXTURE_2D, ground[1].made);
-			use(programs.GROUNDED, { uPicture: 0, uView: view.matrix, uGround: spot });
-			rectangle();
+			if (!wall) {
+				for (const [x, y, wide, high, color, much, soft] of spots) { use(programs.SPOT, { uSize: size, uBox: [x, y, wide, high], uColor: [...color, much], uSoft: soft }); rectangle(); }
+				look(0, gl.TEXTURE_2D, ground[1].made);
+				use(programs.GROUNDED, { uPicture: 0, uView: view.matrix, uGround: spot });
+				rectangle();
+			}
 			gl.enable(gl.DEPTH_TEST);
 			look(1, gl.TEXTURE_2D_ARRAY, shades);
 			look(2, gl.TEXTURE_2D, mirror);
 			const base = { ...colors, uSize: size, uView: view.matrix, uEye: view.eye, uShades: 1, uSees: sees, uFrom: FROM.flat(), uMirror: 2, uLook: 0, uGlow: glow };
 			for (const one of ["SOLID", "CLOTH"]) use(programs[one], base);
 			// First what hides all that is behind it, from the nearest on, and the clothes as they lie on each other. And then what one can see through, each over the ones further away.
-			const isClear = ({ much, door, net }) => much < 1 || Boolean(door) || net.through > 0, full = some.filter((one) => !isClear(one)), cloth = full.filter(({ net }) => net.isCloth).sort((a, b) => a.came - b.came);
+			const isClear = ({ door, net }) => Boolean(door) || net.through > 0, full = some.filter((one) => !isClear(one)), cloth = full.filter(({ net }) => net.isCloth).sort((a, b) => a.came - b.came);
 			let mark = 1;
-			for (const one of [...full.filter(({ net }) => !net.isCloth).reverse(), ...cloth, ...some.filter(isClear)]) {
-				const { net, place, turn, much, gives, away, lit = 0, far = 0, door = null } = one;
-				if (much < 0.004) continue;
+			const paint = (one) => {
+				const { net, place, turn, gives, away, lit = 0, far = 0, door = null } = one;
 				look(0, gl.TEXTURE_2D_ARRAY, kept.get(net.name));
 				gl.bindVertexArray(net.parts.all);
-				use(net.isCloth ? programs.CLOTH : programs.SOLID, { uPlace: place || STILL, uTurn: turn, uMuch: much, uGives: gives, uLit: [lit, far], uOpen: door ? 1 : 0, ...(door && { uDoor: [...door.n, ...door.at], uRim: door.rim, uWide: door.wide }), uTone: net.tone, uInside: net.lining, uRough: net.rough, uFuzz: net.fuzz });
+				use(net.isCloth ? programs.CLOTH : programs.SOLID, { uPlace: place || STILL, uTurn: turn, uGives: gives, uLit: [lit, far], uOpen: door ? 1 : 0, ...(door && { uDoor: [...door.n, ...door.at], uRim: door.rim, uWide: door.wide }), uTone: net.tone, uInside: net.lining, uRough: net.rough, uFuzz: net.fuzz });
 				if (net.isCloth && (mark > 64 || isClear(one))) { gl.clear(gl.STENCIL_BUFFER_BIT); mark = 1; }
 				const shape = (isAgain = false) => (net.isCloth ? drape(net, away, mark, isAgain) : draw(net.parts));
-				if (much < 1 || door) { // only its front can be seen, and not what of itself is behind that
+				if (door) { // only its front can be seen, and not what of itself is behind that
 					gl.colorMask(false, false, false, false);
 					shape();
 					gl.colorMask(true, true, true, true);
@@ -467,8 +480,18 @@ export function createPaint(canvas, { light, dark, back }) {
 					gl.depthFunc(gl.LESS);
 				} else shape();
 				if (net.isCloth) mark *= 4;
+			};
+			const order = [...full.filter(({ net }) => !net.isCloth).reverse(), ...cloth, ...some.filter(isClear)];
+			if (wall) { // what is all in front of it comes before the wall, and that hides the rest as far as it is behind it
+				order.filter(({ front }) => front === Infinity).forEach(paint);
+				gl.colorMask(false, false, false, false);
+				use(programs.WALL, { uView: view.matrix, uWall: [wall.x, wall.z, wall.slope] });
+				rectangle();
+				gl.colorMask(true, true, true, true);
 			}
+			order.filter(({ front }) => !wall || front < Infinity).forEach(paint);
 			gl.disable(gl.DEPTH_TEST);
+			return true;
 		},
 		end: giveBack,
 	};
