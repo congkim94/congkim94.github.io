@@ -2,11 +2,11 @@
 // floor (floor.js). What is flat falls over and lies there, and the rest stands. Only when the floor is full they pile
 // up. They are pictures (models/streaks), and circles when they bump into each other.
 import { shapes } from "./shapes.js?v=9";
-import { SETTLES, closest, createLies, gone as goneBy, heaps, nearest, ways } from "./lies.js?v=3";
-import { createCloth } from "./cloth.js?v=9";
+import { FADED, closest, createLies, gone as goneBy, heaps, nearest, ways } from "./lies.js?v=4";
+import { createCloth } from "./cloth.js?v=10";
 import { CM, RISES, TILT, createFloor, fits, nearness, seats } from "./floor.js?v=4";
 import { SLOWS, draw as drawThrough, gathers } from "./through.js?v=4";
-import { SLIMMEST, arrive, lasting, lowest } from "./arrive.js?v=3";
+import { SLIMMEST, arrive, lasting, lowest } from "./arrive.js?v=4";
 import { sized } from "./pictures.js?v=1";
 
 // How long the longer side of each really is, cm, and how much it jumps. So next to each other they have the sizes they have in a room. The first is
@@ -35,10 +35,10 @@ const GIVES = { ball: 0.14, aer: 0.085, tabi: 0.06, boot: 0.055, roller: 0.03 };
 // see cloth.js. core: which of its circles are its body, by where they are in the picture, and how large they are,
 // as the rest is soft. A jacket has its body in the middle, and its hood and sleeves hang from that.
 const SOFT = {
-	bomber: { cells: [14, 13], flat: 0.8, limp: 0.5, core: [(u, v) => v > 0.3 && u > 0.2 && u < 0.8, 0.94], firm: (u, v) => (v < 0.2 ? 0.16 : u < 0.2 || u > 0.8 ? 0.06 : 0.5) },
+	bomber: { cells: [14, 13], flat: 0.88, limp: 0.25, core: [(u, v) => v > 0.3 && u > 0.2 && u < 0.8, 0.94], firm: (u, v) => (v < 0.2 ? 0.34 : u < 0.2 || u > 0.8 ? 0.16 : 0.55) },
 	pants: { cells: [6, 17], flat: 0.82, limp: 0.45, core: [(u, v) => v < 0.55, 0.9], firm: (u, v) => 0.34 * (1 - v) ** 1.5 + 0.03 },
-	blazer: { cells: [11, 16], flat: 0.86, limp: 0.25, core: [(u) => u > 0.2 && u < 0.8, 0.92], firm: (u) => (u < 0.18 || u > 0.82 ? 0.07 : 0.5) },
-	shirt: { cells: [14, 20], flat: 0.76, limp: 1, core: [(u, v) => v > 0.2 && u > 0.2 && u < 0.8, 0.7], firm: (u, v) => (u < 0.2 || u > 0.8 ? 0.01 : 0.05), seams: [[0.146, 0.105, 0.47], [0.872, 0.9, 0.43]] },
+	blazer: { cells: [11, 16], flat: 0.92, limp: 0.12, core: [(u) => u > 0.2 && u < 0.8, 0.92], firm: (u) => (u < 0.18 || u > 0.82 ? 0.2 : 0.6) },
+	shirt: { cells: [14, 20], flat: 0.84, limp: 0.7, core: [(u, v) => v > 0.2 && u > 0.2 && u < 0.8, 0.7], firm: (u, v) => (u < 0.16 || u > 0.84 ? 0.03 : 0.26 - 0.14 * v), seams: [[0.146, 0.105, 0.47], [0.872, 0.9, 0.43]] },
 	cap: { cells: [10, 7], flat: 0.8, limp: 0.1, core: [() => true, 0.84], firm: (u, v) => (u > 0.5 && v > 0.55 ? 0.6 : 0.22) },
 	manta: { cells: [12, 7], flat: 0.86, limp: 0.1, core: [() => true, 0.86], firm: () => 0.24 },
 };
@@ -240,9 +240,9 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 
 	// --- What is flat comes down on an edge, falls over backwards from there, and lies on the floor, or on what lies there already.
 	function fallOver(thing) {
-		const hit = Math.max(thing.vy, 0);
+		const hit = Math.max(thing.vy, 0), trails = (thing.heaps && thing.cloth?.trails(poseOf(thing))) || [0, 0];
 		laid++;
-		Object.assign(thing, { laid, plan: null, ...nearest(thing), spin: 0, down: 0, tips: thing.heaps ? 0 : Math.max(thing.tips, 0.12), tipping: 2 + hit * 0.002, hops: Math.min(hit * thing.jumps * 0.8, 260), over: 0, vy: 0, gone: [0, 0] });
+		Object.assign(thing, { laid, plan: null, ...nearest(thing), spin: 0, down: 0, tips: thing.heaps ? 0 : Math.max(thing.tips, 0.12), tipping: 2 + hit * 0.002, hops: Math.min(hit * thing.jumps * 0.8, 260), over: 0, vy: 0, gone: [0, 0], trails: { far: trails, lasts: clamp(Math.hypot(...trails) / Math.max(hit, 400), 0.01, 0.08) } });
 		thing.over = heap(thing);
 		thing.hop = Math.max(floor.line(thing.back) - thing.y - thing.low - thing.over, 0); // when it lay on something that stands
 	}
@@ -313,7 +313,7 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 		thing.tips += thing.tipping * STEP;
 		if (thing.tips > Math.PI / 2) { thing.tips = Math.PI / 2; thing.tipping = thing.tipping > 2.5 ? -thing.tipping * 0.2 : 0; }
 		if (thing.pose?.comes) { // cloth, which goes to where it was worked out that it goes
-			const part = Math.min(thing.down / SETTLES, 1), gone = goneBy(thing, thing.pose, part), near = nearness(thing.back);
+			const part = Math.min(thing.down / thing.pose.settles, 1), gone = goneBy(thing, thing.pose, part), near = nearness(thing.back);
 			thing.x += (gone[0] - thing.gone[0]) * near;
 			shift(thing, floor.backOf(floor.depth(thing.back) + (gone[1] - thing.gone[1]) * near));
 			Object.assign(thing, { gone, tips: (Math.PI / 2) * part, tipping: 0, nears: Math.min(thing.nears + STEP * 20, 1) });
@@ -483,7 +483,7 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 			if (thing.laid) {
 				const isDone = tip(thing);
 				const isCloth = SOFT[thing.name] && !(isDone && lies.isLoaded() && thing.pose); // else there is a picture of how it lies
-				if (isCloth && (thing.turn = !thing.turn)) follow(thing);
+				if (isCloth && !(thing.heaps && thing.down > FADED) && (thing.turn = !thing.turn)) follow(thing);
 				thing.since = isDone ? thing.since + STEP : 0;
 				if (isDone && !slides(thing) && (!isCloth || thing.cloth?.isCalm() || thing.since > 1.2)) thing.rests = true;
 				continue;
@@ -732,7 +732,7 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 			hand = { thing, at: [dx * cos + dy * sin, dy * cos - dx * sin], to: at };
 			things = [...things.filter((one) => one !== thing), thing]; // to the front
 			rouse([thing]);
-			Object.assign(thing, { laid: 0, gone: [0, 0], plan: null, nudges: NUDGES, glides: [0, 0], asks: 0, vx: 0, vy: 0, spin: 0 });
+			Object.assign(thing, { laid: 0, gone: [0, 0], cloth: thing.heaps && thing.laid ? null : thing.cloth, plan: null, nudges: NUDGES, glides: [0, 0], asks: 0, vx: 0, vy: 0, spin: 0 });
 			sink();
 			wake();
 			return true;

@@ -49,9 +49,9 @@ needs `scikit-image` and `pymeshlab` as well. For the shirt, first run `FLAT=1 P
 
 | | |
 | --- | --- |
-| bomber | ja:0,-10,-8 jb:0,-12,20 jc:0,-14,-28 |
+| bomber | ja:0,-33,-8 jb:0,-30,20 jc:0,-33,-28 |
 | pants | pa:0,-10,-6 pb:0,-14,24 pc:12,-8,-30 |
-| blazer | ba:0,-10,8 bb:8,-14,-22 bc:-6,-16,15 |
+| blazer | ba:0,-33,8 bb:6,-31,-22 bc:-5,-34,18 |
 | shirt | sa:0,-12,-7 sb:0,-16,20 sc:0,-10,-34 |
 
 Then put all of them into one folder for `lying.py`. When only clothes are in there, it makes only theirs: a picture for each (`lying-….webp`), and `clothes.js`.

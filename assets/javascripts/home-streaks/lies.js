@@ -6,8 +6,8 @@ import { drape } from "./drape.js?v=2";
 import { sized } from "./pictures.js?v=1";
 import { TILT, nearness } from "./floor.js?v=4";
 
-export const SETTLES = 1.75; // seconds that cloth takes until it lies there
-const GIVES_WAY = [0.02, 0.07]; // seconds after it touched the floor, between which the front of it fades
+export const FADED = 0.07; // seconds after it touched the floor until nothing can be seen of its front any more
+const FADES = 0.02; // and when that begins
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high), mix = (a, b, t) => a + (b - a) * t, smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 const all = { ...lying }, sheets = {}; // and the clothes, once they are there
@@ -41,7 +41,7 @@ function reached(pose, part) {
 }
 // Which two of its pictures it is between then, and how far it has got from the one to the other.
 function taken({ comes, times }, part) {
-	const passed = part * SETTLES, k = clamp(times.findLastIndex((time) => time <= passed), 0, comes.length - 1), t = clamp((passed - times[k]) / (times[k + 1] - times[k]), 0, 1);
+	const passed = part * times.at(-1), k = clamp(times.findLastIndex((time) => time <= passed), 0, comes.length - 1), t = clamp((passed - times[k]) / (times[k + 1] - times[k]), 0, 1);
 	return { k, part: k === comes.length - 1 ? 1 - (1 - t) ** 2 : t }; // it calms down in the last one
 }
 
@@ -53,7 +53,7 @@ export function createLies({ paint, lit, loaded }) {
 	const fetched = async (name) => {
 		if (sheets[name]) return;
 		const picture = new Image();
-		picture.src = `/assets/images/streaks/${name}.webp?v=3`;
+		picture.src = `/assets/images/streaks/${name}.webp?v=4`;
 		await picture.decode();
 		sheets[name] = picture;
 	};
@@ -91,17 +91,17 @@ export function createLies({ paint, lit, loaded }) {
 		async dress() {
 			if (isDressed) return;
 			isDressed = true;
-			const { clothes, LESS, ACROSS, DOWN } = await import("./clothes.js?v=1");
+			const { clothes, LESS, ACROSS, DOWN } = await import("./clothes.js?v=2");
 			const net = { ACROSS, DOWN, LESS, cells: Array.from({ length: ACROSS * DOWN }, (_, n) => { const a = n + Math.floor(n / ACROSS); return [a, a + 1, a + ACROSS + 2, a + ACROSS + 1]; }) };
 			const unpacked = (text) => Int8Array.from(atob(text || ""), (one) => one.charCodeAt(0));
-			for (const [name, { dots, poses }] of Object.entries(clothes)) {
+			for (const [name, { dots, settles, poses }] of Object.entries(clothes)) {
 				if (!all[name]) {
 					for (const pose of poses) {
 						for (const take of [...pose.comes, pose]) {
 							const part = take === pose ? 1 : LESS, { at: [, , w, h], middle: [mx, my] } = take;
 							Object.assign(take, { sheet: `lying-${name}`, on: unpacked(take.on), back: unpacked(take.back), foot: [(w / 2 - mx) / part, (h - my) / part] }); // foot: where the middle of its front edge is
 						}
-						Object.assign(pose, { times: [...pose.comes.map(({ after }) => after), SETTLES], net });
+						Object.assign(pose, { times: [...pose.comes.map(({ after }) => after), settles], settles, net });
 					}
 					await fetched(`lying-${name}`).then(() => { all[name] = { dots, poses }; }, () => {});
 				}
@@ -139,7 +139,9 @@ export function createLies({ paint, lit, loaded }) {
 			const whole = (one, scale) => () => { const [, , w, h] = one.at, [mx, my] = one.middle; return { made: cut(one, most * (scale / big)), box: [-mx * scale, -my * scale, w * scale, h * scale] }; };
 			if (pose.comes) {
 				// They stay where they are while they fall together: the middle of the picture is a place on the floor, and the thing is where its front edge has got to.
-				const { k, part: t } = taken(pose, part), [fx, fy] = reached(pose, part), x = middle - fx * big, y = foot - fy * big, { net } = pose, { LESS } = net, pictures = [...pose.comes, pose];
+				// What is light comes down a moment after its body.
+				const late = thing.trails ? 1 - clamp((part * pose.settles) / thing.trails.lasts, 0, 1) : 0, [behindX, behindY] = late ? thing.trails.far.map((far) => far * late) : [0, 0];
+				const { k, part: t } = taken(pose, part), [fx, fy] = reached(pose, part), x = middle - fx * big + behindX, y = foot - fy * big + behindY, { net } = pose, { LESS } = net, pictures = [...pose.comes, pose];
 				const scale = (one) => (one === pose ? big : big / LESS), step = (one) => (one === pose ? 1 / LESS : 1); // the ways are in px of LESS of the size
 				if (part === 1) {
 					for (const one of pose.comes) cuts.delete(one);
@@ -153,7 +155,7 @@ export function createLies({ paint, lit, loaded }) {
 						return (done = made ? { made: made.made, box: [made.box[0] - mx * scale(one), made.box[1] - my * scale(one), made.box[2], made.box[3]] } : whole(one, scale(one))());
 					};
 				};
-				const passed = part * SETTLES, front = 1 - smooth((passed - GIVES_WAY[0]) / (GIVES_WAY[1] - GIVES_WAY[0])), shown = k ? 1 : smooth(passed / GIVES_WAY[0]);
+				const passed = part * pose.settles, front = 1 - smooth((passed - FADES) / (FADED - FADES)), shown = k ? 1 : smooth(passed / FADES);
 				// The front goes the same way as the first picture of it, as long as it can be seen. It stays where it touched the floor, too.
 				const [wentX, wentY] = [fx - pose.comes[0].foot[0], fy - pose.comes[0].foot[1]].map((far) => far * big);
 				const bend = (px, py) => {
@@ -162,7 +164,7 @@ export function createLies({ paint, lit, loaded }) {
 					return [move(0) - wentX, move(1) - wentY];
 				};
 				return {
-					front, bend, shade: shadow(x, y), shades: smooth((passed - 0.15) / 1.2), isAt: isAt(x, y),
+					front, bend, shade: shadow(x, y), shades: smooth((part - 0.09) / 0.7), isAt: isAt(x, y),
 					layers: [[lay(bending(pictures[k], pictures[k].on, t, bends[0]), x, y), shown], [lay(bending(pictures[k + 1], pictures[k + 1].back, 1 - t, bends[1]), x, y), shown * smooth(t)]],
 				};
 			}

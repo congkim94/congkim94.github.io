@@ -4,6 +4,7 @@ Each of the CLOTHES that are in the folder has a picture of its own, and a scrip
 name_angle@milliseconds.png, drawn with only LESS of the PX, and name_angle.npz from clothes_moves.py."""
 import sys, glob, os, re, json, math, base64, numpy as np
 from PIL import Image, ImageEnhance
+from clothes import moments
 src, out, js = sys.argv[1:4]
 CLOTHES = dict(bomber=1.03, pants=1.08, blazer=.85, shirt=1.04) # how long the longer side of their front is, m
 PX = dict(racket=376, tabi=200, sony=216, macbook=256, passport=108, pixel=120, **{name: 600 for name in CLOTHES}); GAP, LESS = 2, .5
@@ -56,7 +57,7 @@ for path in sorted(glob.glob(f"{src}/*_shade.png")):
         im = toned(Image.open(one).convert("RGBA"), name); mid = im.width / 2; im, box = cropped(im); take = dict(after=int(re.search(r"@(\d+)", one)[1]) / 1000, middle=[round(mid - box[0], 1), round(mid - box[1], 1)])
         pose["comes"].append(take); takes.append((take["middle"], im.size, LESS)); some.append((im, take, "at"))
     for take, how in zip((*pose["comes"], pose), moves([*takes, (pose["middle"], own.size, 1)], falls, PX[name] / CLOTHES[name])): take.update(how)
-def row(name): return f'\t"{name}": {{ dots: {NEED.get(name, PX[name.split("-")[0]])}, poses: {json.dumps(sorted(all_[name], key=lambda p: p["angle"]))} }},'
+def row(name): settles = f" settles: {moments(name)[1]}," if name in CLOTHES else ""; return f'\t"{name}": {{ dots: {NEED.get(name, PX[name.split("-")[0]])},{settles} poses: {json.dumps(sorted(all_[name], key=lambda p: p["angle"]))} }},'
 hard, soft = ([name for name in sorted(all_) if (name in CLOTHES) == k] for k in (False, True))
 if hard:
     packed(cuts[""], 1240, "lying")
@@ -70,6 +71,6 @@ if soft:
     open(f"{js}/clothes.js", "w").write("""// Made by models/streaks/lying.py: the same as in lying.js for clothes, which crumple when they come down. Each has a picture of its own, lying-….webp.
 // comes: what it looks like so many seconds after it touched the floor, in LESS of the size. Each part of such a picture goes on to another place in the next
 // one, and comes from one in that before: on and back have that for a net of points over it, ACROSS and DOWN, as px of LESS of the size, x and y, a byte each.
-// feet: the circles that it covers on the floor in the end: to the side from the middle of its front, to the back, and their radius, in parts of its longer side.
+// settles: how many seconds it takes until it lies there. feet: the circles that it covers on the floor in the end: to the side from the middle of its front, to the back, and their radius, in parts of its longer side.
 export const LESS = """ + str(LESS) + f", ACROSS = {ACROSS}, DOWN = {DOWN};\n" + """export const clothes = {
 """ + "\n".join(map(row, soft)) + "\n};\n")

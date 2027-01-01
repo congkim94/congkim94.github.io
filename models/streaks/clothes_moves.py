@@ -1,10 +1,10 @@
 """What the page has to know of how clothes fell, besides their pictures: where each bit of them is in each of those, so that one can turn into the next, and
 what they take of the floor in the end. python clothes_moves.py <what clothes_drop.py kept>.npz <what>_<angle>.npz, next to the pictures. In meters."""
-import sys, numpy as np
+import sys, os, numpy as np
 from scipy import ndimage as nd
-from clothes import TAKES
+from clothes import moments
 TILT = .55; RISES = (1-TILT**2)**.5 # see floor.js
-kept = np.load(sys.argv[1]); f = kept['faces']; all_ = [kept['falls'][k] for k in (*TAKES, -1)]; places, seen = [], []
+kept = np.load(sys.argv[1]); f = kept['faces']; all_ = [kept['falls'][k] for k in (*moments(os.path.basename(sys.argv[2]).split('_')[0])[0], -1)]; places, seen = [], []
 for at in all_:
     x, y, z = at.T; up, near = z*TILT-y*RISES, z*RISES+y*TILT; places.append(np.c_[x, up]) # where it is in the picture, and how near
     cell = .012; grid = lambda p: tuple(((p-(x.min(), up.min()))/cell).astype(int).T+1); p = np.c_[x, up]; most = np.full((int(np.ptp(x)/cell)+4, int(np.ptp(up)/cell)+4), -9.)

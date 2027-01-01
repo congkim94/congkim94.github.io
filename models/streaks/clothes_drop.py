@@ -9,8 +9,8 @@ from clothes import CLOTHES, NECK, funnel, rim as edge_of
 what, name, how, lasts = sys.argv[1], sys.argv[2], [math.radians(float(a)) for a in sys.argv[3].split(",")], float(sys.argv[4]); it = CLOTHES[what]; LIMB = it['limb']; HANGS = bool(os.environ.get('HANGS'))
 start()
 (end, thin), (before, _) = LIMB[-1], LIMB[-2]
-def atCuff(p, far): # is it on a sleeve or a leg, that near to where that ends?
-    p = np.array((abs(p[0]), p[1], p[2])); w = (np.array(end)-np.array(before))/math.dist(end, before); along = (p-np.array(end))@w; return -far < along < .05 and np.linalg.norm(p-np.array(end)-along*w) < thin+.02+max(-along, 0)*.3
+def atCuff(p, far, wide=.02): # is it on a sleeve or a leg, that near to where that ends? wide: how far it may be off it
+    p = np.array((abs(p[0]), p[1], p[2])); w = (np.array(end)-np.array(before))/math.dist(end, before); along = (p-np.array(end))@w; return -far < along < .05 and np.linalg.norm(p-np.array(end)-along*w) < thin+wide+max(-along, 0)*.3
 
 def within(p, shape): # is a place in an outline?
     x, y = p; r = False
@@ -42,14 +42,14 @@ def made(EDGE):
     def cut(p, w, there):
         faces = [q for q in net.faces if there(q.calc_center_median())]; lines = {e for q in faces for e in q.edges}; bmesh.ops.bisect_plane(net, geom=faces+list(lines)+list({x for e in lines for x in e.verts}), plane_co=p, plane_no=w, dist=1e-6)
     for y, _ in it['open']: cut((0,y,0), (0,1,0), lambda c: abs(c.y-y) < .05 and abs(c.x) < widest)
-    for s in (1, -1): cut(tip(s), axis(s), lambda c: atCuff(c, .05) and c.x*s > 0)
+    for s in (1, -1): cut(tip(s), axis(s), lambda c: atCuff(c, .05, .008) and c.x*s > 0)
     neck = it.get('neck', []); shut = min((y for _, y in neck), default=9); far = lambda c, a, b: np.hypot(*(np.array((c.x, c.y))-a-(np.array(b)-a)*np.clip((np.array((c.x, c.y))-a)@(np.array(b)-a)/((np.array(b)-a)@(np.array(b)-a)), 0, 1)))
     if neck: # open in front: the outline of that
         cut((0,0,0), (0,0,1), lambda c: c.y > shut-.05 and abs(c.z) < .05)
         for a, b in zip(neck, neck[1:]+neck[:1]): cut((*a, 0), (b[1]-a[1], a[0]-b[0], 0), lambda c: c.z > 0 and c.y > shut-.05 and far(c, np.array(a), b) < .02)
     def gone(c):
         if any((c.y-y)*side > 0 for y, side in it['open']) and abs(c.x) < widest: return True
-        if any(atCuff(c, .05) and c.x*s > 0 and (np.array(c)-tip(s))@axis(s) > 0 for s in (1, -1)): return True
+        if any(atCuff(c, .05, .008) and c.x*s > 0 and (np.array(c)-tip(s))@axis(s) > 0 for s in (1, -1)): return True
         if neck and c.z > 0 and within((c.x, c.y), neck): return True
         if it.get('collar') and c.y > NECK+.02: _, turn, out = funnel(*c); return c.y > edge_of(turn)-.014 or out < .75 or c.z > 0 and abs(c.x) < .012+(c.y-NECK)*.34 # open at its edge, and in front
         return False
@@ -72,7 +72,7 @@ o = mesh('cloth', [tuple(p) for p in at.tolist()], [tuple(int(i) for i in q) for
 
 # --- it hangs, or it falls. The floor is y = 0. Until it touches that it is as it was when it hung, and comes down as fast as anything that falls
 yaw, lean, roll = how; turned = Matrix.Rotation(yaw,4,'Y')@Matrix.Rotation(lean,4,'X')@Matrix.Rotation(roll,4,'Z'); o.data.transform(turned); lowest = min(p.co.y for p in o.data.vertices)
-s = bpy.context.scene; s.gravity = (0,-9.81,0); s.render.fps = 60; COMES = 1 if HANGS else 6; last = round(lasts*60)+COMES; s.frame_start, s.frame_end = 1, last
+s = bpy.context.scene; s.gravity = (0,-9.81,0); s.render.fps = 60; COMES = 1 if HANGS else 6; ENDS = None if HANGS else it.get('rests'); last = (ENDS or round(lasts*60))+COMES; s.frame_start, s.frame_end = 1, last
 bpy.ops.mesh.primitive_plane_add(size=8, rotation=(math.radians(-90),0,0)); ground = bpy.context.object; ground.modifiers.new('c','COLLISION'); ground.collision.thickness_outer = .004; ground.collision.cloth_friction = 60; ground.hide_render = True
 firm = o.vertex_groups.new(name='firm') # its hem, its cuffs and what is around the neck or the waist
 low_, high_ = (min(y for y, s_ in it['open'] if s_ < 0) if any(s_ < 0 for _, s_ in it['open']) else -9), (max((y for y, s_ in it['open'] if s_ > 0), default=9))
@@ -81,7 +81,7 @@ for i, p in enumerate(v):
 c = o.modifiers.new('cloth','CLOTH'); q = c.settings; w = {**it['cloth'], **(it.get('front', {}) if HANGS else {})}; q.quality = 9 if HANGS else 12; q.mass = w['mass']; q.air_damping = 2; q.tension_stiffness = w['pull']; q.compression_stiffness = w['push']; q.shear_stiffness = w['shear']; q.bending_stiffness = w['bend']; q.bending_model = 'ANGULAR'
 q.tension_damping = q.compression_damping = 12; q.shear_damping = 8; q.bending_damping = 1.2; q.vertex_group_bending = 'firm'; q.bending_stiffness_max = w['stiff']; q.use_pressure = True; q.uniform_pressure_force = w['air']
 if not HANGS: # the air goes out of it. What stays in there would push it away over the floor, as it is open below
-    for after, much in ((0, 1), (.1, 1), (.45, .25), (.8, .04)): q.uniform_pressure_force = w['air']*much; q.keyframe_insert('uniform_pressure_force', frame=COMES+round(after*60))
+    for after, much in ((0, 1), (.1, 1), (.8, w.get('keeps', .04))): q.uniform_pressure_force = w['air']*much; q.keyframe_insert('uniform_pressure_force', frame=COMES+round(after*60))
 if HANGS and w.get('grows'):
     more = o.vertex_groups.new(name='more'); [more.add([i], 0. if p[1] < low_+.055 or it.get('collar') and p[1] > NECK+.03 or atCuff(p, .085) else 1., 'REPLACE') for i, p in enumerate(v)]; q.vertex_group_shrink = 'more'; q.shrink_min = .0; q.shrink_max = -w['grows']
 held = o.vertex_groups.new(name='held'); q.vertex_group_mass = 'held'
@@ -108,5 +108,8 @@ def stays(falls):
         if on.sum() > 8: gone = gone-np.median((now-before)[on], 0)*(.92, 0, .92)
         done.append((now+gone).astype('f'))
     return np.array(done)
-np.savez(f"{OUT}/{name}.npz", rest=rest, faces=np.array(f), falls=np.array(kept) if HANGS else stays(kept))
+def sinks(falls):
+    """what is firm lies flatter in the end than the cloth of the simulation does, which wants to be as round as it was"""
+    k = np.clip((np.arange(len(falls))-3)/(len(falls)-4), 0, 1); falls = falls.copy(); falls[:,:,1] *= (1-(1-it['flat'])*k*k*(3-2*k))[:,None]; return falls
+np.savez(f"{OUT}/{name}.npz", rest=rest, faces=np.array(f), falls=np.array(kept) if HANGS else sinks(stays(kept)) if ENDS else stays(kept))
 print("KEPT", len(kept))

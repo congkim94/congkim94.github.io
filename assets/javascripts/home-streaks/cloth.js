@@ -142,6 +142,12 @@ export function createCloth({ picture, width, height, middle, flip, size, cells:
 		},
 		isAt: (x, y, near) => cells.some((cell) => { const xs = cell.map((one) => nodes[one].x), ys = cell.map((one) => nodes[one].y); return x > Math.min(...xs) - near && x < Math.max(...xs) + near && y > Math.min(...ys) - near && y < Math.max(...ys) + near; }),
 		isCalm: () => stirs < 0.07,
+		// How far it is behind its body, px, as the air holds it up.
+		trails(pose) {
+			let [dx, dy] = [0, 0];
+			for (const one of nodes) { const [x, y] = goal(one, pose); dx += one.x - x; dy += one.y - y; }
+			return [dx / nodes.length, dy / nodes.length];
+		},
 		top: () => Math.min(...nodes.map((one) => one.y)),
 		// flat: how high it looks when it lies on the floor, which is at foot. bend: how far a point there has gone besides, px, see lies.js.
 		// at: where the panel begins on this canvas, px.

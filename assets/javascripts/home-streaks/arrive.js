@@ -2,7 +2,7 @@
 // freely, as whatever steers it on its way can be seen: it looks as if something pulled at it. So all of that is found out
 // before it comes: where there is room for it, how it has to be turned to get through, and how fast it has to be to come down there.
 import { nearness } from "./floor.js?v=4";
-import { closest, ways } from "./lies.js?v=3";
+import { closest, ways } from "./lies.js?v=4";
 import { SLOWS, pass } from "./through.js?v=4";
 
 export const SLIMMEST = 12; // px. A tear has to be longer than twice that, or nothing gets through

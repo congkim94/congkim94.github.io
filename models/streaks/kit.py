@@ -165,7 +165,7 @@ def floor_shots(name,key,rim,R,root,q,mid=None):
     # mid: what is in the middle of the picture, on the floor. Else the thing itself is
     from PIL import Image; import numpy as np
     s=bpy.context.scene; cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); bpy.context.collection.objects.link(co); s.camera=co; cam.type='ORTHO'
-    up=math.asin(TILT); size=1.9*R; cam.ortho_scale=size; cam.clip_end=R*30; s.render.resolution_x=s.render.resolution_y=round(PX*1.9)
+    up=math.asin(TILT); wide=2.4 if QUICK else 1.9; size=wide*R; cam.ortho_scale=size; cam.clip_end=R*30; s.render.resolution_x=s.render.resolution_y=round(PX*wide/2)*2 # what still stands needs more room
     def area(p,wide,power,col):
         l=bpy.data.lights.new('l','AREA'); l.shape='RECTANGLE'; l.size=wide[0]*R; l.size_y=wide[1]*R; l.energy=power*R*R*key; l.color=col
         o=bpy.data.objects.new('l',l); bpy.context.collection.objects.link(o); o.location=Vector(p)*R; o.rotation_euler=(-o.location).to_track_quat('-Z','Y').to_euler()
