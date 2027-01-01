@@ -10,7 +10,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 name = sys.argv[1]
 
-# How long the longer side of its picture is, cm (THINGS in things.js). Then how many triangles it gets, how large each of its pictures is, px,
+# How long the longer side of its picture is, cm (THINGS in made.js). Then how many triangles it gets, how large each of its pictures is, px,
 # how fine the net is that it is cut from, in parts of its longest side, and how closely the shapes follow it, 0 to 1: the smaller, the closer.
 LONG, MANY, SIZE, FINE, CLOSE = dict(
 	ball=(6.7, 900, 128, 90, 1), passport=(12.6, 500, 256, 220, 1), pixel=(14.75, 900, 256, 240, 1), macbook=(30.5, 1200, 512, 260, 1),

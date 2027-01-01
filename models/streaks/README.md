@@ -10,7 +10,7 @@ They are drawn after the real products, and no product photo is in them. The sti
 3. `<python> shapes.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks/shapes.js` makes the
    pictures for the page and the circles they bump into each other with. It needs all of them, or else the names of those that are new.
 
-On the page they have the sizes of the real things next to each other, and next to the cat: 3.2 px to a centimeter (`THINGS` in `things.js` has how long
+On the page they have the sizes of the real things next to each other, and next to the cat: 3.2 px to a centimeter (`THINGS` in `made.js` has how long
 each of them is, and `floor.js` the scale). Where there is less room all of them get smaller, so that the bike still fits. It leans at the wall.
 
 ### How they look when they lie on the floor
@@ -54,7 +54,19 @@ and `pymeshlab` as well (and `apt install libopengl0` on a server). `QUICK=1` is
 | `clothes_keys.py` | the moments of that which the page needs to show the rest |
 | `clothes_fewer.py`, `clothes_pack.py` | as few points as are enough at that size, packed |
 
-`clothes_net.py` and `rounds.py` (the circles for when it bumps into something) are what they share. When a file changes, raise its `?v=` in `clothes.js`.
+`clothes_net.py` and `rounds.py` (the circles for when it bumps into something) are what they share. When a file changes, raise `NEW` in `fabric.js`.
+
+### Solid ones, for computers
+
+On a computer the things aren't pictures. They are drawn live, stand in a room, and lean on each other (`solid/` in `home-streaks`). `solid.py` makes a light
+model out of each of the detailed ones: a net of a few thousand triangles, four pictures of its surface in one (its color, which way each place of it faces,
+how rough it is and how much of a metal, and its varnish, holes and fuzz), and up to twelve simple shapes without dents that it bumps into others with.
+
+1. `uv pip install -p <python> coacd xatlas`
+2. `OUT=<folder> <python> solid.py macbook`, and so on for each. It takes between 5 and 100 seconds
+3. Put `solid-….bin` and `solid-….webp` into `assets/images/streaks`, and raise `NEW` in `solid/models.js`
+
+The clothes are the same as on a phone: how they fall and lie is from the files above, and where something is in their way they are live cloth on top of that.
 
 ## The cat
 

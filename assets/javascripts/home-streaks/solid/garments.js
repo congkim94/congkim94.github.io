@@ -61,8 +61,8 @@ export function createGarments() {
 		function rest() { rests = true; fast.fill(0); measure(); heights = null; }
 
 		const self = {
-			name, net, data,
-			get rests() { return rests; }, get which() { return which; },
+			net,
+			get rests() { return rests; },
 			size: [0.5, all[name].data.long, 0.2], // about, when it comes
 			// It is going to fall in that way, turned around by so much, and then that long until it touches the floor.
 			starts(way, turn) { which = way; c = Math.cos(turn); s = Math.sin(turn); },

@@ -31,7 +31,6 @@ export function createEngine() {
 	const side = (at, inside, grips) => wall(ColliderDesc.cuboid(THICK / 2, 6, 6).setTranslation(...plus(at, inside, -THICK / 2)).setRotation(turn(between([1, 0, 0], inside))), grips);
 
 	return {
-		world,
 		// view: see view.js. corner: the part of the panel at its lower right that has to stay free, as a shape
 		build({ width, height, deep, eye, side: between_ }, corner) {
 			for (const one of walls) world.removeCollider(one, false);
