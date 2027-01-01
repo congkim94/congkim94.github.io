@@ -1,9 +1,9 @@
 // Rift: the panel is plain, until someone presses it and tears it open. In the colors of the page's theme (_themes.scss).
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done, and
 // the cat comes to play with what falls out of that.
-import { mountStreaks, parts } from "./home-streaks/scene.js?v=16";
-import { createThings } from "./home-streaks/things.js?v=27";
-import { createCat } from "./home-streaks/cat.js?v=13";
+import { mountStreaks, parts } from "./home-streaks/scene.js?v=17";
+import { createThings } from "./home-streaks/things.js?v=28";
+import { createCat } from "./home-streaks/cat.js?v=14";
 
 // signal: ends it, when another experience takes its place (experiences.js).
 export function enter({ panel, canvas, signal }) {
@@ -74,7 +74,7 @@ export function enter({ panel, canvas, signal }) {
 		cat.load().catch(() => {}); // without her it goes on just the same
 		tear(at(0));
 		const draw = (now) => {
-			gone += Math.min(Math.max(now - last, 0) / 1000, 0.05);
+			gone += Math.min(Math.max(now - last, 0) / 1000, 0.1);
 			last = now;
 			const t = Math.min(gone / DRAWN, 1);
 			tearOn(at(t * t * (3 - 2 * t))); // as a hand does, slower at both ends
