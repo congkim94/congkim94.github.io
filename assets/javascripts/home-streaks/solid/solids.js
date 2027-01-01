@@ -34,7 +34,7 @@ const STANDS = 0.1, WINDOW = 0.6; // m: what is that high stands there, and she 
 const PUSHES = 0.05, MANY = 1; // m/s. What is slower than that doesn't move clothes that lie there. And how many clothes can move at the same time without less work on each. On a phone that is only the one in the hand
 const RARELY = 4; // steps. A phone works out its clothes once for each picture, when it is too slow to do that more often, but no less often than that. So it doesn't fall further and further behind
 const BEATS = 12, GOT = 0.004, GIVESUP = 0.4; // steps: how often it is looked who lies on whom, and how high the clothes are that still move. And m that something that lies on them can be off before it is moved. And seconds that something tries to get out of them, before it is under them
-const CALM = 0.02, TREMBLES = [[0.006, 0.8], [0.02, 2.4]]; // m/s: what is slower than that wasn't pushed. And m and seconds: when nothing has got further than that for so long, all of it lies still. A shoe may rock on soft clothes for ever, and that goes further
+const CALM = 0.02, TREMBLES = [[0.006, 0.8], [0.02, 2.4]]; // m/s: what is slower than that wasn't pushed. And m and seconds: what hasn't got further than that for so long lies still. A shoe may rock on soft clothes for ever, and that goes further
 const DROPS = 0.3, CLEAR = 0.02; // m/s and m: what falls that fast, so high over clothes that have come down, but still move, comes down on them
 const MOST = 3.2e6, FEWER = 0.8, SLOW = 1 / 38; // dots in all. And how many of them are left when the pictures take longer than that, seconds
 const REACH = 9; // px around a thing that still count as on it, for a finger
@@ -52,7 +52,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	if (!paint) return null;
 	before.after(canvas);
 	const floor = createFloor(), models = {}, garments = createGarments({ isFine: !isPhone }), its = isPhone ? PHONE : COMPUTER;
-	let loads = null, engine = null, view = null, room = null, walls = [], corner = null, things = [], row = THINGS.map((_, k) => k), hand = null, raf = 0, last = 0, left = 0, lamp = 0, hasMoved = true, came = 0, best = 1, sharp = 1, dots = 0, late = 0, isSharp = false, beats = 0, taken = 1, isLaid = false, calm = [0, 0], toy = null, cat = null, stirs = 0; // toy: what the cat plays with, and how far to the front that stays. cat: what has to be drawn in front of her. stirs: goes up when something else than her toy moves
+	let loads = null, engine = null, view = null, room = null, walls = [], corner = null, things = [], row = THINGS.map((_, k) => k), hand = null, raf = 0, last = 0, left = 0, lamp = 0, hasMoved = true, came = 0, best = 1, sharp = 1, dots = 0, late = 0, isSharp = false, beats = 0, taken = 1, isLaid = false, toy = null, cat = null, stirs = 0; // toy: what the cat plays with, and how far to the front that stays. cat: what has to be drawn in front of her. stirs: goes up when something else than her toy moves
 
 	// --- What is there to fall. The ball comes first, and the rest one after the other, so that the page stays quick.
 	async function get(name) {
@@ -294,18 +294,19 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	}
 
 	// --- Time goes by.
-	// How fast any part of a thing is at most, and how far it has got from where it was
+	// How fast any part of a thing is at most, and how far it has got from where it was then
 	const pace = ({ body, model }) => Math.hypot(...list(body.linvel())) + Math.hypot(...list(body.angvel())) * model.far;
-	const off = (at, turned, was, far) => Math.hypot(...plus(at, was.at, -1)) + Math.hypot(...turned.map((one, k) => one - was.turned[k])) * far, gone = ({ at, turn, model }, stood) => off(at, axes(turn), stood, model.far);
-	// In a heap something may tremble on and on, so little that nobody sees it. When nothing moves more than that any more, all of it lies still.
+	const off = (at, turned, was, far) => Math.hypot(...plus(at, was.at, -1)) + Math.hypot(...turned.map((one, k) => one - was.turned[k])) * far, gone = ({ at, turn, model }, then) => off(at, axes(turn), then, model.far);
+	// In a heap something may tremble on and on, so little that nobody sees it. What doesn't get anywhere is put to rest, each thing by itself, so that the clothes on it can rest, too, while others still fall.
 	function settle() {
-		const awake = solids().filter((thing) => !thing.body.isSleeping() && !isPlaying(thing)), isHeld = awake.some((thing) => hand?.thing === thing);
-		TREMBLES.forEach(([far, lasts], k) => {
-			const isCalm = !isHeld && awake.length > 0 && awake.every((thing) => thing.stood[k] && gone(thing, thing.stood[k]) < far);
-			calm[k] = isCalm ? calm[k] + BEATS * STEP : 0;
-			if (!isCalm) for (const thing of awake) thing.stood[k] = { at: thing.at, turned: axes(thing.turn) };
-			if (calm[k] >= lasts) for (const { body } of awake) body.sleep();
-		});
+		for (const thing of solids()) {
+			if (thing.body.isSleeping() || isPlaying(thing) || hand?.thing === thing) continue;
+			TREMBLES.forEach(([far, lasts], k) => {
+				const then = thing.stood[k];
+				if (!then || gone(thing, then) > far) thing.stood[k] = { at: thing.at, turned: axes(thing.turn), since: thing.age };
+				else if (thing.age - then.since > lasts) thing.body.sleep();
+			});
+		}
 	}
 	function step() {
 		for (const thing of things) {
