@@ -260,37 +260,41 @@ export function createWeave(net, at, fast) {
 	const room = (list, count) => { if (count + 2 <= list.length) return list; const more = new Uint16Array(list.length * 2); more.set(list); return more; };
 	// Which points may touch which parts of something hard during the next step. one: see hard() in garments.js. may: how far that can get until then, and goes: how far each point can
 	function touchy({ which, at: [x, y, z], turned: [r0, r1, r2, r3, r4, r5, r6, r7, r8], reach, parts, isOver }, may) {
-		const found = touched.get(which) || { list: new Uint16Array(many), sides: new Uint8Array(many * parts.length), count: 0, near: new Uint32Array(many), threads: new Uint16Array(many), past: 0, wrong: parts.map(({ sides }) => new Uint8Array(sides.length / 4)) };
-		touched.set(which, found);
+		const its = parts.length;
+		let found = touched.get(which);
+		if (found?.parts !== parts) touched.set(which, (found = { parts, balls: Float64Array.from(parts.flatMap(({ middle, far }) => [...middle, far])), list: new Uint16Array(many), sides: new Uint8Array(many * its), count: 0, near: new Uint32Array(many), threads: new Uint16Array(many), past: 0, wrong: parts.map(({ sides }) => new Uint8Array(sides.length / 4)) }));
+		const { balls, near, sides: last_ } = found; // around each part a ball, as its middle and how far it reaches
 		found.count = found.past = 0;
-		found.near.fill(0);
+		near.fill(0);
 		for (let k = 0; k < many; k++) {
 			const dx = at[k * 3] - x, dy = at[k * 3 + 1] - y, dz = at[k * 3 + 2] - z, around = THIN + may + goes[k];
 			if (dx * dx + dy * dy + dz * dz > (reach + around) * (reach + around)) continue;
 			const a = r0 * dx + r1 * dy + r2 * dz, b = r3 * dx + r4 * dy + r5 * dz, c = r6 * dx + r7 * dy + r8 * dz;
-			for (let m = 0; m < parts.length; m++) {
-				const { middle: [p, q, s], far, sides } = parts[m], most = far + around;
-				if ((a - p) * (a - p) + (b - q) * (b - q) + (c - s) * (c - s) >= most * most) continue;
+			for (let m = 0; m < its; m++) {
+				const p = a - balls[m * 4], q = b - balls[m * 4 + 1], s = c - balls[m * 4 + 2], most = balls[m * 4 + 3] + around;
+				if (p * p + q * q + s * s >= most * most) continue;
 				// Most are far away from one of its sides. That is the same one as before, for most
-				const own = k * parts.length + m, last = found.sides[own] * 4;
+				const own = k * its + m, last = last_[own] * 4, sides = parts[m].sides;
 				let isFar = sides[last] * a + sides[last + 1] * b + sides[last + 2] * c - sides[last + 3] > around;
-				for (let n = 0; n < sides.length && !isFar; n += 4) if (sides[n] * a + sides[n + 1] * b + sides[n + 2] * c - sides[n + 3] > around) { isFar = true; found.sides[own] = n / 4; }
+				for (let n = 0; n < sides.length && !isFar; n += 4) if (sides[n] * a + sides[n + 1] * b + sides[n + 2] * c - sides[n + 3] > around) { isFar = true; last_[own] = n / 4; }
 				if (isFar) continue;
 				found.list = room(found.list, found.count);
 				found.list[found.count++] = k; found.list[found.count++] = m;
-				found.near[k] |= 1 << m;
+				near[k] |= 1 << m;
 			}
 		}
 		if (!found.count) return found;
 		// Threads with both ends near the same part of it: where these two are in sides
 		for (let e = 0; e < from.length; e++) {
 			const a = from[e] / 3, b = to[e] / 3;
-			for (let both = found.near[a] & found.near[b]; both; both &= both - 1) { const m = 31 - Math.clz32(both & -both); found.threads = room(found.threads, found.past); found.threads[found.past++] = a * parts.length + m; found.threads[found.past++] = b * parts.length + m; }
+			for (let both = near[a] & near[b]; both; both &= both - 1) { const m = 31 - Math.clz32(both & -both); found.threads = room(found.threads, found.past); found.threads[found.past++] = a * its + m; found.threads[found.past++] = b * its + m; }
 		}
 		// Where cloth doesn't get out of it: below, or above when it lies on the cloth
 		parts.forEach(({ sides }, m) => { for (let s = 0; s < sides.length; s += 4) { const up = r1 * sides[s] + r4 * sides[s + 1] + r7 * sides[s + 2]; found.wrong[m][s / 4] = (isOver ? up : -up) > WRONG ? 1 : 0; } });
 		return found;
 	}
+	// Is the middle between two places on the other side of it, as seen from that one of its sides?
+	const isPast = (sides, s, a, b, c, p, q, o) => MIDDLE - (sides[s] * a + sides[s + 1] * b + sides[s + 2] * c - sides[s + 3] + (sides[s] * p + sides[s + 1] * q + sides[s + 2] * o - sides[s + 3])) / 2 <= 0;
 	// They stay out of it, and slide along it, or go with it. Most are still on the side of it that they were on before, so that is asked first.
 	function keepOut({ which, at: [x, y, z], turned: [r0, r1, r2, r3, r4, r5, r6, r7, r8], speed: [sx, sy, sz], spin: [wx, wy, wz], reach, parts }, { list, sides: before, count: many_, threads, past, wrong }, h) {
 		const moves = Math.hypot(sx, sy, sz) + Math.hypot(wx, wy, wz) * reach > PUSHES ? 1 : 0;
@@ -329,10 +333,12 @@ export function createWeave(net, at, fast) {
 		}
 		// Between two points that are on different sides of it an edge or a corner can be in the cloth. There the middle of the thread is taken out of it, and both of them with that.
 		for (let i = 0; i < past; i += 2) {
-			if (before[threads[i]] === before[threads[i + 1]]) continue;
+			const first = before[threads[i]], second = before[threads[i + 1]];
+			if (first === second) continue;
 			const m = threads[i] % parts.length, k = ((threads[i] - m) / parts.length) * 3, n = ((threads[i + 1] - m) / parts.length) * 3;
 			const { sides, open } = parts[m], dx = at[k] - x, dy = at[k + 1] - y, dz = at[k + 2] - z, ex = at[n] - x, ey = at[n + 1] - y, ez = at[n + 2] - z;
 			const a = r0 * dx + r1 * dy + r2 * dz, b = r3 * dx + r4 * dy + r5 * dz, c = r6 * dx + r7 * dy + r8 * dz, p = r0 * ex + r1 * ey + r2 * ez, q = r3 * ex + r4 * ey + r5 * ez, o = r6 * ex + r7 * ey + r8 * ez;
+			if (isPast(sides, first * 4, a, b, c, p, q, o) || isPast(sides, second * 4, a, b, c, p, q, o)) continue; // most are
 			let least = Infinity, side = -1, deep = 0;
 			for (let s = 0; s < sides.length; s += 4) {
 				const one = sides[s] * a + sides[s + 1] * b + sides[s + 2] * c - sides[s + 3], other = sides[s] * p + sides[s + 1] * q + sides[s + 2] * o - sides[s + 3], lacks = MIDDLE - (one + other) / 2;
@@ -462,7 +468,7 @@ export function createWeave(net, at, fast) {
 				hold();
 				unstick();
 				keepOrder();
-				for (let i = 0; i < solids.length; i++) keepOut(midway(solids[i], (n + 1) / STEPS, seconds), close[i], h);
+				for (let i = 0; i < solids.length; i++) if (close[i].count) keepOut(midway(solids[i], (n + 1) / STEPS, seconds), close[i], h);
 				for (const one of sides) keepIn(one);
 				keepUp(holds);
 				for (let k = 0; k < size; k++) { const one = (at[k] - was[k]) / h; fast[k] = one > FASTEST ? FASTEST : one < -FASTEST ? -FASTEST : one; }

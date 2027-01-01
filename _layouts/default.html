@@ -23,9 +23,11 @@
         if (known()) document.documentElement.dataset.experience = chosen;
         var here = document.documentElement.dataset, one = experiences.filter(function (one) { return one.id === here.experience; })[0];
         if (one.wears) here.theme = one.wears;
+        // A phone with little memory, or one that should load as little as it can, gets pictures of the things that fall out of Rift (home-split-streaks.js).
+        var isPhone = !window.matchMedia("(hover: hover) and (pointer: fine)").matches, connection = navigator.connection || {};
+        if (isPhone && (navigator.deviceMemory < 4 || connection.saveData)) here.things = "pictures";
         // What it needs starts to load at once.
-        var isComputer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-        [one.script].concat(one.parts || [], (isComputer ? one.computers : one.phones) || []).forEach(function (href) { document.head.appendChild(Object.assign(document.createElement("link"), { rel: "modulepreload", href: href })); });
+        [one.script].concat(one.parts || [], (here.things ? one.pictures : one.solid) || []).forEach(function (href) { document.head.appendChild(Object.assign(document.createElement("link"), { rel: "modulepreload", href: href })); });
         if (one.control !== "day") return;
         // The time of day has to color the page before it is painted. The others do without the script.
         delete here.theme;

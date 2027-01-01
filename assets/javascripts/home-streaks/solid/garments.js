@@ -4,11 +4,11 @@
 import { MADE } from "../made.js?v=1";
 import { gathers } from "../through.js?v=6";
 import { createBed, layers, topsOf } from "./beds.js?v=2";
-import { createDress, loadDress } from "./dress.js?v=3";
+import { createDress, loadDress } from "./dress.js?v=4";
 import { STEP } from "./engine.js?v=3";
 import { about, after, axes, plus } from "./space.js?v=1";
 import { AHEAD, RIGHT, UP } from "./view.js?v=1";
-import { WEIGHT, createWeave, shaped, threads } from "./weave.js?v=5";
+import { WEIGHT, createWeave, shaped, threads } from "./weave.js?v=6";
 
 // How firm each is. patch: how large the parts of it are that keep their shape, m from their middle to their edge, and firm: how soon they get back to it, radians per second. calms: how soon its parts stop
 // moving against each other, per second. rough: how little it shines, fuzz: how much light its fibers catch, and light: how bright the lamps are for it, so that it looks like on a phone.
@@ -93,8 +93,8 @@ export function createGarments({ isFine = true } = {}) {
 			low: () => { const r = flies(0); return -Math.min(...data.some.map((k) => put(r, k)[1])); },
 			middle: () => [0, 1, 2].map((n) => (low[n] + high[n]) / 2),
 			// middle: where that is, as long as it is in a tear. isOut: it isn't any more. solids: the hard things, and me: what it is for those that lie on it (over). corner: what is always there. ground and walls: see weave.js. half and deep: see drop().
-			// rarely: when there is much to do it is worked out half as often.
-			step(middle, solids, { isOut, me, corner, ground, walls, half, deep, rarely }) {
+			// rarely: when there is much to do it is worked out half as often. beat: on a phone, which step this is, so that not all of them are worked out for the same picture.
+			step(middle, solids, { isOut, me, corner, ground, walls, half, deep, rarely, beat = null }) {
 				if (rests) return;
 				isShown = false;
 				if (!isLive) {
@@ -107,13 +107,14 @@ export function createGarments({ isFine = true } = {}) {
 					self.drop(half, deep);
 				}
 				downs -= STEP;
-				if (++waited < every) return;
+				if (++waited < every && (beat === null || beat % every)) return;
+				const passed = beat === null ? 0 : waited;
 				every = rarely ? 4 : 2;
 				waited = 0;
 				measure();
 				heights = null;
 				const near = [...around(solids), corner];
-				weave.step(STEP * every, { solids: near.map((one) => ({ ...one, isOver: Boolean(one.over?.has(me)), from: last.get(one.came) || one })), ground, walls, grip, guide: !grip && downs > 0 ? { goes } : null });
+				weave.step(STEP * (passed || every), { solids: near.map((one) => ({ ...one, isOver: Boolean(one.over?.has(me)), from: last.get(one.came) || one })), ground, walls, grip, guide: !grip && downs > 0 ? { goes } : null });
 				if (grip) grip.from = grip.to;
 				last = new Map(near.map((one) => [one.came, one]));
 				if (!grip && weave.isStill()) rest(me);
