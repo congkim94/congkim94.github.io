@@ -56,7 +56,9 @@ const RESTS = 0.5, STAYS = 3.5; // one that went no further than so many px in s
 const FASTEST = 2800; // px/s
 const HIT = 80; // px/s. What hits harder than this wakes what it hits
 const PLAY = 0.42, ASIDE = 0.05; // how far back the cat plays, and how much nearer the ball is
-const NUDGES = 1.5, SHOVES = 300; // for how many seconds after it came down a thing makes room for itself, and how fast it moves others, px/s
+const NUDGES = 2.4, SHOVES = 11, EASES = 8; // for how many seconds after it came down a thing makes room for itself, how fast it moves others for each px that they overlap, px/s, and how soon they get that fast, per second
+const YIELDS = 120, ASKS = 2; // px/s, how fast what lies over the year makes way. And how often one that came down on another looks for a better place
+const DEEPEST = 18; // px that count as overlap, at most
 const LIFTED = 40; // px that a thing in the hand is above the floor, as long as it is in front of that
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
@@ -172,13 +174,15 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 			if (deep <= 0 || (fixed(a) && fixed(b))) return;
 			const ax = px - a.x, ay = py - a.y, bx = b ? px - b.x : 0, by = b ? py - b.y : 0;
 			const per = (x, y) => { const p = ax * y - ay * x, q = bx * y - by * x; return 1 / (eases(a) + eases(b) + p * p * turns(a) + q * q * turns(b)); };
-			const touch = { a, b, nx, ny, ax, ay, bx, by, hard: per(nx, ny), rough: per(-ny, nx), pushed: 0, rubbed: 0, holds: 0, isOnYear: !b && k === 4, key: (a.which * 32 + i) * 1024 + (b ? b.which * 32 + k : 1000 + k) };
+			const touch = { a, b, nx, ny, ax, ay, bx, by, hard: per(nx, ny), rough: per(-ny, nx), pushed: 0, rubbed: 0, parted: 0, holds: 0, isOnYear: !b && k === 4, key: (a.which * 32 + i) * 1024 + (b ? b.which * 32 + k : 1000 + k) };
 			const speed = along(touch, nx, ny);
 			if (speed < -HIT) for (const one of [a, b]) if (one?.rests) woken.add(one);
 			if (speed < -HIT) { give(a, nx, ny, -speed); give(b, -nx, -ny, -speed); }
 			const one = MADE[a.name], other = b ? MADE[b.name] : FLOOR;
 			touch.holds = !b && !ny ? 0.03 : Math.sqrt(one.grips * other.grips); // nothing holds on to the sides
-			touch.wants = Math.max(speed < -90 ? -speed * Math.max(a.jumps * (1 - (other.dulls || 0)), b ? b.jumps * (1 - (one.dulls || 0)) : 0) : 0, Math.min(Math.max(deep - SINK, 0) * 14, 160));
+touch.wants = speed < -90 ? -speed * Math.max(a.jumps * (1 - (other.dulls || 0)), b ? b.jumps * (1 - (one.dulls || 0)) : 0) : 0;
+			// What came too near to something is moved away from it, slowly, and that doesn't make it any faster.
+			touch.parts = Math.min(Math.max(deep - SINK, 0) * 12, b ? 90 : 160);
 			// What held it in the step before holds it now, so that a pile stands firm. But not what a hit did.
 			const was = pressed.get(touch.key);
 			touch.isSteady = speed > -HIT;
@@ -247,35 +251,44 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 	// What came down makes room for itself, as long as there is some: what lies there is moved aside, and what stands gives way
 	// a little less. A ball rolls off.
 	const rolls = (thing) => thing.laid || thing.name === "ball", gives = (thing) => thing.light * (rolls(thing) ? 1 : 0.3);
+	// A push gets stronger and weaker, and isn't there at once: so what is moved begins to slide, and comes to rest again.
 	function nudge() {
-		const down = things.filter((one) => !one.leaving && hand?.thing !== one && !one.door && (one.laid || Math.abs(one.y + one.low - floor.line(one.back)) < 3));
-		for (const a of down) {
-			if (a.rests || a.nudges <= 0) continue;
-			const feet = floor.ground(a, a.x, a.back, a.angle);
-			let isOver = false;
-			for (const b of down) {
-				if (b === a || !(rolls(a) || rolls(b))) continue; // those that stand lean on each other
-				let most = 1.5, nx = 0, nz = 0;
-				for (const [x, z, r] of floor.ground(b, b.x, b.back, b.angle)) for (const [fx, fz, fr] of feet) {
-					const dx = x - fx, dz = z - fz, far = Math.hypot(dx, dz) || 1e-6, deep = r + fr - far;
-					if (deep > most) { most = deep; nx = dx / far; nz = dz / far; }
+		const down = things.filter((one) => !one.leaving && hand?.thing !== one && !one.door && !one.leans && (one.laid || Math.abs(one.y + one.low - floor.line(one.back)) < 3)), feet = new Map(), makesRoom = (one) => !one.rests && one.nudges > 0;
+		const foot = (one) => { if (!feet.has(one)) feet.set(one, floor.ground(one, one.x, one.back, one.angle)); return feet.get(one); };
+		for (const one of things) Object.assign(one, { pushed: [0, 0], isOver: false, glides: down.includes(one) ? one.glides : [0, 0] });
+		down.forEach((a, i) => {
+			for (const b of down.slice(i + 1)) {
+				if (!(makesRoom(a) || makesRoom(b)) || !(rolls(a) || rolls(b)) || Math.abs(a.x - b.x) > a.reach + b.reach) continue; // those that stand lean on each other
+				let most = 0, nx = 0, nz = 0; // the way to go is the mean of all that touch, so it doesn't change at once
+				for (const [x, z, r] of foot(b)) for (const [fx, fz, fr] of foot(a)) {
+					const dx = x - fx, dz = z - fz, far = Math.hypot(dx, dz) || 1e-6, deep = r + fr - far - 1.5;
+					if (deep > 0) { most = Math.max(most, deep); nx += (dx / far) * deep; nz += (dz / far) * deep; }
 				}
-				if (most === 1.5) continue;
-				isOver = true;
-				const speed = Math.min(most * 16, SHOVES) * STEP, p = gives(a), q = gives(b);
+				if (!most) continue;
+				const speed = (Math.min(most, DEEPEST) * SHOVES) / (Math.hypot(nx, nz) || 1), p = gives(a), q = gives(b), left = Math.max(a.nudges, b.nudges);
 				for (const [one, part] of [[a, -p / (p + q)], [b, q / (p + q)]]) {
-					if (one.rests) { rouse([one]); one.nudges = a.nudges * 0.7; }
-					one.x += nx * speed * part;
-					shift(one, floor.backOf(floor.depth(one.back) + nz * speed * part));
+					if (one.rests) { rouse([one]); one.nudges = left * 0.7; }
+					one.pushed[0] += nx * speed * part;
+					one.pushed[1] += nz * speed * part;
+					one.isOver = true;
 				}
 			}
-			if (isOver) a.nudges -= STEP;
+		});
+		for (const one of down) {
+			if (one.rests) continue;
+			if (one.isOver) one.nudges -= STEP;
+			if (one.laid && one.hides) one.pushed[0] -= YIELDS;
+			one.glides = one.glides.map((speed, k) => speed + (one.pushed[k] - speed) * (1 - Math.exp(-STEP * EASES)));
+			if (Math.hypot(...one.glides) < 1.2 && !one.pushed[0] && !one.pushed[1]) { one.glides = [0, 0]; continue; }
+			one.x += one.glides[0] * STEP;
+			if (one.glides[1]) shift(one, floor.backOf(floor.depth(one.back) + one.glides[1] * STEP));
 		}
 		if ((beats = (beats + 1) % 8)) return;
 		sink();
 		// What it lay on may have been moved from under it.
 		for (const one of things) if (one.rests && !one.laid && one.y + one.low < floor.line(one.back) - 3 && !beside(one, true).length) rouse([one]);
 	}
+	const slides = (thing) => Boolean(thing.glides[0] || thing.glides[1]);
 	const less = (speed, by) => Math.sign(speed) * Math.max(Math.abs(speed) - by, 0);
 	function tip(thing) {
 		const { scale, falls } = room, holds = MADE[thing.name].grips * falls * STEP;
@@ -293,11 +306,11 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 		place(thing);
 		// It stays inside the panel, and beside the year.
 		const ends = thing.at.map(([x, , r]) => [x - r, x + r]), left = Math.min(...ends.map((one) => one[0])), right = Math.max(...ends.map((one) => one[1]));
-		const hides = floor.isInFront(thing.back) && floor.hidesYear(floor.ground(thing, thing.x, thing.back, thing.angle)), most = hides ? Math.max(thing.x - 3, -left) : room.width - right;
-		const to = clamp(thing.x, Math.min(-left, most), most);
-		if (to !== thing.x) { thing.x = to; thing.vx *= -0.2; }
+		thing.hides = floor.isInFront(thing.back) && floor.hidesYear(floor.ground(thing, thing.x, thing.back, thing.angle)); // it makes way, see nudge()
+		const to = clamp(thing.x, Math.min(-left, room.width - right), room.width - right);
+		if (to !== thing.x) { thing.x = to; thing.vx *= -0.2; thing.glides[0] = 0; }
 		thing.y = floor.line(thing.back) - thing.over - thing.hop - thing.low * thing.flat;
-		return !hides && thing.tips === Math.PI / 2 && !thing.tipping && !thing.hop && !thing.vx && thing.angle === thing.lands;
+		return !thing.hides && thing.tips === Math.PI / 2 && !thing.tipping && !thing.hop && !thing.vx && thing.angle === thing.lands;
 	}
 
 	// --- Where it goes.
@@ -358,13 +371,22 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 	// What came down on something slides off it to a free place near by, if there is one.
 	function slide(thing) {
 		thing.asked = thing.age;
+		if (++thing.asks > ASKS) return;
 		const goes = floor.find(thing, { x: thing.x, ways: [thing.angle], ...around(thing), roams: 120, at: thing.back }), aside = goes.x - thing.x;
-		if (goes.isFree) thing.plan = { ...goes, aside, gone: 0, from: thing.back, starts: thing.age, lasts: Math.max(Math.abs(goes.back - thing.back) / 1.7, Math.abs(aside) / 260, 0.12) };
+		if (goes.isFree) thing.plan = { ...goes, aside, gone: 0, from: thing.back, starts: thing.age, lasts: Math.max(Math.abs(goes.back - thing.back) / 1.2, Math.abs(aside) / 150, 0.2) };
 	}
-	const along = ({ a, b, ax, ay, bx, by }, x, y) => (a.vx - a.spin * ay - (b ? b.vx - b.spin * by : 0)) * x + (a.vy + a.spin * ax - (b ? b.vy + b.spin * bx : 0)) * y;
-	function push({ a, b, ax, ay, bx, by }, x, y) {
-		a.vx += x * eases(a); a.vy += y * eases(a); a.spin += (ax * y - ay * x) * turns(a);
-		if (b) { b.vx -= x * eases(b); b.vy -= y * eases(b); b.spin -= (bx * y - by * x) * turns(b); }
+	// How fast a thing moves, and how fast it is moved away from what it came too near to.
+	const own = (one) => one, aside = (one) => one.aside;
+	const along = ({ a, b, ax, ay, bx, by }, x, y, of = own) => { const p = of(a), q = b ? of(b) : null; return (p.vx - p.spin * ay - (q ? q.vx - q.spin * by : 0)) * x + (p.vy + p.spin * ax - (q ? q.vy + q.spin * bx : 0)) * y; };
+	function push({ a, b, ax, ay, bx, by }, x, y, of = own) {
+		const p = of(a), q = b ? of(b) : null;
+		p.vx += x * eases(a); p.vy += y * eases(a); p.spin += (ax * y - ay * x) * turns(a);
+		if (q) { q.vx -= x * eases(b); q.vy -= y * eases(b); q.spin -= (bx * y - by * x) * turns(b); }
+	}
+	function part(touch) {
+		const { nx, ny, hard, parts, parted } = touch;
+		touch.parted = Math.max(parted + (parts - along(touch, nx, ny, aside)) * hard, 0);
+		push(touch, nx * (touch.parted - parted), ny * (touch.parted - parted), aside);
 	}
 	// Keeps two that touch apart, and rubs them against each other.
 	function rub(touch) {
@@ -415,6 +437,8 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 			if (pulls) pulls();
 			for (const touch of found) rub(touch);
 		}
+		for (const thing of things) thing.aside = { vx: 0, vy: 0, spin: 0 };
+		for (let i = 0; i < TIMES / 2; i++) for (const touch of found) part(touch);
 		pressed = new Map(found.map((touch) => [touch.key, touch]));
 		// Nothing gets much faster than what hit it, also when it was squeezed.
 		for (const thing of things) {
@@ -435,7 +459,7 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 				const isCloth = SOFT[thing.name] && !(isDone && lies.isLoaded() && thing.pose); // else there is a picture of how it lies
 				if (isCloth && (thing.turn = !thing.turn)) follow(thing);
 				thing.since = isDone ? thing.since + STEP : 0;
-				if (isDone && (!isCloth || thing.cloth?.isCalm() || thing.since > 1.2)) thing.rests = true;
+				if (isDone && !slides(thing) && (!isCloth || thing.cloth?.isCalm() || thing.since > 1.2)) thing.rests = true;
 				continue;
 			}
 			const slowed = thing.out > CLEAR && Math.max(Math.hypot(thing.vx, thing.vy), Math.abs(thing.spin) * thing.reach) < 26 ? 0.9 : 0.9985;
@@ -443,7 +467,7 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 			if (thing.name === "ball" && thing.y + thing.low > floor.line(thing.back) - 1.5) { thing.vx *= 1 - ROLLS * STEP; thing.spin *= 1 - ROLLS * STEP; }
 			const speed = Math.hypot(thing.vx, thing.vy);
 			if (speed > FASTEST) { thing.vx *= FASTEST / speed; thing.vy *= FASTEST / speed; }
-			thing.x += thing.vx * STEP; thing.y += thing.vy * STEP; thing.angle += thing.spin * STEP;
+			thing.x += (thing.vx + thing.aside.vx) * STEP; thing.y += (thing.vy + thing.aside.vy) * STEP; thing.angle += (thing.spin + thing.aside.spin) * STEP;
 			// However hard it is thrown, its middle never leaves the panel.
 			const inside = [clamp(thing.x, 4, room.width - 4), clamp(thing.y, 4, room.height - 4)];
 			if (thing.x !== inside[0]) { thing.x = inside[0]; thing.vx = 0; }
@@ -458,7 +482,7 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 				if (from && thing.out > CLEAR && thing.since < 0.2) rouse(beside(thing)); // it really goes somewhere, and may have held them
 				Object.assign(thing, { from: [x, y, angle], since: 0 });
 			}
-			else if (thing.since > RESTS && thing.out > CLEAR && hand?.thing !== thing && (!thing.cloth || thing.cloth.isCalm() || thing.since > 1.5)) {
+			else if (thing.since > RESTS && !slides(thing) && thing.out > CLEAR && hand?.thing !== thing && (!thing.cloth || thing.cloth.isCalm() || thing.since > 1.5)) {
 				if (thing.lies) fallOver(thing); // what is flat can't lean on something for long
 				else Object.assign(thing, { rests: true, vx: 0, vy: 0, spin: 0 });
 			}
@@ -638,7 +662,7 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 				if (!pictures[name]) continue;
 				const thing = {
 					which, name, long, jumps, flip, air, shape: shapes[name], x: 0, y: 0, angle: 0, yaw: 0, back: 1, vx: 0, vy: 0, spin: 0, age: 0, out: 0, leaving: 0, pressed: 0, pressing: 0, pressedBy: [0, -1],
-					cloth: null, rests: false, since: 0, awake: 0, slept: 0, from: null, plan: null, near: 1, laid: 0, tips: 0, pose: null, lands: 0, over: 0, hop: 0, nudges: NUDGES, door: null, born: null,
+					cloth: null, rests: false, since: 0, awake: 0, slept: 0, from: null, plan: null, near: 1, glides: [0, 0], aside: null, asks: 0, hides: false, laid: 0, tips: 0, pose: null, lands: 0, over: 0, hop: 0, nudges: NUDGES, door: null, born: null,
 				};
 				fit(thing);
 				if (thing.leans && floor.line(1) - shapes[name].box[1] * thing.size * nearness(1) < room.top - 2) continue; // no room for it here
@@ -675,7 +699,7 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 			hand = { thing, at: [dx * cos + dy * sin, dy * cos - dx * sin], to: at };
 			things = [...things.filter((one) => one !== thing), thing]; // to the front
 			rouse([thing]);
-			Object.assign(thing, { laid: 0, plan: null, nudges: NUDGES, vx: 0, vy: 0, spin: 0 });
+			Object.assign(thing, { laid: 0, plan: null, nudges: NUDGES, glides: [0, 0], asks: 0, vx: 0, vy: 0, spin: 0 });
 			sink();
 			wake();
 			return true;
@@ -713,6 +737,6 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 		fall(at, way) { this.drop((wide, middle, isOther) => ({ at, n: [0, isOther ? -1 : 1], along: [1, 0], rim: () => [[at[0] - wide, at[1]], [at[0] + wide, at[1]]], opens() {} }), way); }, // out of nowhere
 		// for the tests: seconds that go by, and what there is
 		pass(seconds) { cancelAnimationFrame(raf); raf = 0; lamp = things.length ? 1 : 0; let gone = 0; for (; gone < seconds && !isStill(); gone += STEP) step(); draw(); return gone; },
-		look: () => ({ room, resting: !raf, things: things.map((thing) => { const { which, name, x, y, angle, at, age, rests, size, flip, shape, vx, vy, spin, back, laid, flat, over } = thing; return { feet: floor.ground(thing, x, back, angle), foot: floor.line(back), which, name, rests, size, flip, back, laid, flat, over, middle: shape.middle, at, vx, vy, spin, x, y, angle, age, top: y + Math.min(...at.map(([, cy, r]) => cy - r)) * flat, bottom: y + Math.max(...at.map(([, cy, r]) => cy + r)) * flat, left: x + Math.min(...at.map(([cx, , r]) => cx - r)), right: x + Math.max(...at.map(([cx, , r]) => cx + r)) }; }) }),
+		look: () => ({ room, resting: !raf, things: things.map((thing) => { const { which, name, glides, nudges, x, y, angle, at, age, rests, size, flip, shape, vx, vy, spin, back, laid, flat, over } = thing; return { feet: floor.ground(thing, x, back, angle), foot: floor.line(back), which, name, glides, nudges, rests, size, flip, back, laid, flat, over, middle: shape.middle, at, vx, vy, spin, x, y, angle, age, top: y + Math.min(...at.map(([, cy, r]) => cy - r)) * flat, bottom: y + Math.max(...at.map(([, cy, r]) => cy + r)) * flat, left: x + Math.min(...at.map(([cx, , r]) => cx - r)), right: x + Math.max(...at.map(([cx, , r]) => cx + r)) }; }) }),
 	};
 }
