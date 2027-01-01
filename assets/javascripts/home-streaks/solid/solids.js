@@ -4,16 +4,16 @@
 // In meters (view.js) and seconds. What has to do with the panel is in px.
 import { HEAVY, MADE, THINGS } from "../made.js?v=2";
 import { cover } from "../dots.js?v=1";
-import { CM, createFloor } from "../floor.js?v=1";
-import { SLOWS, edge } from "../through.js?v=1";
-import { IN, above, isSame, kindOf, stop } from "./beds.js?v=1";
-import { anyWay, come, falling } from "./comes.js?v=1";
-import { FALLS, STEP, createEngine, loadEngine } from "./engine.js?v=1";
+import { CM, createFloor } from "../floor.js?v=7";
+import { SLOWS, edge } from "../through.js?v=6";
+import { IN, above, isSame, kindOf, stop } from "./beds.js?v=2";
+import { anyWay, come, falling } from "./comes.js?v=4";
+import { FALLS, STEP, createEngine, loadEngine } from "./engine.js?v=3";
 import { createGarments } from "./garments.js?v=9";
 import { loadModel, shape } from "./models.js?v=6";
 import { createPaint } from "./paint.js?v=6";
 import { about, axes, between, dot, mixed, plus, spun, after, times, turned } from "./space.js?v=1";
-import { AHEAD, createView } from "./view.js?v=1";
+import { AHEAD, createView } from "./view.js?v=2";
 
 const SMALLEST = 0.5, WIDE = 170, TALLEST = Math.max(...THINGS.filter(([name]) => !MADE[name].lies).map(([, long]) => long)) / 100; // things have at least that much of their size, and the floor is as many cm wide, where there is less room for it than that. And how high the tallest of them stands, m
 const WAITS = 0.12; // seconds until it comes, while its light already gets dim

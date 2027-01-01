@@ -2,13 +2,13 @@
 // that somebody would lay it down. Where something is in its way it bends over that. What is seen of it: dress.js.
 // In meters and seconds (view.js).
 import { MADE } from "../made.js?v=2";
-import { gathers } from "../through.js?v=1";
-import { createBed, layers, topsOf } from "./beds.js?v=1";
+import { gathers } from "../through.js?v=6";
+import { createBed, layers, topsOf } from "./beds.js?v=2";
 import { createDress, loadDress } from "./dress.js?v=5";
-import { STEP } from "./engine.js?v=1";
+import { STEP } from "./engine.js?v=3";
 import { about, after, axes, plus } from "./space.js?v=1";
-import { AHEAD, RIGHT, UP } from "./view.js?v=1";
-import { WEIGHT, createWeave, shaped, threads } from "./weave.js?v=1";
+import { AHEAD, RIGHT, UP } from "./view.js?v=2";
+import { WEIGHT, createWeave, shaped, threads } from "./weave.js?v=5";
 
 // How firm each is. patch: how large the parts of it are that keep their shape, m from their middle to their edge, and firm: how soon they get back to it, radians per second. calms: how soon its parts stop
 // moving against each other, per second. rough: how little it shines, fuzz: how much light its fibers catch, and light: how bright the lamps are for it, so that it looks like on a phone.

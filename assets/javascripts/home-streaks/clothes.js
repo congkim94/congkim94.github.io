@@ -1,7 +1,7 @@
 // The clothes, as a phone draws them. How they fall and lie is in their files (fabric.js). In the hand they hang, and swing (cloth.js).
 // On the floor everything is seen from above, and clothes are on their way there, too.
-import { NAMES, falls as falling, few, loadFabric } from "./fabric.js?v=1";
-import { RISES, TILT } from "./floor.js?v=1";
+import { NAMES, falls as falling, few, loadFabric } from "./fabric.js?v=3";
+import { RISES, TILT } from "./floor.js?v=7";
 
 const EASES = 0.24; // seconds that it takes to get from how it lies to how it hangs in the hand, and back
 const ROOM = 0.24; // m around it that its shadow goes, at most

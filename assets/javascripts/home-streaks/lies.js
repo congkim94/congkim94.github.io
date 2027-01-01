@@ -2,7 +2,7 @@
 // there, with the shadow that they throw. While one falls over its front turns into that, and both are on the same place all the
 // while, so that there is only one outline.
 import { lying } from "./lying.js?v=5";
-import { TILT } from "./floor.js?v=1";
+import { TILT } from "./floor.js?v=7";
 
 const THIN = ["macbook", "passport", "pixel", "racket", "racket_black"], TURNS = [1.1, 0.5]; // radians that what is thin, and what isn't, can be turned away from its picture
 
