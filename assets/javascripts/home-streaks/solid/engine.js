@@ -2,12 +2,13 @@
 // the other sides it ends where the panel does, as seen from the camera (view.js): so nothing can get out of sight, and what leans there leans on the
 // edge of the panel. In meters and seconds.
 import { CoefficientCombineRule, ColliderDesc, Ray, RigidBodyDesc, World, start } from "../../vendor/rapier3d.js?v=1";
+import { CELL, kinds } from "./beds.js?v=1";
 import { between, cross, dot, plus, times, turned, undone, unit } from "./space.js?v=1";
 
 const FILE = "/assets/javascripts/vendor/rapier3d.bin?v=1";
 export const STEP = 1 / 120, FALLS = 7.1; // s, and m/s². That is a little slower than it really is, as on a phone
-const FLOOR = 0.5, THICK = 1; // how well the floor holds on to things, and m that the walls are thick
-const WALL = 1, THING = 2, ALL = 0xffff, kind = (its, meets = ALL) => ((its << 16) | meets) >>> 0; // what something is, and what it can touch
+const FLOOR = 0.5, CLOTH = 0.8, THICK = 1; // how well the floor holds on to things, and cloth, and m that the walls are thick
+const WALL = 1, THING = 2, BED = 4, ALL = 0xffff, kind = (its, meets = ALL) => ((its << 16) | meets) >>> 0; // what something is, and what it can touch
 const PULL = 19, FASTEST = 9, STRONG = 40, SWINGS = 3.5, KEEPS = 14; // how fast the hand draws a thing to it, per second and m/s at most, and how hard, in times its weight. How soon it stops swinging, and how firmly the hand keeps its front to the front
 
 const way = ([x, y, z]) => ({ x, y, z }), turn = ([x, y, z, w]) => ({ x, y, z, w }), list = ({ x, y, z }) => [x, y, z], listed = ({ x, y, z, w }) => [x, y, z, w];
@@ -19,7 +20,7 @@ export const loadEngine = () => (isThere ||= fetch(FILE).then((answer) => {
 }).catch((error) => { isThere = null; throw error; }));
 
 export function createEngine() {
-	const world = new World(way([0, -FALLS, 0])), ray = new Ray(way([0, 0, 0]), way([0, 0, -1])), owners = new Map();
+	const world = new World(way([0, -FALLS, 0])), ray = new Ray(way([0, 0, 0]), way([0, 0, -1])), owners = new Map(), beds = [];
 	let walls = [];
 	world.timestep = STEP;
 	world.numSolverIterations = 6;
@@ -44,12 +45,22 @@ export function createEngine() {
 		add(owner, { model, flip, at, turned: how, speed, spin, kg, grips, jumps, air, rolls }) {
 			const body = world.createRigidBody(RigidBodyDesc.dynamic().setTranslation(...at).setRotation(turn(how)).setLinvel(...speed).setAngvel(way(spin)).setLinearDamping(air).setAngularDamping(rolls).setCcdEnabled(true));
 			const shapes = model.round ? [round(model)] : model.hulls.map((one) => ColliderDesc.convexHull(Float32Array.from(one, (value, k) => (flip && k % 3 === 0 ? -value : value))));
-			const all = shapes.filter(Boolean).map((shape) => world.createCollider(surface(shape, grips, jumps).setCollisionGroups(kind(THING)).setDensity(1), body)), whole = all.reduce((sum, one) => sum + one.volume(), 0);
+			const all = shapes.filter(Boolean).map((shape) => world.createCollider(surface(shape, grips, jumps).setCollisionGroups(kind(THING, WALL | THING)).setDensity(1), body)), whole = all.reduce((sum, one) => sum + one.volume(), 0);
 			for (const one of all) one.setDensity(kg / whole);
 			owners.set(body.handle, owner);
 			return body;
 		},
 		remove(body) { owners.delete(body.handle); world.removeRigidBody(body); },
+		// The bed of a garment (beds.js), or null when it has none any more. which: 0 to 3. Only what lies on the garment meets it, and of that only the one for how heavy that is.
+		bed(which, bed) {
+			for (const one of beds[which] || []) world.removeCollider(one, false);
+			beds[which] = bed && bed.heights.map((all, its) => {
+				const { left, back, wide, deep } = bed, rows = Float32Array.from(all, (_, n) => all[(n % deep) * wide + Math.floor(n / deep)]), size = { x: (wide - 1) * CELL, y: 1, z: (deep - 1) * CELL };
+				return world.createCollider(surface(ColliderDesc.heightfield(deep - 1, wide - 1, rows, size, 1), CLOTH, 0).setTranslation(left + size.x / 2, 0, back + size.z / 2).setCollisionGroups(kind(BED << (which * kinds + its), THING)));
+			});
+		},
+		// Which beds something meets, and its kind of weight
+		meets(body, which, its) { const all = kind(THING, which.reduce((sum, one) => sum | (BED << (one * kinds + its)), WALL | THING)); for (let k = 0; k < body.numColliders(); k++) body.collider(k).setCollisionGroups(all); },
 		where: (body) => ({ at: list(body.translation()), turn: listed(body.rotation()) }),
 		// The first thing on that way, and how far it is, or null. but: one that doesn't count
 		first(from, to, but = null) {

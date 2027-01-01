@@ -3,11 +3,12 @@
 // In meters and seconds (view.js).
 import { MADE } from "../made.js?v=1";
 import { gathers } from "../through.js?v=6";
-import { createDress, loadDress } from "./dress.js?v=2";
-import { STEP } from "./engine.js?v=1";
+import { createBed, layers, topOf } from "./beds.js?v=1";
+import { createDress, loadDress } from "./dress.js?v=3";
+import { STEP } from "./engine.js?v=2";
 import { about, after, axes, plus } from "./space.js?v=1";
 import { AHEAD, RIGHT, UP } from "./view.js?v=1";
-import { WEIGHT, createWeave, shaped, threads } from "./weave.js?v=3";
+import { WEIGHT, createWeave, shaped, threads } from "./weave.js?v=4";
 
 // How firm each is. patch: how large the parts of it are that keep their shape, m from their middle to their edge, and firm: how soon they get back to it, radians per second. calms: how soon its parts stop
 // moving against each other, per second. rough: how little it shines, fuzz: how much light its fibers catch, and light: how bright the lamps are for it, so that it looks like on a phone.
@@ -18,21 +19,22 @@ const LIKE = {
 const NEAR = 0.03, SOONER = 0.045, INTO = 0.005; // m that something is away from it and still counts as in its way, and how many seconds ahead of that when it is fast. And m from which on it pushes into cloth that lies there
 const GRIP = 0.05, FOLLOWS = 19; // m around the place where the hand holds it, and how soon it follows the hand, per second: the heavier, the later
 const FRONT = 0.02, BACK = 0.06, FALLS = 1, EDGE = 0.02, SPARE = 0.1, VARIES = 0.008, TOO_LARGE = 3; // how much what falls would rather lie with its top to the back, and how much on its back, and how long it may take to get down. m that it stays away from the front edge, and that it can reach past the wall. How much it is all the same which way it lies, and how much it matters that it fits
-const BOX = 0.03, LIFTS = 0.015, MOVES = 0.006; // m, for how high it lies, for what falls on it. How much higher than that what it lies on itself has to get to move it, and how far what is hard has to get
+const THICKER = [0.6, 1.5, 0.01], HANGS = 0.3, BESIDE = 0.03; // how thick it can be where it lies there, in parts of how thick it is when it lies flat, and m more than that. How high it can hang over what it lies on. And m around what lies on it, where that presses it down, too
+const BOX = 0.03, LIFTS = 0.015, MOVES = 0.006, GONE = 0.03; // m, for how high it lies, for what falls on it. How much higher than that what it lies on itself has to get to move it, and how far what is hard has to get, and until that counts as gone
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
 
 // A hard thing, as weave.js wants it
-const hard = ({ which, came, at, turn, body, model, flip }) => { const { x, y, z } = body.linvel(), spin = body.angvel(); return { which, came, at, turned: axes(turn), spin: [spin.x, spin.y, spin.z], reach: model.far, parts: model.parts(flip), near: NEAR + Math.hypot(x, y, z) * SOONER }; };
+const hard = ({ which, came, at, turn, body, model, flip, over }) => { const { x, y, z } = body.linvel(), spin = body.angvel(); return { which, came, at, turned: axes(turn), spin: [spin.x, spin.y, spin.z], reach: model.far, parts: model.parts(flip), over, near: NEAR + Math.hypot(x, y, z) * SOONER }; };
 
 export function createGarments() {
 	const all = {};
 
 	function make(name) {
-		const { data, dress, held, hangs, lies } = all[name], { points, index, of, hang } = data, size = points * 3;
-		const at = new Float64Array(size), fast = new Float64Array(size), goes = new Float64Array(size), seen = new Float64Array(size), weave = createWeave(held, at, fast), { began, out } = weave;
+		const { data, dress, held, hangs, lies, thick } = all[name], { points, index, of, hang } = data, size = points * 3;
+		const at = new Float64Array(size), fast = new Float64Array(size), goes = new Float64Array(size), seen = new Float64Array(size), soft = new Float32Array(points), lifts = new Float32Array(points), weave = createWeave(held, at, fast), { began, out } = weave;
 		const net = { isCloth: true, name, points: new Float32Array(dress.many * 3), outs: new Float32Array(dress.many * 3), uv: dress.uv, shines: dress.shines, index: dress.index, outside: dress.outside, inside: dress.inside, casts: dress.casts, thick: data.thick, tone: data.tone, lining: data.inside, rough: LIKE[name].rough, fuzz: LIKE[name].fuzz, light: LIKE[name].light, parts: null, isNew: false };
-		let which = 0, turn = 0, time = 0, isLive = false, rests = false, isShown = false, grip = null, downs = 0, every = 0, waited = 0, heights = null, last = new Map(); // and where the hard things near it were the last time
+		let which = 0, turn = 0, time = 0, isLive = false, rests = false, isShown = false, grip = null, downs = 0, every = 0, waited = 0, heights = null, last = new Map(), props = null; // and where the hard things near it were the last time. And since it came to rest: the ones under it, which hold it up, and where each was then
 		const low = [0, 0, 0], high = [0, 0, 0];
 
 		// How it is turned in the air, so long before it touches the floor or after that
@@ -53,7 +55,7 @@ export function createGarments() {
 				low[n] = least; high[n] = most;
 			}
 		}
-		const around = (solids) => solids.map(hard).filter(({ at: [x, y, z], reach, near }) => { const far = reach + near; return x > low[0] - far && x < high[0] + far && y > low[1] - far && y < high[1] + far && z > low[2] - far && z < high[2] + far; });
+		const isNear = ({ at: [x, y, z], reach, near }) => { const far = reach + near; return x > low[0] - far && x < high[0] + far && y > low[1] - far && y < high[1] + far && z > low[2] - far && z < high[2] + far; }, around = (solids) => solids.map(hard).filter(isNear);
 		// Is it somewhere else than when this came to rest?
 		const hasMoved = ({ came, at: here, turned: how, reach }) => { const then = last.get(came); return !then || Math.hypot(...plus(here, then.at, -1)) + Math.hypot(...how.map((one, k) => one - then.turned[k])) * reach > MOVES; };
 		// Is any of its points where something hard is, or near that? isIn: only when it is in there
@@ -69,7 +71,14 @@ export function createGarments() {
 				return false;
 			});
 		}
-		function rest() { rests = true; isShown = false; fast.fill(0); measure(); heights = null; }
+		// me: what it is for the things that lie on it
+		function rest(me) {
+			rests = true; isShown = false; fast.fill(0); measure(); heights = null;
+			props ||= new Map();
+			for (const [came, one] of last) if (!props.has(came) && !one.over?.has(me) && covers(one)) props.set(came, one.at);
+		}
+		// Is it over that, as seen from above?
+		function covers(one) { for (let k = 0; k < size; k += 3) if (topOf(one, at[k], at[k + 2]) > 0) return true; return false; }
 
 		const self = {
 			net,
@@ -82,9 +91,9 @@ export function createGarments() {
 			few: (seconds) => { const r = flies(seconds); return data.some.map((k) => put(r, k)); },
 			low: () => { const r = flies(0); return -Math.min(...data.some.map((k) => put(r, k)[1])); },
 			middle: () => [0, 1, 2].map((n) => (low[n] + high[n]) / 2),
-			// middle: where that is, as long as it is in a tear. isOut: it isn't any more. solids: the hard things. corner: what is always there. ground and walls: see weave.js. half and deep: see drop().
+			// middle: where that is, as long as it is in a tear. isOut: it isn't any more. solids: the hard things, and me: what it is for those that lie on it (over). corner: what is always there. ground and walls: see weave.js. half and deep: see drop().
 			// rarely: when there is much to do it is worked out half as often.
-			step(middle, solids, { isOut, corner, ground, walls, half, deep, rarely }) {
+			step(middle, solids, { isOut, me, corner, ground, walls, half, deep, rarely }) {
 				if (rests) return;
 				isShown = false;
 				if (!isLive) {
@@ -103,16 +112,35 @@ export function createGarments() {
 				measure();
 				heights = null;
 				const near = [...around(solids), corner];
-				weave.step(STEP * every, { solids: near.map((one) => ({ ...one, from: last.get(one.came) || one })), ground, walls, grip, guide: !grip && downs > 0 ? { goes } : null });
+				weave.step(STEP * every, { solids: near.map((one) => ({ ...one, isOver: Boolean(one.over?.has(me)), from: last.get(one.came) || one })), ground, walls, grip, guide: !grip && downs > 0 ? { goes } : null });
 				if (grip) grip.from = grip.to;
 				last = new Map(near.map((one) => [one.came, one]));
-				if (!grip && weave.isStill()) rest();
+				if (!grip && weave.isStill()) rest(me);
 			},
 			isLive: () => isLive,
-			// Something pushes it: there it gives way. isLoose: what it lay on is gone, so it falls.
-			wakes(isLoose = false) { if (!rests) return; rests = false; isLive = true; last.clear(); weave.wake(lies[which], isLoose); },
+			isDown: () => isLive && !grip && weave.isDown(),
+			// What it is for what falls on it (beds.js). under: the hard things that it lies on, and over: those that lie on it. ground: see weave.js. It is as thick, and hangs as high, as it was before something lay on it.
+			bed(under, over, ground) {
+				const its = under.map(hard).filter(isNear), on = over.map(hard).filter(isNear), below = (x, z) => its.reduce((high, one) => Math.max(high, topOf(one, x, z)), ground ? ground(x, z) : 0);
+				if (rests) {
+					const { thick: now, lows } = layers(at), flat = thick[which], [least, most, more] = THICKER, isUnder = (x, z) => on.some((one) => [[0, 0], [BESIDE, 0], [-BESIDE, 0], [0, BESIDE], [0, -BESIDE]].some(([i, j]) => topOf(one, x + i, z + j) > 0));
+					for (let k = 0; k < points; k++) {
+						const x = at[k * 3], z = at[k * 3 + 2];
+						if (on.length && isUnder(x, z)) continue;
+						soft[k] = clamp(now[k], flat[k] * least, flat[k] * most + more);
+						lifts[k] = clamp(lows[k] - below(x, z), 0, HANGS);
+					}
+				}
+				return createBed(at, soft, lifts, below);
+			},
+			// Something pushes it: there it gives way. isLoose: what it lay on is gone, so it falls, also when it was pushed just before that.
+			wakes(isLoose = false) { if (!rests && !(isLoose && props)) return; rests = false; isLive = true; last.clear(); if (isLoose) props = null; weave.wake(lies[which], isLoose); },
 			// Does one of these things touch it, or push into it?
 			feels: (solids, isIn = false) => rests && meets(around(solids).filter(hasMoved), isIn),
+			// Does one of these things hold it up, or did until now? isGone: only when it is somewhere else than it was then
+			liesOn: (solids, isGone = false) => Boolean(props) && solids.some(({ came, at: here }) => props.has(came) && (!isGone || Math.hypot(...plus(here, props.get(came), -1)) > GONE)),
+			// Is it away from all of it, and not under it?
+			isFree(solid) { const [one] = around([solid]); return !one || (!meets([one]) && self.highAt(one.at[0], one.at[2]) < one.at[1]); },
 
 			// --- The hand
 			hold(place) {
@@ -120,7 +148,7 @@ export function createGarments() {
 				for (let k = 0; k < points; k++) { const far = Math.hypot(at[k * 3] - place[0], at[k * 3 + 1] - place[1], at[k * 3 + 2] - place[2]); if (far < least) { least = far; best = k; } }
 				const from = [at[best * 3], at[best * 3 + 1], at[best * 3 + 2]], spots = Array.from({ length: points }, (_, k) => [k, [0, 1, 2].map((n) => at[k * 3 + n] - from[n])]).filter(([, off]) => Math.hypot(...off) < GRIP);
 				grip = { from, to: from, turn: [0, 0, 0, 1], spots: spots.map(([k, off]) => [k, 0.5 * (1 - Math.hypot(...off) / GRIP) + 0.06, off, off]) };
-				rests = false; isLive = true; last.clear(); weave.wake(hangs, true);
+				rests = false; isLive = true; last.clear(); props = null; weave.wake(hangs, true);
 			},
 			pull(to) { grip.to = plus(grip.to, plus(to, grip.to, -1), 1 - Math.exp((-FOLLOWS * STEP) / (1 + 0.28 * MADE[name].kg ** 0.6))); },
 			// Let go, it falls over, and is steered a little in the air, so that it comes to lie in one of its ways, on its back or on its front. It takes the one that has to change the least for, and most of all
@@ -152,6 +180,8 @@ export function createGarments() {
 				const { way, side, p, q, x, z } = best, { at: lie } = lies[way], tall = Math.max(...Array.from({ length: points }, (_, k) => -side * lie[k * 3 + 1]));
 				for (let k = 0; k < size; k += 3) { goes[k] = lie[k] * p + lie[k + 2] * side * q + x; goes[k + 1] = lie[k + 1] * side + tall; goes[k + 2] = lie[k + 2] * side * p - lie[k] * q + z; }
 				which = way;
+				soft.set(thick[way]);
+				lifts.fill(0);
 				downs = FALLS;
 				weave.takes(lies[way]);
 			},
@@ -229,12 +259,13 @@ export function createGarments() {
 	return {
 		make,
 		isCloth: (name) => name in LIKE,
+		which: (name) => Object.keys(LIKE).indexOf(name), // there is one of each
 		has: (name) => Boolean(all[name]),
 		// Gives its pictures, for paint.js
 		async load(name) {
 			const { picture, ...data } = await loadDress(name), dress = createDress(data);
 			await new Promise((done) => setTimeout(done, 30));
-			all[name] = { data, dress, held: threads({ ...data, flat: data.lies[0], stands: dress.stands }, LIKE[name]), hangs: shaped(data.hang), lies: data.lies.map(shaped) };
+			all[name] = { data, dress, held: threads({ ...data, flat: data.lies[0], stands: dress.stands }, LIKE[name]), hangs: shaped(data.hang), lies: data.lies.map(shaped), thick: data.lies.map((at) => layers(at).thick) };
 			if (Object.keys(all).length < 3) await rehearse(name);
 			return picture;
 		},

@@ -8,7 +8,8 @@ import { about, after, axes, cross, dot, plus, times, unit } from "./space.js?v=
 const STEPS = 7; // small steps in one
 export const WEIGHT = 9.8; // m/s²: clothes fall as they really do
 const AIR = 0.35; // how much the air slows it down, per second
-const THICK = 0.011, THIN = 0.017, SLIM = 0.045; // how far cloth stays away from what is hard, and from what is as slim as a handle, which would slip through between two points
+const THICK = 0.011, THIN = 0.017, SLIM = 0.045, MIDDLE = 0.008; // how far cloth stays away from what is hard, and from what is as slim as a handle, which would slip through between two points. And the middle between two of them
+const WRONG = 0.35; // what looks down more than that is the lower side of something hard. Cloth over that doesn't get out there, and cloth under it not on its upper side
 const APART = 0.016, CELL = 0.024, LOOKS = 3; // how far two layers stay apart, how large the boxes are that they are looked for in, and every how many steps
 const BEHIND = 0.12, SIDES = 0.5, BETWEEN = 0.009, ASIDE = 0.1; // m that the back of a garment is behind its front at most, and how much that has to face up or down, m that they stay apart, and that they can have slid along each other for that
 const CLOSE = 0.6, ROUNDS = 2; // how far it is from one patch to the next at most, in parts of how large they are, and how often it is worked out how each is turned
@@ -125,6 +126,7 @@ export function createWeave(net, at, fast) {
 	const { beside, corners, layers, from, to, firm, stands, patches: { start, member, weight, whole } } = net, many = at.length / 3, pairsOf = layers.length / 2;
 	const size = many * 3, began = new Float64Array(size), went = new Float64Array(size), was = new Float64Array(size), out = new Float64Array(size), ways = new Float64Array(pairsOf * 3), lows = new Float64Array(many), over = new Float64Array(many); // the last ones: how high each point has to be, and how much of that is for the other side of the garment, which is under it
 	const held = new Uint8Array(many), stays = new Uint8Array(many), by = new Float64Array(size), touched = new Map(); // what touches each point, and did in the small step before that, and the way that it pushes that. And for each hard thing which points are near which part of it, and on which side of that
+	const goes = new Float64Array(many); // how far each point can get in the next step
 	const under = new Uint8Array(many), rises = new Uint8Array(many), nudged = new Uint8Array(many), swings = new Uint8Array(many); // which points are under something hard, where what they lie on has got higher, and which are pushed by something that moves
 	const pairs = new Uint16Array(many * 16), limits = new Float32Array(many * 8), boxes = new Int32Array(4096), next = new Int32Array(many), box = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) & 4095;
 	let count = 0, calm = 0, turn = 0, age = 0, moved = 0, isHeld = false, isForming = false, faces = [0, 0, 0, 1], front = null; // isHeld: something hard, or what it lies on, touches it. faces: how all of it is turned, when front is how it isn't
@@ -253,33 +255,59 @@ export function createWeave(net, at, fast) {
 			separate(a, b, dx * much, dy * much, dz * much);
 		}
 	}
-	// Which points may touch which parts of something hard during the next step. one: see hard() in garments.js. may: how far they can get until then
-	function touchy({ which, at: [x, y, z], turned: [r0, r1, r2, r3, r4, r5, r6, r7, r8], reach, parts }, may) {
-		const all = (reach + THIN + may) ** 2, found = touched.get(which) || { list: new Uint16Array(many * 4), sides: new Uint8Array(many * parts.length), count: 0 };
+	// A list with room for two more. In a fast fall there can be a lot of them, and none may be forgotten, or something comes through there.
+	const room = (list, count) => { if (count + 2 <= list.length) return list; const more = new Uint16Array(list.length * 2); more.set(list); return more; };
+	// Which points may touch which parts of something hard during the next step. one: see hard() in garments.js. may: how far that can get until then, and goes: how far each point can
+	function touchy({ which, at: [x, y, z], turned: [r0, r1, r2, r3, r4, r5, r6, r7, r8], reach, parts, isOver }, may) {
+		const found = touched.get(which) || { list: new Uint16Array(many), sides: new Uint8Array(many * parts.length), count: 0, near: new Uint32Array(many), threads: new Uint16Array(many), past: 0, wrong: parts.map(({ sides }) => new Uint8Array(sides.length / 4)) };
 		touched.set(which, found);
-		found.count = 0;
+		found.count = found.past = 0;
+		found.near.fill(0);
 		for (let k = 0; k < many; k++) {
-			const dx = at[k * 3] - x, dy = at[k * 3 + 1] - y, dz = at[k * 3 + 2] - z;
-			if (dx * dx + dy * dy + dz * dz > all) continue;
+			const dx = at[k * 3] - x, dy = at[k * 3 + 1] - y, dz = at[k * 3 + 2] - z, around = THIN + may + goes[k];
+			if (dx * dx + dy * dy + dz * dz > (reach + around) * (reach + around)) continue;
 			const a = r0 * dx + r1 * dy + r2 * dz, b = r3 * dx + r4 * dy + r5 * dz, c = r6 * dx + r7 * dy + r8 * dz;
 			for (let m = 0; m < parts.length; m++) {
-				const { middle: [p, q, s], far } = parts[m], most = far + THIN + may;
-				if ((a - p) * (a - p) + (b - q) * (b - q) + (c - s) * (c - s) < most * most && found.count < found.list.length) { found.list[found.count++] = k; found.list[found.count++] = m; }
+				const { middle: [p, q, s], far, sides } = parts[m], most = far + around;
+				if ((a - p) * (a - p) + (b - q) * (b - q) + (c - s) * (c - s) >= most * most) continue;
+				// Most are far away from one of its sides. That is the same one as before, for most
+				const own = k * parts.length + m, last = found.sides[own] * 4;
+				let isFar = sides[last] * a + sides[last + 1] * b + sides[last + 2] * c - sides[last + 3] > around;
+				for (let n = 0; n < sides.length && !isFar; n += 4) if (sides[n] * a + sides[n + 1] * b + sides[n + 2] * c - sides[n + 3] > around) { isFar = true; found.sides[own] = n / 4; }
+				if (isFar) continue;
+				found.list = room(found.list, found.count);
+				found.list[found.count++] = k; found.list[found.count++] = m;
+				found.near[k] |= 1 << m;
 			}
 		}
+		if (!found.count) return found;
+		// Threads with both ends near the same part of it
+		for (let e = 0; e < from.length; e++) for (let both = found.near[from[e] / 3] & found.near[to[e] / 3]; both; both &= both - 1) { found.threads = room(found.threads, found.past); found.threads[found.past++] = e; found.threads[found.past++] = 31 - Math.clz32(both & -both); }
+		// Where cloth doesn't get out of it: below, or above when it lies on the cloth
+		parts.forEach(({ sides }, m) => { for (let s = 0; s < sides.length; s += 4) { const up = r1 * sides[s] + r4 * sides[s + 1] + r7 * sides[s + 2]; found.wrong[m][s / 4] = (isOver ? up : -up) > WRONG ? 1 : 0; } });
 		return found;
 	}
 	// They stay out of it, and slide along it, or go with it. Most are still on the side of it that they were on before, so that is asked first.
-	function keepOut({ which, at: [x, y, z], turned: [r0, r1, r2, r3, r4, r5, r6, r7, r8], speed: [sx, sy, sz], spin: [wx, wy, wz], reach, parts }, { list, sides: before, count: many_ }, h) {
+	function keepOut({ which, at: [x, y, z], turned: [r0, r1, r2, r3, r4, r5, r6, r7, r8], speed: [sx, sy, sz], spin: [wx, wy, wz], reach, parts }, { list, sides: before, count: many_, threads, past, wrong }, h) {
 		const moves = Math.hypot(sx, sy, sz) + Math.hypot(wx, wy, wz) * reach > PUSHES ? 1 : 0;
+		let was_ = -1, dx = 0, dy = 0, dz = 0, a = 0, b = 0, c = 0;
 		for (let i = 0; i < many_; i += 2) {
-			const n = list[i], m = list[i + 1], k = n * 3, { sides, open, slim } = parts[m], dx = at[k] - x, dy = at[k + 1] - y, dz = at[k + 2] - z, a = r0 * dx + r1 * dy + r2 * dz, b = r3 * dx + r4 * dy + r5 * dz, c = r6 * dx + r7 * dy + r8 * dz;
+			const n = list[i], m = list[i + 1], k = n * 3, { sides, open, slim } = parts[m];
+			if (n !== was_) { dx = at[k] - x; dy = at[k + 1] - y; dz = at[k + 2] - z; a = r0 * dx + r1 * dy + r2 * dz; b = r3 * dx + r4 * dy + r5 * dz; c = r6 * dx + r7 * dy + r8 * dz; was_ = n; }
 			const thick = slim < SLIM ? THIN : THICK, own = n * parts.length + m, last = before[own] * 4;
 			if (sides[last] * a + sides[last + 1] * b + sides[last + 2] * c - sides[last + 3] > thick) continue;
-			let best = -Infinity, side = 0, isOut = false;
-			for (let s = 0; s < sides.length; s += 4) { const off = sides[s] * a + sides[s + 1] * b + sides[s + 2] * c - sides[s + 3]; isOut = off > thick; if (isOut || (s < open && off > best)) { best = off; side = s; } if (isOut) break; }
+			let best = -Infinity, side = 0, isOut = false, good = -Infinity, right = -1;
+			for (let s = 0; s < sides.length; s += 4) {
+				const off = sides[s] * a + sides[s + 1] * b + sides[s + 2] * c - sides[s + 3];
+				isOut = off > thick;
+				if (isOut || (s < open && off > best)) { best = off; side = s; }
+				if (isOut) break;
+				if (s < open && off > good && !wrong[m][s / 4]) { good = off; right = s; }
+			}
+			if (!isOut && best < 0 && right >= 0) { best = good; side = right; } // it is really in there
 			before[own] = side / 4;
 			if (isOut) continue;
+			was_ = -1; // it gets moved
 			const u = sides[side], v = sides[side + 1], w = sides[side + 2], nx = r0 * u + r3 * v + r6 * w, ny = r1 * u + r4 * v + r7 * w, nz = r2 * u + r5 * v + r8 * w;
 			if (ny < -0.5) under[n] = 1;
 			if ((ny < -0.5 && at[k + 1] < 0.02) || (held[n] && held[n] !== which + 2 && by[k] * nx + by[k + 1] * ny + by[k + 2] * nz < -0.3)) { at[k] = was[k]; at[k + 1] = was[k + 1]; at[k + 2] = was[k + 2]; continue; } // it is caught between that and the floor, or something else
@@ -294,6 +322,24 @@ export function createWeave(net, at, fast) {
 			mx -= along * nx; my -= along * ny; mz -= along * nz;
 			const slides = Math.sqrt(mx * mx + my * my + mz * mz), part = slides > 1e-9 ? Math.min((HOLDS * (deep + 0.0004)) / slides, 1) : 0;
 			at[k] -= mx * part; at[k + 1] -= my * part; at[k + 2] -= mz * part;
+		}
+		// Between two points that are on different sides of it an edge or a corner can be in the cloth. There the middle of the thread is taken out of it, and both of them with that.
+		for (let i = 0; i < past; i += 2) {
+			const e = threads[i], m = threads[i + 1], k = from[e], n = to[e], many__ = parts.length;
+			if (before[(k / 3) * many__ + m] === before[(n / 3) * many__ + m]) continue;
+			const { sides, open } = parts[m], dx = at[k] - x, dy = at[k + 1] - y, dz = at[k + 2] - z, ex = at[n] - x, ey = at[n + 1] - y, ez = at[n + 2] - z;
+			const a = r0 * dx + r1 * dy + r2 * dz, b = r3 * dx + r4 * dy + r5 * dz, c = r6 * dx + r7 * dy + r8 * dz, p = r0 * ex + r1 * ey + r2 * ez, q = r3 * ex + r4 * ey + r5 * ez, o = r6 * ex + r7 * ey + r8 * ez;
+			let least = Infinity, side = -1, deep = 0;
+			for (let s = 0; s < sides.length; s += 4) {
+				const one = sides[s] * a + sides[s + 1] * b + sides[s + 2] * c - sides[s + 3], other = sides[s] * p + sides[s + 1] * q + sides[s + 2] * o - sides[s + 3], lacks = MIDDLE - (one + other) / 2;
+				if (lacks <= 0) { side = -1; break; }
+				if (s >= open || wrong[m][s / 4]) continue;
+				const costs = Math.max(lacks, (MIDDLE - Math.min(one, other)) * 0.5); // not to a side where one of them would have to go through it
+				if (costs < least) { least = costs; side = s; deep = lacks; }
+			}
+			if (side < 0) continue;
+			const u = sides[side], v = sides[side + 1], w = sides[side + 2], much = Math.min(deep, 0.01), nx = (r0 * u + r3 * v + r6 * w) * much, ny = (r1 * u + r4 * v + r7 * w) * much, nz = (r2 * u + r5 * v + r8 * w) * much;
+			for (const one of [k, n]) { at[one] += nx; at[one + 1] += ny; at[one + 2] += nz; was[one] += nx; was[one + 1] += ny; was[one + 2] += nz; nudged[one / 3] |= moves; }
 		}
 	}
 	function keepIn([nx, ny, nz, far]) {
@@ -369,11 +415,12 @@ export function createWeave(net, at, fast) {
 	return {
 		out, outs, began, // where its points were before the last step
 		isStill: () => calm > RESTS || age > LONGEST,
+		isDown: () => isHeld, // it lies on something, or hangs over that
 		// Something happens to it. Before that it is just as it is now, and then it takes a shape (see shaped()). isLoose: nothing holds it any more, and it falls. If not, it only gives way where something pushes it.
 		wake(shape, isLoose) {
 			calm = 0;
 			age = isLoose ? 0 : Math.min(Math.max(age, CALMS[1]), AGED);
-			isHeld = !isLoose;
+			isHeld ||= !isLoose; // what it touches now it knows after the next step
 			moved = 0.05;
 			form.set(at);
 			for (let k = 0; k < turns.length; k++) turns[k] = k % 4 === 3 ? 1 : 0;
@@ -396,7 +443,8 @@ export function createWeave(net, at, fast) {
 			nudged.fill(0);
 			calmDown(1 - Math.exp(-net.calms * seconds), grip && { speed: times(plus(grip.to, grip.from, -1), 1 / seconds), stops: 1 - Math.exp(-SWINGS * seconds), turns: turning() });
 			if (grip) turnGrip(grip);
-			const close = solids.map((one) => touchy(one, 0.01 + moved * 1.5 + Math.hypot(...one.at.map((x, k) => x - one.from.at[k])) + Math.hypot(...one.spin) * one.reach * seconds));
+			for (let k = 0, n = 0; k < many; k++, n += 3) goes[k] = Math.sqrt(fast[n] * fast[n] + fast[n + 1] * fast[n + 1] + fast[n + 2] * fast[n + 2]) * seconds * 1.2;
+			const close = solids.map((one) => touchy(one, 0.012 + moved * 0.4 + Math.hypot(...one.at.map((x, k) => x - one.from.at[k])) + Math.hypot(...one.spin) * one.reach * seconds));
 			for (let n = 0; n < STEPS; n++) {
 				fall(h, slow, guide);
 				stays.set(held);

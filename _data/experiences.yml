@@ -9,7 +9,7 @@
   panel: plain
   control: none
   wears: pearl
-  script: /assets/javascripts/home-split-streaks.js?v=53
+  script: /assets/javascripts/home-split-streaks.js?v=54
   parts:
     - /assets/javascripts/home-streaks/scene.js?v=18
     - /assets/javascripts/home-streaks/pull.js?v=12
@@ -36,16 +36,17 @@
     - /assets/javascripts/home-streaks/clothes.js?v=5
     - /assets/javascripts/home-streaks/fabric.js?v=1
   computers:
-    - /assets/javascripts/home-streaks/solid/solids.js?v=4
-    - /assets/javascripts/home-streaks/solid/comes.js?v=1
-    - /assets/javascripts/home-streaks/solid/dress.js?v=2
-    - /assets/javascripts/home-streaks/solid/engine.js?v=1
-    - /assets/javascripts/home-streaks/solid/garments.js?v=4
-    - /assets/javascripts/home-streaks/solid/models.js?v=3
-    - /assets/javascripts/home-streaks/solid/paint.js?v=3
+    - /assets/javascripts/home-streaks/solid/solids.js?v=5
+    - /assets/javascripts/home-streaks/solid/beds.js?v=1
+    - /assets/javascripts/home-streaks/solid/comes.js?v=2
+    - /assets/javascripts/home-streaks/solid/dress.js?v=3
+    - /assets/javascripts/home-streaks/solid/engine.js?v=2
+    - /assets/javascripts/home-streaks/solid/garments.js?v=5
+    - /assets/javascripts/home-streaks/solid/models.js?v=4
+    - /assets/javascripts/home-streaks/solid/paint.js?v=4
     - /assets/javascripts/home-streaks/solid/space.js?v=1
     - /assets/javascripts/home-streaks/solid/view.js?v=1
-    - /assets/javascripts/home-streaks/solid/weave.js?v=3
+    - /assets/javascripts/home-streaks/solid/weave.js?v=4
     - /assets/javascripts/vendor/rapier3d.js?v=1
 - id: flame
   name: Flame

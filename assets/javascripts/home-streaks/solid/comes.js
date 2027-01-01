@@ -1,7 +1,7 @@
 // How a hard thing comes out of a tear, and flies to its place on the floor. From the other side of the tear down to the floor it falls freely, as whatever
 // steers it on its way can be seen: it looks as if something pulled at it. So all of that is found out before it comes: how it has to be turned to get
 // through, and how fast it has to be to come down where there is room for it. Once it is out, the physics engine has it.
-import { FALLS, STEP } from "./engine.js?v=1";
+import { FALLS, STEP } from "./engine.js?v=2";
 import { about, between, plus, spinOf, spun, after, times, turned, undone, unit } from "./space.js?v=1";
 
 const SLIMMEST = 12; // px. A tear has to be longer than twice that, or nothing gets through

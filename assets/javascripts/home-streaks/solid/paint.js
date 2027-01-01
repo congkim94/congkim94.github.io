@@ -13,6 +13,7 @@ const ROOM = 0.95, PAST = 0.5; // m: how high things can be in the shade of othe
 const TILE = 48, ROUGH = [0.07, 0.16, 0.28, 0.42, 0.6, 0.8, 1]; // what mirrors the lamps: px, and how rough it is in each of the pictures of that. One more is for what doesn't mirror
 const BRIGHTEST = 12; // more light than that isn't told apart
 const SMALLEST = 2 ** -24; // the smallest step between near and far for the graphics chip
+const NEARER = -0.008, OVER = -0.03; // m: how much nearer to the camera clothes are drawn than they are, and where that is over another garment
 const SLOW = /swiftshader|llvmpipe|softpipe|software|basic render/i; // what draws when there is no graphics chip
 // The lamps, as seen from in front of a thing: where they are, in times the size of a thing, how wide and high, how strong, and which of the three colors of the picture they are kept in.
 const LAMPS = [
@@ -303,22 +304,23 @@ export function createPaint(canvas, { light, dark, back }) {
 	const draw = ({ many }, [from, all] = [0, many]) => gl.drawElements(gl.TRIANGLES, all, gl.UNSIGNED_SHORT, from * 2);
 	// Clothes, so many m from the camera. What is right under them doesn't poke through, as they are drawn a little nearer than they are, and a little more where that is the garment under them.
 	// And folded cloth may have gone through itself: where its inside is only just in front of its outside, it looks like that, too. In the stencil each garment has two bits: 1 where its outside
-	// can be seen, and 2 where its inside can. mark: the first of them. isAgain: it is the second time, and known already what of it can be seen.
+	// can be seen, and 2 where its inside can, or could but for something hard. mark: the first of them. isAgain: it is the second time, and known already what of it can be seen.
 	function drape({ parts, outside, inside, thick }, away, mark, isAgain) {
 		const { BACK, EQUAL, FRONT, NOTEQUAL } = gl, one = (FAR * NEAR) / (FAR - NEAR) / away ** 2 / SMALLEST, below = mark - 1;
 		gl.enable(gl.CULL_FACE);
 		gl.enable(gl.STENCIL_TEST);
 		gl.enable(gl.POLYGON_OFFSET_FILL);
-		gl.stencilOp(gl.KEEP, gl.KEEP, isAgain ? gl.KEEP : gl.REPLACE);
 		gl.stencilMask(mark * 3);
 		for (const [side, push, when, leaves, mask, within] of [
-			[BACK, -0.008, EQUAL, mark, below, 1], // its outside
-			[BACK, -0.03, NOTEQUAL, mark, below, 1], // over another garment
-			[FRONT, -0.008, EQUAL, mark * 2, mark, 1], // its inside, where there is no outside behind it
-			[FRONT, 0.05, EQUAL, mark * 3, mark, 1], // and where that is far behind it, as in a sleeve
-			[FRONT, -0.008, EQUAL, mark, mark * 3, 0], // and the rest of it
+			[BACK, NEARER, EQUAL, mark, below, 1], // its outside
+			[BACK, OVER, NOTEQUAL, mark, below, 1], // over another garment
+			[FRONT, NEARER, EQUAL, mark * 2, mark | below, 1], // its inside, where there is no outside behind it
+			[FRONT, OVER, EQUAL, 0, mark * 3, 1], // over another garment: that is where there is no mark of it yet
+			[FRONT, 0.05, EQUAL, mark * 3, mark, 1], // and where its outside is far behind it, as in a sleeve
+			[FRONT, NEARER, EQUAL, mark, mark * 3, 0], // and the rest of it
 		]) {
-			if (when === NOTEQUAL && !below) continue;
+			if (push === OVER && !below) continue;
+			gl.stencilOp(gl.KEEP, leaves === mark * 2 && !isAgain ? gl.REPLACE : gl.KEEP, isAgain ? gl.KEEP : gl.REPLACE);
 			use(programs.CLOTH, { uWithin: within, uUnder: side === FRONT ? thick : 0 });
 			gl.cullFace(side);
 			gl.polygonOffset(0, push * one);

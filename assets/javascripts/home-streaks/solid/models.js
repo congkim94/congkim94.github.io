@@ -3,6 +3,7 @@
 import { cross, dot, plus, times, unit } from "./space.js?v=1";
 
 const AT = "/assets/images/streaks/solid-", NEW = 2; // raise it when a file changes
+const FEET = 72; // places all over it, for when it lies on something soft (beds.js)
 const SAME = 0.004; // m. Two sides that are no further apart than that, and face the same way, are one
 
 // What is in a file (models/streaks/files.py): first what it is (head), and then rows of numbers, which are taken one after the other.
@@ -24,9 +25,23 @@ function unpack(file) {
 	const shapes = head.hulls.map((one) => Array.from({ length: one.length / 3 }, (_, k) => one.slice(k * 3, k * 3 + 3))), all = shapes.flat(), ways = Array.from({ length: 36 }, (_, k) => { const z = 1 - (2 * k + 1) / 36, r = Math.sqrt(1 - z * z); return [r * Math.cos(k * 2.399963), r * Math.sin(k * 2.399963), z]; });
 	const outline = [...new Set(ways.map((way) => all.reduce((best, one) => (dot(one, way) > dot(best, way) ? one : best))))];
 	const parts = { [false]: joined(shapes), [true]: null }; // as it is, and the other one of a pair
-	return { ...head, outline, far: Math.max(...all.map((one) => Math.hypot(...one))), parts: (isOther) => (parts[isOther] ||= joined(shapes.map((one) => one.map(([x, y, z]) => [-x, y, z])))), points: new Int16Array(take(head.points, 3).buffer), uv: take(head.points, 2), index: take(head.triangles * 3, 1) };
+	const points = new Int16Array(take(head.points, 3).buffer);
+	return { ...head, outline, feet: spread(points, head.reach / 32767), far: Math.max(...all.map((one) => Math.hypot(...one))), parts: (isOther) => (parts[isOther] ||= joined(shapes.map((one) => one.map(([x, y, z]) => [-x, y, z])))), points, uv: take(head.points, 2), index: take(head.triangles * 3, 1) };
 }
 
+// So many of its points, as far from each other as they can be: each is the one that is the furthest from all before it.
+function spread(points, size) {
+	const jump = Math.max(Math.floor(points.length / 3 / 1500), 1) * 3, some = [], out = new Float32Array(FEET * 3);
+	for (let k = 0; k < points.length; k += jump) some.push([points[k] * size, points[k + 1] * size, points[k + 2] * size]);
+	const least = new Float64Array(some.length).fill(Infinity);
+	for (let n = 0, at = 0; n < FEET; n++) {
+		const [x, y, z] = some[at];
+		out.set([x, y, z], n * 3);
+		at = 0;
+		for (let k = 0; k < some.length; k++) { const one = some[k], far = (one[0] - x) ** 2 + (one[1] - y) ** 2 + (one[2] - z) ** 2; if (far < least[k]) least[k] = far; if (least[k] > least[at]) at = k; }
+	}
+	return out;
+}
 // A thing of several shapes. Where two of them meet there is no way out: such sides come last, after the open ones.
 function joined(shapes) {
 	const all = shapes.map(shape), sides = all.map(({ sides: its }) => Array.from({ length: its.length / 4 }, (_, k) => Array.from(its.slice(k * 4, k * 4 + 4)))), isIn = (k, at) => sides[k].every(([x, y, z, far]) => dot([x, y, z], at) < far);
