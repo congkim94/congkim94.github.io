@@ -31,5 +31,10 @@ export function createPrograms(gl) {
 		if (!one.at) look(one);
 		for (const name in values) one.at[name]?.(values[name]);
 	}
-	return { program, use };
+	// Until the chip has put them together, the page would have to stop and wait for them. This says when they are there, and the page goes on meanwhile.
+	async function ready(some) {
+		const asks = gl.getExtension("KHR_parallel_shader_compile");
+		while (asks && !gl.isContextLost() && some.some(({ made }) => !gl.getProgramParameter(made, asks.COMPLETION_STATUS_KHR))) await new Promise((done) => setTimeout(done, 16));
+	}
+	return { program, use, ready };
 }

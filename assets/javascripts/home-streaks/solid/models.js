@@ -48,12 +48,10 @@ export function shape(points) {
 }
 
 export async function loadModel(name) {
-	const picture = new Image();
-	picture.src = `${AT}${name}.webp?v=${NEW}`;
-	const [file] = await Promise.all([
-		fetch(`${AT}${name}.bin?v=${NEW}`).then((answer) => (answer.ok ? new Response(answer.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : Promise.reject(new Error(name)))),
-		picture.decode(),
+	const get = (kind) => fetch(`${AT}${name}.${kind}?v=${NEW}`).then((answer) => (answer.ok ? answer : Promise.reject(new Error(name))));
+	const [file, picture] = await Promise.all([
+		get("bin").then((answer) => new Response(answer.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()),
+		get("webp").then((answer) => answer.blob()).then((blob) => createImageBitmap(blob)),
 	]);
-	const wide = picture.width / 2, high = picture.height / 2; // four pictures in one
-	return { name, ...unpack(file), dots: [wide, high], looks: await Promise.all([0, 1, 2, 3].map((k) => createImageBitmap(picture, (k % 2) * wide, (k >> 1) * high, wide, high))) };
+	return { name, ...unpack(file), picture }; // four pictures in one
 }

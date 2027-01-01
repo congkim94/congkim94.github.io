@@ -215,8 +215,8 @@ export function createPaint(canvas, { light, dark, back }) {
 	const giveBack = () => gl.getExtension("WEBGL_lose_context")?.loseContext();
 	if (!gl) return null;
 	if (SLOW.test(gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL || gl.RENDERER))) { giveBack(); return null; }
-	const { program, use } = createPrograms(gl), colors = { uLight: rgb(light), uDark: rgb(dark) };
-	let programs = null, square = null, mirror = null, shades = null, frames = [], ground = [], sharpest = null, sees = null, spot = [0, 0, 1, 1], kept = new Map();
+	const { program, use, ready } = createPrograms(gl), colors = { uLight: rgb(light), uDark: rgb(dark) };
+	let programs = null, square = null, mirror = null, shades = null, frames = [], ground = [], sharpest = null, sees = null, spot = [0, 0, 1, 1], kept = new Map(), isReady = false;
 
 	function picture(wide, high, kind = gl.RGBA8, many = 1) {
 		const made = gl.createTexture();
@@ -236,7 +236,8 @@ export function createPaint(canvas, { light, dark, back }) {
 	function look(unit_, kind, one) { gl.activeTexture(gl.TEXTURE0 + unit_); gl.bindTexture(kind, one); }
 	function rectangle() { gl.bindVertexArray(square); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
 
-	function build() {
+	async function build() {
+		isReady = false;
 		programs = Object.fromEntries(Object.entries({ MIRROR, CAST, FLOOR, SOFT, GROUNDED, SPOT, SOLID: THING(false), CLOTH: THING(true) }).map(([name, text]) => [name, program(text)]));
 		sharpest = gl.getExtension("EXT_texture_filter_anisotropic");
 		kept = new Map();
@@ -253,10 +254,14 @@ export function createPaint(canvas, { light, dark, back }) {
 		for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, what, how);
 		frames = FROM.map((_, k) => frame(() => { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, shades, 0, k); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); }));
 		ground = [6, 1].map((many) => { const made = picture(...GROUND, gl.RGBA8, many); return { made, frame: onto(made) }; });
-		mirrors();
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 		gl.clearColor(0, 0, 0, 0);
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+		await ready(Object.values(programs));
+		if (gl.isContextLost()) return;
+		mirrors();
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		isReady = true;
 	}
 	function mirrors() {
 		const high = ROUGH.length + 1;
@@ -272,9 +277,9 @@ export function createPaint(canvas, { light, dark, back }) {
 		});
 		rectangle();
 	}
-	build();
+	const built = build();
 	canvas.addEventListener("webglcontextlost", (event) => event.preventDefault());
-	canvas.addEventListener("webglcontextrestored", () => { build(); back?.(); });
+	canvas.addEventListener("webglcontextrestored", () => build().then(() => isReady && back?.()));
 
 	// The room that light falls into: each of the pictures takes all of it, and no more.
 	function aim({ width, deep, px }, far) {
@@ -356,15 +361,24 @@ export function createPaint(canvas, { light, dark, back }) {
 	const buffer = (kind, data, how = gl.STATIC_DRAW) => { const made = gl.createBuffer(); gl.bindBuffer(kind, made); gl.bufferData(kind, data, how); return made; };
 	const point = (at, size, kind, isPart = false) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, kind, isPart, 0, 0); };
 	// The pictures of what a thing looks like, or the one of its cloth, with smaller ones of them for when it is further away. They are only handed over once, and stay there.
-	function looks({ isCloth, name, sides, dots }) {
+	// Those of a thing are four in one, side by side. They are cut apart here, as Firefox can't do that right when it hands them over.
+	function looks({ isCloth, name, picture: one }) {
 		if (kept.has(name)) return kept.get(name);
 		const made = gl.createTexture(), kind = isCloth ? gl.TEXTURE_2D : gl.TEXTURE_2D_ARRAY;
 		kept.set(name, made);
 		look(0, kind, made);
 		if (!isCloth) {
-			gl.texStorage3D(kind, Math.log2(Math.max(...dots)) + 1, gl.RGBA8, ...dots, sides.length);
-			sides.forEach((one, k) => gl.texSubImage3D(kind, 0, 0, 0, k, ...dots, 1, gl.RGBA, gl.UNSIGNED_BYTE, one));
-		} else gl.texImage2D(kind, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sides[0]);
+			const wide = one.width / 2, high = one.height / 2, whole = gl.createTexture();
+			gl.texStorage3D(kind, Math.log2(Math.max(wide, high)) + 1, gl.RGBA8, wide, high, 4);
+			look(7, gl.TEXTURE_2D, whole);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, one);
+			const from = onto(whole);
+			look(0, kind, made);
+			for (let k = 0; k < 4; k++) gl.copyTexSubImage3D(kind, 0, 0, 0, k, (k % 2) * wide, (k >> 1) * high, wide, high);
+			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+			gl.deleteFramebuffer(from);
+			gl.deleteTexture(whole);
+		} else gl.texImage2D(kind, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, one);
 		gl.generateMipmap(kind);
 		gl.texParameteri(kind, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
 		for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(kind, side, gl.CLAMP_TO_EDGE);
@@ -405,7 +419,9 @@ export function createPaint(canvas, { light, dark, back }) {
 	return {
 		aim, forget, looks,
 		gl, // for the tests
-		isLost: () => gl.isContextLost(),
+		load: () => built,
+		isReady: () => isReady && !gl.isContextLost(),
+		finish() { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }, // waits until all of it is drawn
 		// view: see view.js. some: all there is, from the one that is furthest away to the nearest. Each has its net, where it is (place, and turn, how it is turned),
 		// how much of it can be seen (much), how many came before it (came, for clothes), and how it is lit (gives, and lit, far and door as in stage.js). hasMoved: if not, the shadows are as they were.
 		// spots: light on the floor, each as where it is, how large, its color, how much, and how soon it gets less. glow: where a tear is, and how much light comes out of it

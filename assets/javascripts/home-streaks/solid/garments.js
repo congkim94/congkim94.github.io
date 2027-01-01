@@ -26,7 +26,7 @@ export function createGarments() {
 	function make(name) {
 		const { data, held, hangs, lies } = all[name], { points, corners, of, index } = data, size = points * 3;
 		const at = new Float64Array(size), fast = new Float64Array(size), goes = new Float64Array(size), speed = new Float64Array(size), before = new Float64Array(size), weave = createWeave(held, at, fast);
-		const net = { isCloth: true, name, points: new Float32Array(corners * 3), outs: new Float32Array(corners * 3), uv: data.uv, index, sides: [data.picture.image], tone: data.tone, inside: data.inside, rough: LIKE[name].rough, light: LIKE[name].light, parts: null, isNew: false };
+		const net = { isCloth: true, name, points: new Float32Array(corners * 3), outs: new Float32Array(corners * 3), uv: data.uv, index, picture: data.picture.image, tone: data.tone, inside: data.inside, rough: LIKE[name].rough, light: LIKE[name].light, parts: null, isNew: false };
 		let which = 0, time = 0, c = 1, s = 0, isLive = false, rests = false, grip = null, since = SOON, every = 2, waited = 0, heights = null, last = new Map(); // and where the hard things near it were the last time
 		const low = [0, 0, 0], high = [0, 0, 0];
 
@@ -195,7 +195,7 @@ export function createGarments() {
 		make,
 		isCloth: (name) => NAMES.includes(name),
 		has: (name) => Boolean(all[name]),
-		looks: (name) => ({ isCloth: true, name, sides: [all[name].data.picture.image] }),
+		looks: (name) => ({ isCloth: true, name, picture: all[name].data.picture.image }),
 		async load(name) {
 			const data = await loadFabric(name);
 			if (!Object.keys(all).length) for (const _ of practice()) await new Promise((done) => setTimeout(done, 30));

@@ -26,11 +26,13 @@ const PLAY = 0.42, BESIDE = 0.05; // how far back the cat plays (0 at the front,
 const PUSHES = 0.05, MANY = 1; // m/s. What is slower than that doesn't move clothes that lie there. And how many clothes can move at the same time without less work on each
 const SETTLES = 0.25; // seconds that all have to lie still, before one that lies too high has to go
 const LONGEST = 0.15; // seconds between two pictures. When it takes longer than that they get slower
-const DOTS = 2, MOST = 3.2e6, FEWER = 0.8, SLOW = 1 / 38; // dots to a px, and in all. How many of them are left when the pictures take longer than that, seconds
+const DOTS = 2, MOST = 3.2e6, LEAST = 0.8, FEWER = 0.8, SLOW = 1 / 38; // dots to a px, and in all, and how many there are to a px at least. How many of them are left when the pictures take longer than that, seconds
+const ENOUGH = 28, TRIES = 5; // ms. When one picture takes longer than that each time, this computer can't do it
 const REACH = 9; // px around a thing that still count as on it, for a finger
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high), smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); }, some = (low, high) => low + (high - low) * Math.random();
 const WARM = [1, 0.98, 0.95], list = ({ x, y, z }) => [x, y, z];
+const SEEN = { much: 1, shade: 1, gives: [1, 1], lit: 0, far: 0, away: 3, came: 0, place: null, turn: null }, DOOR = edge({ n: [0, 1], at: [0, 0], rim: () => [[-1, 0], [1, 0]] }); // what paint.js wants to know of each
 
 // The same as for createThings() in things.js. null when this computer can't do it.
 export function createSolids({ panel, after: before, ledge, under, light, dark, glow, motionOk, signal }) {
@@ -40,34 +42,48 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	if (!paint) return null;
 	before.after(canvas);
 	const floor = createFloor(), models = {}, garments = createGarments();
-	let loads = null, engine = null, view = null, room = null, walls = [], corner = null, things = [], row = THINGS.map((_, k) => k), hand = null, raf = 0, last = 0, left = 0, lamp = 0, waits = 0, plays = false, hasMoved = true, came = 0, sharp = 1, late = 0, isSharp = false, beats = 0;
+	let loads = null, engine = null, view = null, room = null, walls = [], corner = null, things = [], row = THINGS.map((_, k) => k), hand = null, raf = 0, last = 0, left = 0, lamp = 0, waits = 0, plays = false, hasMoved = true, came = 0, sharp = 1, dots = 0, late = 0, isSharp = false, beats = 0;
 
 	// --- What is there to fall. The ball comes first, and the rest one after the other, so that the page stays quick.
 	async function get(name) {
 		if (garments.isCloth(name)) { if (!garments.has(name)) await garments.load(name); return paint.looks(garments.looks(name)); }
-		const { looks, dots, points, uv, index, through, ...model } = await loadModel(name);
+		const { picture, points, uv, index, through, ...model } = await loadModel(name);
 		if (signal?.aborted) return;
-		paint.looks({ name, sides: looks, dots });
-		for (const one of looks) one.close(); // the graphics chip has them now
+		paint.looks({ name, picture });
+		picture.close(); // the graphics chip has it now
 		models[name] = { model, net: { name, points, uv, index, through, parts: null } };
 	}
 	// The graphics were away for a while, and have forgotten all of it.
 	async function again() {
 		for (const { net } of Object.values(models)) net.parts = null;
 		for (const { garment } of things) if (garment) garment.net.parts = null;
-		for (const name of has()) { await get(name).catch(() => {}); if (models[name]) for (const thing of things) if (thing.name === name) thing.model = models[name].model; redraw(); }
+		const seen = things.map(({ name }) => name);
+		for (const name of new Set([...seen, ...has()])) { // first what is there
+			await get(name).catch(() => {});
+			for (const thing of things) if (thing.name === name && models[name]) thing.model = models[name].model;
+			if (seen.includes(name)) redraw();
+		}
 	}
 	const has = () => [...Object.keys(models), ...THINGS.map(([name]) => name).filter(garments.has)];
-	const load = () => (loads ||= Promise.all([loadEngine(), get("ball")]).then(() => {
+	// It fails when this computer can't do it.
+	const load = () => (loads ||= Promise.all([loadEngine(), get("ball"), paint.load()]).then(() => {
 		if (signal?.aborted) return;
 		engine = createEngine();
 		measure();
+		if (view && !isQuick()) throw new Error("too slow");
 		rest();
 	}));
 	async function rest() {
+		let isFirst = true;
 		for (const name of new Set(THINGS.map(([one]) => one))) {
 			if (signal?.aborted) return;
-			if (!has().includes(name)) await get(name).catch(() => {}); // without one of them it goes on just the same
+			if (has().includes(name)) continue;
+			await get(name).catch(() => {}); // without one of them it goes on just the same
+			if (signal?.aborted || !isFirst || !view || !garments.has(name)) continue;
+			isFirst = false;
+			const { net } = garments.make(name);
+			rehearse([{ ...SEEN, net }]);
+			paint.forget(net);
 		}
 	}
 
@@ -75,7 +91,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		const { clientWidth: width, clientHeight: height } = panel;
 		if (!width || !height) return;
 		const foot = panel.getBoundingClientRect(), inPanel = (element) => { const { left: x, top, right, bottom } = element.getBoundingClientRect(); return { left: x - foot.left, top: top - foot.top, right: right - foot.left, bottom: bottom - foot.top }; };
-		size();
+		dots = 0;
 		const year = inPanel(ledge), box = { left: year.left - 9, right: width + 200, top: year.top - 9 }, scale = Math.max(Math.min(1, width / (WIDE * CM)), SMALLEST), was = view;
 		floor.measure({ width, height, scale, year: box });
 		view = createView({ width, height, px: 100 * CM * scale }, floor);
@@ -96,9 +112,32 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		wake();
 		redraw();
 	}
-	function size() {
-		const { clientWidth: width, clientHeight: height } = panel, dots = Math.min(window.devicePixelRatio || 1, DOTS, Math.sqrt(MOST / (width * height))) * sharp;
+	// A computer that can't keep up gets fewer dots as long as something moves. What lies still has all of them.
+	function fit(part = raf ? sharp : 1) {
+		const { clientWidth: width, clientHeight: height } = panel, all = Math.min(window.devicePixelRatio || 1, DOTS, Math.sqrt(MOST / (width * height))), wants = Math.max(all * part, Math.min(LEAST, all));
+		if (wants === dots) return;
+		dots = wants;
 		cover(canvas, panel, dots);
+	}
+
+	// Draws something that isn't there, and then again what is, so that nobody sees it. So the chip has done all of it before when it counts. Gives how long it took at best, ms.
+	function rehearse(some, times = 1) {
+		let least = Infinity;
+		for (let k = 0; k < times && least > ENOUGH; k++) {
+			const began = performance.now();
+			for (const door of [null, DOOR]) paint.draw({ view, some: some.map((one) => ({ ...one, door })), hasMoved: !door, spots: [], glow: [0, 0, 0, 0] });
+			paint.finish();
+			least = Math.min(least, performance.now() - began);
+		}
+		hasMoved = true;
+		draw();
+		return least;
+	}
+	// Can this computer draw a heap in time? It tries that with a large ball for each thing, in as few dots as it can get.
+	function isQuick() {
+		const { model, net } = models.ball, turn = axes([0, 0, 0, 1]), some = THINGS.map((_, k) => ({ ...SEEN, net, turn, place: [...turn.map((one) => one * model.reach * 3), ((k % 5) - 2) * 0.2, 0.1, -0.3 - Math.floor(k / 5) * 0.2] }));
+		fit(0);
+		return rehearse(some, TRIES) < ENOUGH;
 	}
 
 	// --- Where things are.
@@ -231,7 +270,8 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 
 	// part: how much of the next step is over already
 	function draw(part = 1) {
-		if (paint.isLost() || !view) return;
+		if (!paint.isReady() || !view) return;
+		fit();
 		const { width } = view, shine = shines(), spots = [[width / 2, floor.line(0.45), width * 0.78, floor.rise() * 1.15, WARM, 0.075 * lamp, 2.2]];
 		if (shine.much > 0) { // the light that falls on the floor out of a tear: from how high up, the wider and the weaker
 			const at = floor.line(0.5), high = Math.max(at - shine.y, 0), far = 90 + high * 0.66;
@@ -258,11 +298,10 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		last = now;
 		for (; left >= STEP; left -= STEP) { step(); lamp = clamp(lamp + ((things.length ? 1 : -1) * STEP) / 0.8, 0, 1); hasMoved = true; }
 		draw(left / STEP);
-		// A computer that can't keep up gets fewer dots.
 		late = passed > SLOW ? late + passed : Math.max(late - passed * 0.7, 0);
-		if (late > 1 && sharp > 0.5 && !isSharp) { sharp *= FEWER; late = 0; size(); redraw(); }
+		if (late > 1 && dots > LEAST && !isSharp) { sharp *= FEWER; late = 0; }
 		raf = isStill() ? 0 : requestAnimationFrame(tick);
-		if (!raf) { hasMoved = true; draw(); }
+		if (!raf) { sharp = Math.min(sharp / FEWER, 1); hasMoved = true; draw(); } // the next time it tries a few more
 	}
 	function wake() {
 		if (!engine || !view || (!things.length && !shines().much)) return;
@@ -370,7 +409,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		fall(at, way) { return this.drop((wide, middle, isOther) => ({ at, n: [0, isOther ? -1 : 1], along: [1, 0], rim: () => [[at[0] - wide, at[1]], [at[0] + wide, at[1]]], opens() {} }), way); }, // out of nowhere
 		next(name) { const which = THINGS.findIndex(([one], k) => one === name && row.includes(k)); row = [which, ...row.filter((one) => one !== which)]; },
 		has,
-		keepSharp() { isSharp = true; sharp = 1; size(); redraw(); }, // however slow it is
+		keepSharp() { isSharp = true; sharp = 1; redraw(); }, // however slow it is
 		pass(seconds, isSeen = true) { cancelAnimationFrame(raf); raf = 0; lamp = things.length ? 1 : 0; let gone = 0; for (; gone < seconds && !isStill(); gone += STEP) step(); if (isSeen) redraw(); return gone; },
 		look: () => ({ room, view, resting: !raf, sharp, things: things.map((thing) => { const all = reaches(thing).map((one) => view.sees(one)), ends = (k, which) => which(...all.map((one) => one[k])); return { which: thing.which, name: thing.name, at: thing.at, turn: thing.turn, speed: thing.body ? Object.values(thing.body.linvel()) : thing.speed, rests: rests(thing), isComing: Boolean(thing.door), leaving: thing.leaving, left: ends(0, Math.min), right: ends(0, Math.max), top: ends(1, Math.min), bottom: ends(1, Math.max), low: Math.min(...reaches(thing).map((one) => one[1])) }; }) }),
 	};
