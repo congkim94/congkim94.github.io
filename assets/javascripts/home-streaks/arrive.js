@@ -1,7 +1,7 @@
 // How a thing comes out of a tear, and gets to a free place on the floor. From the other side of the tear down to the floor it falls
 // freely, as whatever steers it on its way can be seen: it looks as if something pulled at it. So all of that is found out
 // before it comes: where there is room for it, how it has to be turned to get through, and how fast it has to be to come down there.
-import { closest, nearest, chance } from "./lies.js?v=7";
+import { closest, nearest, chance } from "./lies.js?v=8";
 import { SLOWS, pass, turned } from "./through.js?v=6";
 
 export const SLIMMEST = 12; // px. A tear has to be longer than twice that, or nothing gets through

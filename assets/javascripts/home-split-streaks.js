@@ -1,8 +1,8 @@
 // Rift: the panel is plain, until someone presses it and tears it open. In the colors of the page's theme (_themes.scss).
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done, and
-// the cat comes to play with what falls out of that.
+// the cat comes to play with what falls out of that. Later she comes when nothing has fallen for a while, and plays among all that lies there.
 import { mountStreaks, parts } from "./home-streaks/scene.js?v=18";
-import { createCat } from "./home-streaks/cat.js?v=17";
+import { createCat } from "./home-streaks/cat.js?v=18";
 
 // The things are solid: they lean on each other, and lie on top of each other. That is a lot to load and to work out, so a computer or a phone that
 // can't do it has pictures of them instead. Both do the same for the panel. Some phones are known to be too small for it, or should load or move as little
@@ -12,12 +12,14 @@ async function makeThings(how) {
 	if (document.documentElement.dataset.things !== "pictures") {
 		let solids = null;
 		try {
-			solids = (await import("./home-streaks/solid/solids.js?v=9")).createSolids({ ...how, isPhone });
+			solids = (await import("./home-streaks/solid/solids.js?v=10")).createSolids({ ...how, isPhone });
 			if (solids) { await solids.load(); return solids; }
 		} catch { solids?.end(); }
 	}
-	return (await import("./home-streaks/things.js?v=34")).createThings(how);
+	return (await import("./home-streaks/things.js?v=35")).createThings(how);
 }
+
+const SOON = 800, LATER = 5000; // ms after the ball of the hint until the cat comes, and after the last thing that fell
 
 // signal: ends it, when another experience takes its place (experiences.js).
 export function enter({ panel, canvas, signal }) {
@@ -33,18 +35,29 @@ export function enter({ panel, canvas, signal }) {
 	if (!streaks) return;
 
 	panel.classList.add("is-lit");
-	let things = null, cat = null; // until they are there it can be torn, and nothing falls out
+	const motionOk = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+	let things = null, cat = null, calling = 0; // until they are there it can be torn, and nothing falls out
 	const loaded = makeThings({
 		panel, after: canvas, under: words, ledge: panel.querySelector(".home-split__year"),
 		light: colors[parts.indexOf("white")], dark: colors[parts.indexOf("room")], glow: () => streaks.glow(),
-		motionOk: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, signal,
+		motionOk, signal,
 	}).then((made) => {
 		if (signal?.aborted) return;
 		things = made;
-		cat = createCat({ panel, before: things.canvas, things, signal });
+		cat = createCat({ panel, things, signal });
 		Object.assign(window, { __streaks: streaks, __things: things, __cat: cat });
 		return things.load();
 	});
+
+	// The cat runs away from what falls, and comes back when nothing more does.
+	const startle = (at) => {
+		cat.flee(at);
+		clearTimeout(calling);
+		if (!motionOk) return;
+		cat.load().catch(() => {}); // without her it goes on just the same
+		calling = setTimeout(() => cat.come(), LATER);
+	};
+	signal?.addEventListener("abort", () => clearTimeout(calling));
 
 	// One for every so many px that are torn.
 	const FIRST = 58, EVERY = 96;
@@ -57,8 +70,8 @@ export function enter({ panel, canvas, signal }) {
 		torn += Math.hypot(at[0] - before[0], at[1] - before[1]);
 		if (torn >= EVERY && things?.drop(streaks.door, way)) {
 			torn = Math.min(torn - EVERY, EVERY - 1); // no more than one at a time
-			if (drawing) cat.come();
-			else cat.flee(at);
+			if (drawing) cat.come(SOON);
+			else startle(at);
 		}
 		before = at;
 		streaks.drag(at);
@@ -72,7 +85,7 @@ export function enter({ panel, canvas, signal }) {
 	// The hint: a small tear is drawn in the empty part of the panel, a little uphill, and closes again. It waits
 	// until the page holds still and that part can be seen. Someone who presses first doesn't need it.
 	const LONG = 112, DRAWN = 0.95, WAIT = 700; // px, seconds and ms
-	let known = window.matchMedia("(prefers-reduced-motion: reduce)").matches, waiting = 0, drawing = 0;
+	let known = !motionOk, waiting = 0, drawing = 0;
 	const hintSoon = () => { if (!known) waiting = setTimeout(() => loaded.then(() => { if (waiting) hint(); }), WAIT); };
 	const stopHint = () => {
 		clearTimeout(waiting);
@@ -89,7 +102,7 @@ export function enter({ panel, canvas, signal }) {
 		if (document.hidden || !seen || !document.body.classList.contains("is-landed")) return hintSoon();
 		const at = (t) => [from[0] + LONG * t, from[1] - 26 * t - 13 * Math.sin(t * Math.PI)];
 		let gone = 0, last = performance.now();
-		cat.load().catch(() => {}); // without her it goes on just the same
+		cat.load().catch(() => {});
 		tear(at(0));
 		const draw = (now) => {
 			gone += Math.min(Math.max(now - last, 0) / 1000, 0.1);
@@ -110,20 +123,21 @@ export function enter({ panel, canvas, signal }) {
 	hintSoon();
 
 	// A press on a thing takes it, and then it can be carried and thrown. Anywhere else the surface tears.
-	let pulling = false, carrying = false;
+	let pulling = false, carrying = false, held = null; // held: where the hand was last
 	const cursor = (name) => { panel.classList.toggle("is-carrying", name === "carrying"); panel.classList.toggle("is-over", name === "over"); };
 	const press = (event, isFinger = false) => {
 		stopHint();
 		pulling = true;
-		carrying = Boolean(things?.take(place(event), isFinger));
+		held = place(event);
+		carrying = Boolean(things?.take(held, isFinger));
 		if (carrying) { cursor("carrying"); cat.wake(); }
-		else tear(place(event));
+		else tear(held);
 	};
-	const pull = (event) => (carrying ? things.carry(place(event)) : tearOn(place(event)));
+	const pull = (event) => { held = place(event); if (carrying) things.carry(held); else tearOn(held); };
 	const release = (stays) => {
 		if (!pulling) return;
 		if (carrying) {
-			things.letGo();
+			if (things.letGo() && cat.isUnder(held)) startle(held);
 			cursor("");
 			pulling = carrying = false;
 			return hintSoon();

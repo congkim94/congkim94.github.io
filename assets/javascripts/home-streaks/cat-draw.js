@@ -143,8 +143,8 @@ void main() {
 	color = vec4(vec3(0.86, 0.84, 0.82) * a, a);
 }`;
 const SHADE = `#version 300 es
-layout(location = 0) in vec2 aAt; uniform mat4 uView; uniform vec4 uSpot; out vec2 vAt;
-void main() { vAt = aAt; gl_Position = uView * vec4(uSpot.x + aAt.x * uSpot.z, 0.012, uSpot.y + aAt.y * uSpot.w, 1.0); }`;
+layout(location = 0) in vec2 aAt; uniform mat4 uView; uniform vec4 uSpot; uniform float uHigh; out vec2 vAt;
+void main() { vAt = aAt; gl_Position = uView * vec4(uSpot.x + aAt.x * uSpot.z, uHigh + 0.012, uSpot.y + aAt.y * uSpot.w, 1.0); }`;
 const DARK = `#version 300 es
 precision highp float;
 in vec2 vAt; uniform float uDark; out vec4 color;
@@ -242,21 +242,21 @@ export function createDrawing({ canvas, file, coat, width, height, below, down }
 	picture(1, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, spots), true);
 
 	const view = new Float32Array(16), headAt = new Float32Array(12);
-	// She is seen from the side, from above, and from not too far, so that what is near is larger.
-	function look(x) {
-		const far = 26, c = Math.cos(down), s = Math.sin(down), w = 2 / width, h = 2 / height, mid = height / 2 - below;
-		// (x - its middle, y, z) -> turned by `down` -> projected
-		const row = (a, b, d, e) => [a, b, d, e], X = row(w, 0, 0, -x * w), Y = row(0, h * c, -h * s, -mid * h), Z = row(0, s, c, 0), W = row(0, -s / far, -c / far, 1);
-		const D = [-Z[0] / 9, -Z[1] / 9, -Z[2] / 9, 0];
+	// She is seen from the side, from above, and from not too far, so that what is near is larger. x and z: where she is, and big: how large she is there.
+	function look(x, z, big) {
+		const far = 26, c = Math.cos(down), s = Math.sin(down), w = (2 * big) / width, h = (2 * big) / height, mid = 1 - (2 * below) / height;
+		// (x and z - its middle, y) -> turned by `down` -> projected
+		const row = (a, b, d, e) => [a, b, d, e], X = row(w, 0, 0, -x * w), Y = row(0, h * c, -h * s, h * s * z - mid), Z = row(0, s, c, -c * z), W = row(0, -s / far, -c / far, 1 + (c * z) / far);
+		const D = Z.map((one) => -one / 9);
 		for (let k = 0; k < 4; k++) { view[k * 4] = X[k]; view[k * 4 + 1] = Y[k]; view[k * 4 + 2] = D[k]; view[k * 4 + 3] = W[k]; }
 	}
 
 	return {
 		bones, gl, ready,
 		resize(dots) { canvas.width = Math.round(width * dots); canvas.height = Math.round(height * dots); },
-		// x: what is in the middle. more: how her fur, her eyes and her lids are, and where her paws stand.
-		draw(matrices, { x, fur: up = 0, pupil = 0.4, lids = 0, gaze: [turn, lift] = [0, 0], feet = [], dark = 1 }) {
-			look(x);
+		// x and z: what is in the middle, and big: how large that is. more: how her fur, her eyes and her lids are, and where her paws stand.
+		draw(matrices, { x, z = 0, big = 1, fur: up = 0, pupil = 0.4, lids = 0, gaze: [turn, lift] = [0, 0], feet = [], dark = 1 }) {
+			look(x, z, big);
 			gl.viewport(0, 0, canvas.width, canvas.height);
 			gl.clearColor(0, 0, 0, 0);
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -265,7 +265,7 @@ export function createDrawing({ canvas, file, coat, width, height, below, down }
 			// her shadow on the floor
 			gl.disable(gl.DEPTH_TEST);
 			gl.useProgram(shades.made); gl.bindVertexArray(square); gl.uniformMatrix4fv(shades.at.uView, false, view);
-			for (const [px, pz, w, d, much] of feet) { gl.uniform4f(shades.at.uSpot, px, pz, w, d); gl.uniform1f(shades.at.uDark, much * dark); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+			for (const [px, pz, w, d, much, high = 0] of feet) { gl.uniform4f(shades.at.uSpot, px, pz, w, d); gl.uniform1f(shades.at.uHigh, high); gl.uniform1f(shades.at.uDark, much * dark); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
 			gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
 
 			headAt.set(matrices.subarray(HEAD * 12, HEAD * 12 + 12));
@@ -280,7 +280,7 @@ export function createDrawing({ canvas, file, coat, width, height, below, down }
 
 			gl.useProgram(whiskers.made); gl.bindVertexArray(thin);
 			gl.uniformMatrix4fv(whiskers.at.uView, false, view); gl.uniform4fv(whiskers.at.uHead, headAt);
-			gl.uniform2f(whiskers.at.uSize, canvas.width, canvas.height); gl.uniform1f(whiskers.at.uDots, canvas.width / width);
+			gl.uniform2f(whiskers.at.uSize, canvas.width, canvas.height); gl.uniform1f(whiskers.at.uDots, (canvas.width / width) * big);
 			gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, hairs.length / 8); gl.depthMask(true);
 		},
 		// Is her face there, in what was just drawn? Only her skin covers all of that, so this tells if a phone can draw her.

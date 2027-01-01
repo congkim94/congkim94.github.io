@@ -1,10 +1,10 @@
 // The clothes in the room of the solid things. In a tear each is as it hangs, and turns over. Once it is out it is live cloth (weave.js): it falls, and is steered a little in the air, so that it comes to lie the way
 // that somebody would lay it down. Where something is in its way it bends over that. What is seen of it: dress.js.
 // In meters and seconds (view.js).
-import { MADE } from "../made.js?v=1";
+import { MADE } from "../made.js?v=2";
 import { gathers } from "../through.js?v=6";
 import { createBed, layers, topsOf } from "./beds.js?v=2";
-import { createDress, loadDress } from "./dress.js?v=5";
+import { createDress, loadDress } from "./dress.js?v=6";
 import { STEP } from "./engine.js?v=4";
 import { about, after, axes, plus } from "./space.js?v=1";
 import { AHEAD, RIGHT, UP } from "./view.js?v=2";
@@ -140,8 +140,8 @@ export function createGarments({ isFine = true } = {}) {
 			wakes(isLoose = false) { if (!rests && !(isLoose && props)) return; rests = false; isLive = true; last.clear(); if (isLoose) props = null; weave.wake(lies[which], isLoose); },
 			// Does one of these things touch it, or push into it?
 			feels: (solids, isIn = false) => rests && meets(around(solids).filter(hasMoved), isIn),
-			// Does one of these things hold it up, or did until now? isGone: only when it is somewhere else than it was then
-			liesOn: (solids, isGone = false) => Boolean(props) && solids.some(({ came, at: here }) => props.has(came) && (!isGone || Math.hypot(...plus(here, props.get(came), -1)) > GONE)),
+			// Is one of these things, which held it up, somewhere else than it was then?
+			hasLost: (solids) => Boolean(props) && solids.some(({ came, at: here }) => props.has(came) && Math.hypot(...plus(here, props.get(came), -1)) > GONE),
 			// Is it away from all of it, and not under it?
 			isFree(solid) { const [one] = around([solid]); return !one || (!meets([one]) && self.highAt(one.at[0], one.at[2]) < one.at[1]); },
 

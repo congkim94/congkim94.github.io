@@ -20,6 +20,9 @@ and where it is in the code.
 | It lands on its front paws, which give way, and its hind paws land behind them. | `alight()` |
 | To reach for something it lifts its paw with the elbow, and strikes from the shoulder. The wrist opens at the end [8]. | `tap()` |
 | When something frightens it, its back goes round, and the fur on its back and its tail stands up. Then it runs. | `fright()` |
+| Before it lies down on something soft it kneads that with its front paws, one after the other. When it gets up again it stretches: its front paws far ahead, its chest low and its hips up. | `knead()`, `lie()`, `stretch()` |
+| What is soft, and could hide something, it jumps on, and digs in it. What is new it smells at first. | `dig()`, `sniff()` |
+| It walks over what is low. A paw goes up high enough for what is on its way before it gets there, its hips and its chest rise with the paws below them, and it goes slower. Around the rest it finds a way. | `clears()`, `rise()`, `climbs()`, `cat-ways.js` |
 
 The walk, the trot and the gallop were laid next to Muybridge's pictures of a cat from 1887 [2], one by one.
 

@@ -1,59 +1,114 @@
-// The cat on the page. When the hint has let the ball out, she runs in from the edge of the panel and plays with it, and
-// as soon as something else falls out of a tear she takes fright and runs off. What she does is in cat-mind.js, how she
-// moves in cat-body.js, and how she looks in cat-draw.js. She is drawn live, as often as the screen can show it.
-import { createBody } from "./cat-body.js?v=4";
-import { createMind } from "./cat-mind.js?v=5";
-import { createDrawing } from "./cat-draw.js?v=6";
+// The cat on the page. When the hint has let the ball out, she runs in from the edge of the panel and plays with it. As soon as something else falls out of a tear she takes fright and runs
+// off. When nothing has fallen for a while she comes back, and plays among the things that lie there. What she does is in cat-mind.js, where she can go in cat-ways.js, how she moves in
+// cat-body.js, and how she looks in cat-draw.js. She is drawn live, as often as the screen can show it.
+import { createBody } from "./cat-body.js?v=5";
+import { createMind } from "./cat-mind.js?v=6";
+import { createDrawing } from "./cat-draw.js?v=7";
+import { createFront } from "./cat-front.js?v=1";
+import { createWays } from "./cat-ways.js?v=1";
 import { CM } from "./floor.js?v=7";
 
 const BODY = "/assets/images/streaks/cat.bin?v=6", COAT = "/assets/images/streaks/cat-coat.webp?v=3";
 const WIDE = 9, HIGH = 7.6, UNDER = 1.8; // what her canvas shows, dm, and how much of that is below her feet, as she comes nearer when she turns around. It goes where she goes
 const DOWN = 0.5; // how far from above she is seen, radians, as the floor is (floor.js)
-const COMES = 800; // ms after the ball
 const STEP = 1 / 110; // seconds. Between two pictures she is worked out in steps no longer than this
-const between = (low, high) => low + Math.random() * (high - low), clamp = (x, low, high) => Math.min(Math.max(x, low), high);
+const BESIDE = 0.5, MOVED = 0.12; // dm: how much nearer a ball is than she is, and how far she has to get nearer or further back before it is looked at again what is in front of her
+const PAWS = 0.5, KNEES = 0.45, REACHES = [2.5, 1.7]; // dm: how far her paws are to the side of her middle, how much further her knees are when she sits, and how far she reaches to the front and to the back
+const AGAIN = 500, LEAVES = 4.5; // ms: how often it is looked at how things lie, when they move. And dm outside of the panel where she can't be seen any more
+const NEAR = 4; // dm from her middle: what falls there falls on her
+const SINKS = 0.25; // dm: when the ground that she lies on is that much higher or lower, someone has moved it
+const between = (low, high) => low + Math.random() * (high - low), clamp = (x, low, high) => Math.min(Math.max(x, low), high), wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-// things: what lies in the panel (things.js), and with it the ball.
-export function createCat({ panel, before, things, signal }) {
-	let files = null, drawing = null, cat = null, mind = null, box = null, canvas = null, raf = 0, timer = 0, last = 0, isGone = false, isSeen = true;
+// things: what lies in the panel (things.js, or solid/solids.js), and with it her toys.
+export function createCat({ panel, things, signal }) {
+	let files = null, drawing = null, cat = null, mind = null, ways = null, raf = 0, timer = 0, last = 0, isSeen = true, isLost = false, calls = 0; // isLost: the graphics are away
+	let lane = 0, idea = null, cut = null, stirs = -1, asked = 0, lay = null, ends = [-Infinity, Infinity]; // the line she plays on: how far to the front, dm. What she is up to. Where things were cut in two for her last, and how often they had moved until they were looked at last, and when. And how high the ground was when she lay down, and how far she can go on her line
+	const box = Object.assign(document.createElement("div"), { className: "home-split__cat", hidden: true }), canvas = document.createElement("canvas");
+	box.setAttribute("aria-hidden", "true");
+	box.append(canvas);
+	const front = createFront(box);
+	things.canvas.after(box);
 
-	const unit = () => 10 * CM * things.room().scale * things.floor().near; // px that a decimeter of her is, next to the other things
-	// The panel as she knows it: in decimeters, from the floor up. She stays at the same distance, behind the year.
+	const unit = (z = lane) => 10 * CM * things.room().scale * things.floor(z).near; // px that a decimeter of her is there, next to the other things
+	// The panel as she knows it, in decimeters: x from its middle and y from the floor up. On her line z is 0.
 	const world = {
-		get width() { return things.room().width / unit(); },
-		get right() { return this.width; },
-		ball() {
-			const ball = things.ball(), u = unit();
-			return ball && { x: ball.x / u, y: ball.high / u, vx: ball.vx / u, vy: -ball.vy / u, held: ball.held, rests: ball.rests };
+		get left() { return -world.right; },
+		get right() { return things.room().width / unit() / 2; },
+		get front() { return -lane; },
+		get ends() { const [left, right] = ends; return [Math.max(left, world.left), Math.min(right, world.right)]; },
+		isHeap: things.isHeap,
+		ideas: () => {
+			survey();
+			const from = cat && !box.hidden ? { x: cat.body.x, z: lane + cat.body.z } : null, toys = things.toys().map((one) => ({ ...one, z: one.z - BESIDE }));
+			return ways.ideas({ from, toys });
 		},
-		tap: (vx, vy) => things.tap(vx * unit(), -vy * unit()),
-		hold: () => things.tap(0, 0),
+		choose(one) {
+			idea = one;
+			things.play(one.which ?? null);
+			if (cat) cat.shift(lane - one.z);
+			lane = one.z;
+			ends = ways.ends(one.x, lane);
+			lay = null;
+		},
+		aside: (x) => (idea?.way ? idea.way.at(x) - lane : 0),
+		// A ball is where it is, and the rest is a place on the floor.
+		toy() {
+			if (!idea) return null;
+			if (idea.which === undefined) return { x: idea.x, y: 0.1, vx: 0, vy: 0, held: false, rests: true, isPlace: true, isSoft: idea.kind === "cloth" };
+			const toy = things.toy();
+			return toy && { ...toy, y: toy.y - ground(toy.x, toy.z - lane), isPlace: !idea.isBall };
+		},
+		tap(vx, vy) { if (idea?.which !== undefined) things.tap(vx, vy); }, // the clothes stay as neat as they lie there
+		hold() { if (idea?.isBall) things.tap(0, 0); },
+		// Is what she lies on gone, or has something been pushed under it?
+		hasMoved() { const high = ground(cat.body.x, cat.body.z); lay ??= high; return Math.abs(high - lay) > SINKS; },
 	};
+	const ground = (x, z) => (ways ? ways.ground(x, lane + z) : 0);
+	function survey() {
+		const { left, top } = things.year(), { width } = things.room(), map = things.survey();
+		[stirs, asked] = [things.stirs(), performance.now()];
+		// She keeps away from where the year is.
+		ways = createWays({ ...map, half: (z) => width / 2 / unit(z), isTaken: (x, z) => things.floor(z).y > top && width / 2 + (x + WIDE / 3) * unit(z) > left });
+	}
+
+	// The upright plane along her near side: where that is at her middle, and how much nearer it is for each dm to the right. What is in front of it covers her.
+	function side() {
+		const { yaw, x, z, spread } = cat.body, s = Math.sin(yaw.x), c = Math.cos(yaw.x), leans = Math.abs(c) < 0.02 ? 0 : clamp(s / c, -1, 1) * Math.min(Math.abs(c) / 0.6, 1), slope = Math.sign(leans) * Math.max(Math.abs(leans) - 0.15, 0) * 1.18; // when she walks that is straight to the side
+		const [ahead, behind] = REACHES.map((far, k) => (k ? -far : far) * (s - slope * c)); // how far her ends are in front of it, when she comes towards who looks at her
+		return { x, z: lane + z + Math.max(PAWS + KNEES * clamp(spread.x, 0, 1), ahead + 0.4, behind + 0.4), slope };
+	}
 
 	const load = () => (files ||= Promise.all([
 		fetch(BODY).then((answer) => (answer.ok ? new Response(answer.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : Promise.reject(new Error(BODY)))),
 		fetch(COAT).then((answer) => (answer.ok ? answer.blob() : Promise.reject(new Error(COAT)))).then((blob) => createImageBitmap(blob)),
 	]));
 
-	async function come() {
-		if (isGone || mind) return;
+	// Somebody called her: she comes in so many ms, if nothing falls until then.
+	async function come(waits = 0) {
+		const call = ++calls, isOff = () => call !== calls || signal?.aborted;
 		try {
-			const [[file, coat]] = await Promise.all([load(), new Promise((done) => setTimeout(done, COMES))]);
-			if (isGone || signal?.aborted || !things.ball()) return;
-			box = Object.assign(document.createElement("div"), { className: "home-split__cat" });
-			box.setAttribute("aria-hidden", "true");
-			canvas = document.createElement("canvas");
-			box.append(canvas);
-			drawing = createDrawing({ canvas, file, coat, width: WIDE, height: HIGH, below: UNDER, down: DOWN });
+			const [[file, coat]] = await Promise.all([load(), wait(waits)]);
+			while ((isLost || mind?.look().isGone) && !isOff()) await wait(AGAIN); // or she is still on her way out
+			if (isOff() || mind) return;
+			drawing ||= createDrawing({ canvas, file, coat, width: WIDE, height: HIGH, below: UNDER, down: DOWN });
 			await drawing?.ready;
-		} catch { drawing = null; }
-		const ball = world.ball();
-		if (!drawing || isGone || signal?.aborted || !ball) return end();
-		before.before(box);
-		things.keep(true);
-		cat = createBody(drawing.bones);
+		} catch { return end(); }
+		if (!drawing) return isLost ? come() : end();
+		if (isOff() || mind) return;
+		cat = ways = idea = null;
+		if (!things.isHeap()) { // there is nothing but a ball
+			for (let k = 0; k < 6 && !things.toys().length; k++) await wait(AGAIN); // it may still be in the tear
+			const [ball] = things.toys();
+			if (!ball || isOff()) return;
+			lane = ball.z - BESIDE;
+			idea = ball;
+			things.play(ball.which);
+		}
+		const body = createBody(drawing.bones, ground);
+		cat = body;
 		mind = createMind(cat, world);
-		mind.comeIn(ball.x > 4 ? 1 : -1); // from the left, as the year is on the right, unless the ball lies there
+		if (!mind.comeIn()) return leave();
+		box.hidden = false;
 		mind.think(STEP); // so that she can be drawn, however soon that is
 		draw();
 		if (!drawing.hasFace()) return end(); // rather no cat than half of one
@@ -62,31 +117,34 @@ export function createCat({ panel, before, things, signal }) {
 
 	// Her canvas lies on whole dots of the screen, and what is left over she moves within it. So she stays sharp, and glides.
 	function draw() {
-		const { body, legs } = cat, u = unit(), dots = Math.min(window.devicePixelRatio || 1, 2), sharp = Math.max(dots, 2), { y: height } = things.floor();
-		const left = Math.round((body.x - WIDE / 2) * u * dots) / dots, top = Math.round((height - (HIGH - UNDER) * u) * dots) / dots;
-		if (canvas.width !== Math.round(WIDE * u * sharp)) {
-			drawing.resize(u * sharp);
+		const { body, legs } = cat, { width, scale } = things.room(), z = lane + body.z, most = 10 * CM * scale, big = unit(z) / most, dots = Math.min(window.devicePixelRatio || 1, 2), sharp = Math.max(dots, 2), whole = (one) => Math.round(one * dots) / dots;
+		const left = whole(width / 2 + (body.x * big - WIDE / 2) * most), top = whole(things.floor(z).y - (HIGH - UNDER) * most);
+		if (canvas.width !== Math.round(WIDE * most * sharp)) {
+			drawing.resize(most * sharp);
 			canvas.style.width = `${canvas.width / sharp}px`;
 		}
 		canvas.style.transform = `translate3d(${left}px, ${top}px, 0)`;
-		const under = legs.map(({ points }) => { const [x, y, z] = points.at(-1); return [x, z, 0.5, 0.26, 0.5 * clamp(1.15 - y * 0.9, 0, 1)]; });
+		front.place(left, top, WIDE * most, HIGH * most);
+		const now = side();
+		if (!cut || Math.abs(now.z + (cut.x - now.x) * now.slope - cut.z) > MOVED || Math.abs(now.slope - cut.slope) > MOVED / 2) things.before(front, (cut = now));
+		const under = legs.map(({ points }) => { const [x, y, z_] = points.at(-1), high = ground(x, z_); return [x, z_, 0.5, 0.26, 0.5 * clamp(1.15 - (y - high) * 0.9, 0, 1), high]; }), high = (body.rises.hip.x + body.rises.top.x) / 2;
 		drawing.draw(cat.matrices, {
-			x: left / u + WIDE / 2, fur: body.fur.x, pupil: body.pupil.x, lids: mind.lids(), gaze: [body.eyeYaw.x, body.eyePitch.x],
-			feet: [[body.x, body.z, 1.9, 0.55, 0.42 * clamp(1.5 - body.y * 0.35, 0, 1)], ...under],
+			x: (left + (WIDE / 2) * most - width / 2) / most / big, z: body.z, big, fur: body.fur.x, pupil: body.pupil.x, lids: mind.lids(), gaze: [body.eyeYaw.x, body.eyePitch.x],
+			feet: [[body.x, body.z, 1.9, 0.55, (0.42 + 0.4 * clamp(body.spread.x, 0, 1)) * clamp(1.5 - (body.y - high) * 0.35, 0, 1), high], ...under],
 		});
 	}
 	function tick(now) {
 		let passed = clamp((now - last) / 1000, 0, 0.12);
 		last = now;
+		if (ways && things.stirs() !== stirs && now - asked > AGAIN) survey(); // what she walks on may have been moved
 		for (; passed > 1e-5; passed -= STEP) mind.think(Math.min(passed, STEP));
-		const { width } = things.room(), at = cat.body.x * unit();
-		if (mind.look().isGone && (at < -4.5 * unit() || at > width + 4.5 * unit())) return end();
+		if (mind.look().isGone && Math.abs(cat.body.x) > world.right + LEAVES) return leave();
 		draw();
-		// In the end she sits, and does little more than breathe. Then she is drawn half as often, and between two breaths not at all.
+		// When she rests she does little more than breathe. Then she is drawn half as often, and between two breaths not at all.
 		raf = 0;
 		if (!mind.isCalm() || !things.isStill()) wake(true);
 		else if (cat.body.full > 0.01) timer = setTimeout(wake, 20, true);
-		else timer = setTimeout(() => { mind.stir(); wake(); }, between(400, 1500));
+		else { const rests = between(400, 1500); timer = setTimeout(() => { mind.stir(rests / 1000); wake(); }, rests); }
 	}
 	function wake(goesOn) {
 		if (!mind || raf || !isSeen || document.hidden) return;
@@ -94,34 +152,51 @@ export function createCat({ panel, before, things, signal }) {
 		if (goesOn !== true) last = performance.now();
 		raf = requestAnimationFrame(tick);
 	}
+	// at: where something falls, px. Also when she is still on her way she doesn't come now.
 	function flee([x, y]) {
-		if (isGone) return;
-		isGone = true; // also when she was still on her way
+		calls++;
 		if (!mind) return;
-		mind.flee([x / unit(), (things.floor().y - y) / unit()]);
+		const { width } = things.room();
+		mind.flee([(x - width / 2) / unit(), (things.floor(lane).y - y) / unit()]);
 		wake();
 	}
-	function end() {
-		isGone = true;
-		things.keep(false);
+	// She is outside. She can come back from there.
+	function leave() {
 		cancelAnimationFrame(raf);
 		clearTimeout(timer);
+		things.before(null);
+		things.play(null);
+		box.hidden = true;
+		raf = 0;
+		mind = cat = ways = idea = cut = null;
+		ends = [-Infinity, Infinity];
+	}
+	function end() {
+		calls++;
+		leave();
 		resized.disconnect();
 		shown.disconnect();
 		drawing?.end();
-		box?.remove();
-		raf = 0;
-		drawing = mind = canvas = null;
+		box.remove();
+		drawing = null;
+		files = Promise.reject(new Error("no cat")); // and she doesn't come back
+		files.catch(() => {});
 	}
-	const resized = new ResizeObserver(wake), shown = new IntersectionObserver(([{ isIntersecting }]) => { isSeen = isIntersecting; wake(); });
+	const resized = new ResizeObserver(() => { cut = null; if (ways) survey(); wake(); }), shown = new IntersectionObserver(([{ isIntersecting }]) => { isSeen = isIntersecting; wake(); });
 	resized.observe(panel);
 	shown.observe(panel);
 	document.addEventListener("visibilitychange", wake, { signal });
+	// When the graphics go away she does, too. When they are back she comes in again.
+	canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); isLost = true; drawing = null; canvas.width = 0; if (mind) { leave(); come(); } }, { signal });
+	canvas.addEventListener("webglcontextrestored", () => { isLost = false; }, { signal });
 	signal?.addEventListener("abort", end);
 
 	return {
 		load, come, flee, wake,
+		// Would she be hit by what falls there? px
+		isUnder: ([x]) => Boolean(mind) && Math.abs(x - things.room().width / 2 - cat.body.x * unit()) < NEAR * unit(),
 		// for the tests
-		look: () => ({ isGone, isHere: Boolean(mind), resting: !raf, x: cat && cat.body.x * unit(), speed: cat?.body.speed, ...mind?.look() }),
+		look: () => ({ isHere: Boolean(mind), resting: !raf, x: cat && things.room().width / 2 + cat.body.x * unit(), speed: cat?.body.speed, lane, idea, ...mind?.look() }),
+		inner: () => ({ cat, mind, world, ways, drawing }),
 	};
 }

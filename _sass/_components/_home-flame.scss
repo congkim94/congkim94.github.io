@@ -82,11 +82,12 @@ body.home-split {
 		pointer-events: none;
 	}
 
-	// The cat that plays with the ball (home-streaks/cat.js). It stays behind the words and the things.
+	// The cat (home-streaks/cat.js). She walks among the things, over those that are further back. What is in front of her is
+	// drawn once more, in a window over her that goes where she goes (home-streaks/cat-front.js). Only the year is over all of it.
 	.home-split__cat {
 		position: absolute;
 		inset: 0;
-		z-index: 0;
+		z-index: 2;
 		overflow: hidden;
 		pointer-events: none;
 
@@ -95,6 +96,22 @@ body.home-split {
 			max-width: none;
 			will-change: transform;
 		}
+	}
+
+	.home-split__before {
+		position: absolute;
+		top: 0;
+		left: 0;
+		overflow: hidden;
+		will-change: transform;
+
+		canvas {
+			position: absolute;
+		}
+	}
+
+	.home-split__panel--plain .home-split__year {
+		z-index: 3;
 	}
 
 	// Light veil: light that pours down from the top edge of the panel, and gets weaker on its way to the
