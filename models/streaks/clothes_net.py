@@ -21,6 +21,14 @@ class Net:
         for _ in range(rim): on = s.isRim[:,None]; q = np.where(on, p+(s.mean(p, s.ends)-p)*.5, p); p = np.where(on, q-(s.mean(q, s.ends)-q)*.5, q)
         return p
 
+def shown(c): # as Blender shows it: AgX, punchy. The same is in stage.js
+    c = c@np.array([[.842479,.042328,.042376],[.078434,.878469,.078434],[.079224,.079166,.879143]]); c = np.clip((np.log2(np.maximum(c, 1e-6))+12.47393)/16.5, 0, 1); s, q = c*c, c**4
+    c = np.maximum(15.5*q*s-40.14*q*c+31.96*q-6.868*s*c+.4298*s+.1191*c-.00232, 0)**1.35; l = (c@(.2126,.7152,.0722))[...,None]; return np.clip((l+1.4*(c-l))@np.array([[1.196879,-.052897,-.052972],[-.098021,1.151903,-.098043],[-.09903,-.098961,1.151074]]), 0, 1)
+def linear(color):
+    """how much light there is where it is shown in this color, 0 to 255"""
+    from scipy.optimize import least_squares
+    return np.exp(least_squares(lambda t: shown(np.exp(t))-np.array(color)/255, np.log(np.full(3, .05))).x)
+
 def between(times, keys, t, touch):
     """as the page does it: a smooth way through the moments. When it touches the floor it changes its way at once"""
     k = int(np.clip(np.searchsorted(times, t, 'right')-1, 0, len(times)-2)); h = times[k+1]-times[k]; u = np.clip((t-times[k])/h, 0, 1); a, b = keys[k], keys[k+1]; on = (b-a)/h

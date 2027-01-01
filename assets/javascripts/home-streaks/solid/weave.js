@@ -1,6 +1,7 @@
 // Live cloth: a net of points that is held together by its threads, and falls over whatever is there. In many small steps each point first goes where its weight takes it, and
 // then everything is put right: the threads keep their length, what is folded stays apart, and nothing is inside of something hard.
-// Cloth left alone ends up as a rag. So it wants to take a shape (shaped()), more or less firmly: the one that it hangs in, or the one that it lies in on an empty floor.
+// Cloth left alone ends up as a rag. So it is covered with patches, each about as large as a hand, that lie over each other like the scales of a fish. Each of them wants to keep its shape: the one that it has
+// while it hangs, or while it lies ironed on the floor. So the cloth bends over what is under it, softly and without a crease. And a patch goes through the front and the back: that is why these stay together.
 // In meters and seconds. This is the most work there is on the page, so it is written to be quick: all numbers are in long lists, three for each point.
 import { about, after, axes, cross, dot, plus, times, unit } from "./space.js?v=1";
 
@@ -8,44 +9,42 @@ const STEPS = 7; // small steps in one
 export const WEIGHT = 9.8; // m/s²: clothes fall as they really do
 const AIR = 0.35; // how much the air slows it down, per second
 const THICK = 0.011, THIN = 0.017, SLIM = 0.045; // how far cloth stays away from what is hard, and from what is as slim as a handle, which would slip through between two points
-const APART = 0.011, CELL = 0.022, LOOKS = 3; // how far two layers stay apart, how large the boxes are that they are looked for in, and every how many steps
-const BEHIND = 0.3, UNDER = 0.035, BETWEEN = 0.007, ASIDE = 0.1; // m that the back of a garment is behind its front at most, and another layer of the front, how far they stay apart, and how far they can have slid along each other for that
-const HOLDS = 0.75, FLOOR = 0.9, RUBS = 0.35; // how well what is hard holds on to cloth, and how well the floor does, and cloth on cloth
+const APART = 0.016, CELL = 0.024, LOOKS = 3; // how far two layers stay apart, how large the boxes are that they are looked for in, and every how many steps
+const BEHIND = 0.12, SIDES = 0.5, BETWEEN = 0.009, ASIDE = 0.1; // m that the back of a garment is behind its front at most, and how much that has to face up or down, m that they stay apart, and that they can have slid along each other for that
+const CLOSE = 0.6, ROUNDS = 2; // how far it is from one patch to the next at most, in parts of how large they are, and how often it is worked out how each is turned
+const HOLDS = 0.75, FLOOR = 0.9, RUBS = 0.35, SLIPS = 0.3, GRIPS = [0.05, 0.4]; // how well what is hard holds on to cloth, and how well the floor does, and cloth on cloth. And how much of that the floor does when it has just come down, and from when to when it gets there, s: so it slips flat, and isn't upset
 const LOW = 0.003, RISES = 0.01, FASTEST = 6; // m above the floor that it lies, m that it is lifted in a small step at most, when what it lies on is higher than it was, and m/s that it can be fast
-const LEADS = 26, FIRMLY = 11, NEARLY = 0.07; // how soon the guide brings a point to its place, and how hard it pulls, m/s². To the sides only a point that is no higher over that than so many m
 const STEERS = 13, OVER = 0.04, SOONEST = 0.1; // m/s² that it is steered with when the hand has let go, as long as it is so many m over its place. And what is almost there counts as that many seconds away
 const EASES = 9; // how soon it takes another shape, per second
 const FACES = 4, SWINGS = 2.6; // how soon the hand turns its front or its back to the front, and how soon it stops swinging there, per second
-const SLOWEST = 0.1, CALMS = [0.25, 0.85], RESTS = 0.12, AGED = 1.7, LONGEST = 3; // m/s. What is slower than that stays where it is, a little from so many seconds on after it has come down, in full from so many on, and then more and more. When all of it does for that long, it has come to rest. Then it counts as that old when something pushes it, and after the last time it rests anyway
+const SLOWEST = 0.1, CALMS = [0.25, 0.85], LATE = 0.1, RESTS = 0.12, AGED = 1.7, LONGEST = 3; // m/s. What is slower than that stays where it is, a little from so many seconds on after it has come down, in full from so many on, and then more and more. From then on nothing is faster than that (LATE). When all of it does for that long, it has come to rest. Then it counts as that old when something pushes it, and after the last time it rests anyway
 const PUSHES = 0.02, LIFTS = 0.0005, HARDLY = 0.0003; // m/s and m: what moves no faster than that, or lifts it no more, doesn't push it. And m that are as good as nothing
 
-// What keeps a garment together: its threads (tight), and what makes it stiff over a fold, and over several. Each as two points, and how hard it gives way when it is pushed together and when it is
-// pulled. And which layer is over which (layers). hang: how it hangs, in which nothing is folded. bends and wide: how stiff it is over a fold, and as a whole, 0 to 1.
-export function threads({ points, of, index, hang }, { bends, wide, calms }) {
-	const corners = Uint16Array.from(index, (k) => of[k]), edges = new Map(), beside = Array.from({ length: points }, () => new Set());
+// What keeps a garment together: its threads (tight), and the patches that it is covered with. flat: how it lies when it is ironed. stands: how far what is sewn on stands out at each point. patch, firm and calms: see LIKE in garments.js.
+export function threads({ points, of, index, flat, stands = new Float32Array(points) }, { patch, firm, calms }) {
+	const corners = Uint16Array.from(index, (k) => of[k]), beside = Array.from({ length: points }, () => new Set()), tight = [];
 	for (let t = 0; t < corners.length; t += 3) for (let i = 0; i < 3; i++) {
-		const a = corners[t + i], b = corners[t + ((i + 1) % 3)], key = a < b ? a * 65536 + b : b * 65536 + a;
-		if (!edges.has(key)) edges.set(key, []);
-		edges.get(key).push(corners[t + ((i + 2) % 3)]);
+		const a = corners[t + i], b = corners[t + ((i + 1) % 3)];
+		if (!beside[a].has(b)) tight.push([a, b]);
 		beside[a].add(b); beside[b].add(a);
 	}
-	const far = (a, b) => Math.hypot(hang[a * 3] - hang[b * 3], hang[a * 3 + 1] - hang[b * 3 + 1], hang[a * 3 + 2] - hang[b * 3 + 2]), tight = [], stiff = [];
-	for (const [key, ends] of edges) {
-		tight.push([Math.floor(key / 65536), key % 65536, 1, 1]);
-		if (ends.length === 2 && ends[0] !== ends[1] && tight.length % 2) stiff.push([...ends, bends, bends * 0.8]); // every other fold is enough
+	for (let k = tight.length - 1; k > 0; k--) { const n = (k * 7919) % (k + 1); [tight[k], tight[n]] = [tight[n], tight[k]]; } // in no order, or it would pull to one side
+	const layers = layered(points, flat, corners, beside), next = beside.map((some) => [...some]);
+	for (let m = 0; m < layers.length; m += 2) { next[layers[m] / 3].push(layers[m + 1] / 3); next[layers[m + 1] / 3].push(layers[m] / 3); }
+	// Each patch begins where the others are furthest away, and takes all that is near there, on both sides of the garment.
+	const far = (a, b) => Math.hypot(flat[a * 3] - flat[b * 3], flat[a * 3 + 1] - flat[b * 3 + 1], flat[a * 3 + 2] - flat[b * 3 + 2]), least = new Float64Array(points).fill(Infinity), start = [0], member = [], weight = [], whole = new Float64Array(points);
+	for (let at = 0; ; ) {
+		const seen = new Set([at]);
+		for (const one of seen) for (const two of next[one]) if (!seen.has(two) && far(at, two) < patch) seen.add(two);
+		for (const one of seen) { const much = (1 - (far(at, one) / patch) ** 2) ** 2 + 0.01; member.push(one); weight.push(much); whole[one] += much; }
+		start.push(member.length);
+		let most = 0;
+		for (let k = 0; k < points; k++) { least[k] = Math.min(least[k], seen.has(k) ? far(at, k) : Infinity); }
+		for (let k = 0; k < points; k++) if (least[k] > least[most]) most = k;
+		if (least[most] < patch * CLOSE) break;
+		at = most;
 	}
-	// Across a hand's breadth, so that it keeps its shape as a whole
-	for (let a = 0; a < points; a += 2) {
-		let edge = [a];
-		const seen = new Set(edge);
-		for (let n = 0; n < 4; n++) { const next = []; for (const one of edge) for (const two of beside[one]) if (!seen.has(two)) { seen.add(two); next.push(two); } edge = next; }
-		for (let n = 0; n < 3 && edge.length; n++) { const b = edge[Math.floor(((n + 0.5) / 3) * edge.length)]; if (far(a, b) > 0.04) stiff.push([a, b, wide, wide * 0.6]); }
-	}
-	const listed = (all) => {
-		for (let k = all.length - 1; k > 0; k--) { const n = (k * 7919) % (k + 1); [all[k], all[n]] = [all[n], all[k]]; } // in no order, or it would pull to one side
-		return { from: Int32Array.from(all, (one) => one[0] * 3), to: Int32Array.from(all, (one) => one[1] * 3), pushed: Float64Array.from(all, (one) => one[2] * 0.5), pulled: Float64Array.from(all, (one) => one[3] * 0.5) };
-	};
-	return { corners, beside, calms, tight: listed(tight), stiff: listed(stiff), layers: layered(points, hang, corners, beside) };
+	return { corners, beside, calms, firm, layers, stands, from: Int32Array.from(tight, (one) => one[0] * 3), to: Int32Array.from(tight, (one) => one[1] * 3), patches: { start: Uint32Array.from(start), member: Uint16Array.from(member), weight: Float64Array.from(weight), whole } };
 }
 // Which way the cloth faces at each of its points, as long as the cloth around that is large
 function facing(at, corners, out) {
@@ -57,29 +56,21 @@ function facing(at, corners, out) {
 	}
 	return out;
 }
-// What is right behind each point: the back of the garment, which faces the other way, or another layer of the front, as of a blazer. As the two points, and 1 when both face the same way, or else -1.
-function layered(points, hang, corners, beside) {
-	const out = facing(hang, corners, new Float64Array(points * 3)), found = new Map();
+// What is right behind each point: the other side of the garment, which faces the other way. As the two points
+function layered(points, flat, corners, beside) {
+	const out = facing(flat, corners, new Float64Array(points * 3)), found = new Map();
 	for (let k = 0; k < points * 3; k += 3) { const long = Math.hypot(out[k], out[k + 1], out[k + 2]) || 1; out[k] /= long; out[k + 1] /= long; out[k + 2] /= long; }
 	for (let k = 0; k < points * 3; k += 3) {
-		let near = null;
-		for (const way of [-1, 1]) {
-			let best = -1, least = (way < 0 ? BEHIND : UNDER) ** 2;
-			for (let n = 0; n < points * 3; n += 3) {
-				if ((out[k] * out[n] + out[k + 1] * out[n + 1] + out[k + 2] * out[n + 2]) * way < 0.3) continue;
-				const x = hang[n] - hang[k], y = hang[n + 1] - hang[k + 1], z = hang[n + 2] - hang[k + 2], deep = -(x * out[k] + y * out[k + 1] + z * out[k + 2]);
-				if (deep <= (way < 0 ? 0 : 0.002)) continue;
-				const far = (x * x + y * y + z * z - deep * deep) * 9 + deep * deep; // rather right behind it than near
-				if (far >= least) continue;
-				if (way > 0) { // what is only a few threads away is the same layer
-					if (!near) { near = new Set([k / 3]); for (let edge = [k / 3], i = 0; i < 5; i++) { const next = []; for (const one of edge) for (const two of beside[one]) if (!near.has(two)) { near.add(two); next.push(two); } edge = next; } }
-					if (near.has(n / 3)) continue;
-				}
-				least = far;
-				best = n;
-			}
-			if (best >= 0 && !beside[k / 3].has(best / 3)) found.set(way < 0 ? Math.min(k, best) * 65536 + Math.max(k, best) : k * 65536 + best, [k, best, way]);
+		if (Math.abs(out[k + 1]) < SIDES) continue; // where the front goes over into the back nothing is behind it
+		let best = -1, least = BEHIND ** 2;
+		for (let n = 0; n < points * 3; n += 3) {
+			if (out[k] * out[n] + out[k + 1] * out[n + 1] + out[k + 2] * out[n + 2] > -0.3) continue;
+			const x = flat[n] - flat[k], y = flat[n + 1] - flat[k + 1], z = flat[n + 2] - flat[k + 2], deep = -(x * out[k] + y * out[k + 1] + z * out[k + 2]);
+			if (deep <= 0) continue;
+			const far = (x * x + y * y + z * z - deep * deep) * 9 + deep * deep; // rather right behind it than near
+			if (far < least) { least = far; best = n; }
 		}
+		if (best >= 0 && !beside[k / 3].has(best / 3)) found.set(Math.min(k, best) * 65536 + Math.max(k, best), [k, best]);
 	}
 	return Int32Array.from([...found.values()].flat());
 }
@@ -90,25 +81,16 @@ const midway = ({ from, at, turned, ...rest }, part, seconds) => ({ ...rest, at:
 // Which way one layer is from the other. Where they have slid too far along each other that isn't known. out: which way the cloth faces
 function order(at, corners, layers, out, ways) {
 	facing(at, corners, out);
-	for (let m = 0; m < layers.length; m += 3) {
-		const a = layers[m], b = layers[m + 1], way = layers[m + 2], p = 1 / (Math.sqrt(out[a] ** 2 + out[a + 1] ** 2 + out[a + 2] ** 2) + 1e-12), q = 1 / (Math.sqrt(out[b] ** 2 + out[b + 1] ** 2 + out[b + 2] ** 2) + 1e-12);
-		let x = out[a] * p + out[b] * q * way, y = out[a + 1] * p + out[b + 1] * q * way, z = out[a + 2] * p + out[b + 2] * q * way;
+	for (let k = 0; k < out.length; k += 3) { const part = 1 / (Math.sqrt(out[k] ** 2 + out[k + 1] ** 2 + out[k + 2] ** 2) + 1e-12); out[k] *= part; out[k + 1] *= part; out[k + 2] *= part; }
+	for (let m = 0, w = 0; m < layers.length; m += 2, w += 3) {
+		const a = layers[m], b = layers[m + 1];
+		let x = out[a] - out[b], y = out[a + 1] - out[b + 1], z = out[a + 2] - out[b + 2];
 		const long = Math.sqrt(x * x + y * y + z * z), dx = at[a] - at[b], dy = at[a + 1] - at[b + 1], dz = at[a + 2] - at[b + 2], part = long > 1 ? 1 / long : 0;
 		x *= part; y *= part; z *= part;
 		const deep = dx * x + dy * y + dz * z, isFar = dx * dx + dy * dy + dz * dz - deep * deep > ASIDE * ASIDE;
-		ways[m] = isFar ? 0 : x; ways[m + 1] = isFar ? 0 : y; ways[m + 2] = isFar ? 0 : z;
+		ways[w] = isFar ? 0 : x; ways[w + 1] = isFar ? 0 : y; ways[w + 2] = isFar ? 0 : z;
 	}
 }
-// How long all that holds it together is in one of its shapes, and how far its layers are apart there.
-export function shaped({ corners, tight, stiff, layers }, at) {
-	const ways = new Float64Array(layers.length), long = ({ from, to }) => Float64Array.from(from, (a, e) => Math.hypot(at[a] - at[to[e]], at[a + 1] - at[to[e] + 1], at[a + 2] - at[to[e] + 2]));
-	order(at, corners, layers, new Float64Array(at.length), ways);
-	return { at, middle: [0, 1, 2].map((n) => { let sum = 0; for (let k = n; k < at.length; k += 3) sum += at[k]; return (sum * 3) / at.length; }), tight: long(tight), stiff: long(stiff), apart: Float64Array.from({ length: layers.length / 3 }, (_, k) => {
-		const [a, b] = [layers[k * 3], layers[k * 3 + 1]], way = ways.slice(k * 3, k * 3 + 3);
-		return way.some(Boolean) ? Math.min(way.reduce((sum, one, n) => sum + (at[a + n] - at[b + n]) * one, 0), BETWEEN) : BETWEEN;
-	}) };
-}
-
 // The turn that takes some ways to where they are now. sums: for each of the three axes, how far all of them go there along that, times where they go now. turn: what it was before, to begin with
 function closest(sums, turn) {
 	for (let n = 0; n < 4; n++) {
@@ -119,37 +101,98 @@ function closest(sums, turn) {
 	const long = Math.hypot(...turn);
 	return turn.map((one) => one / long);
 }
+// A shape that it can take: where its points are in that, and their middle
+export const shaped = (at) => ({ at, middle: [0, 1, 2].map((n) => { let sum = 0; for (let k = n; k < at.length; k += 3) sum += at[k]; return (sum * 3) / at.length; }) });
+// The same shape, turned and moved so that it fits best on where the points are
+function fitted({ at: one, middle: its }, on, to) {
+	const { middle } = shaped(on), sums = new Float64Array(9);
+	let turn = [0, 0, 0, 1];
+	for (let k = 0; k < on.length; k += 3) for (let i = 0; i < 3; i++) for (let n = 0; n < 3; n++) sums[i * 3 + n] += (on[k + n] - middle[n]) * (one[k + i] - its[i]);
+	let best = -Infinity;
+	for (const from of [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0.7071, 0, 0, 0.7071], [-0.7071, 0, 0, 0.7071]]) { // from more than one side, as it may be turned over
+		let some = from;
+		for (let n = 0; n < 12; n++) some = closest(sums, some);
+		const r = axes(some), fits = r.reduce((sum, each, k) => sum + each * sums[k], 0);
+		if (fits > best) { best = fits; turn = some; }
+	}
+	const r = axes(turn);
+	for (let k = 0; k < on.length; k += 3) { const x = one[k] - its[0], y = one[k + 1] - its[1], z = one[k + 2] - its[2]; for (let n = 0; n < 3; n++) to[k + n] = r[n] * x + r[3 + n] * y + r[6 + n] * z + middle[n]; }
+}
 const smooth = (x) => { const t = Math.min(Math.max(x, 0), 1); return t * t * (3 - 2 * t); };
 
 // net: see threads(). at: where its points are, and fast: how fast they are.
 export function createWeave(net, at, fast) {
-	const { beside, corners, layers, stiff, tight } = net, many = at.length / 3;
-	const size = many * 3, began = new Float64Array(size), went = new Float64Array(size), was = new Float64Array(size), out = new Float64Array(size), ways = new Float64Array(layers.length), lows = new Float64Array(many);
-	const held = new Uint8Array(many), by = new Float64Array(size), touched = new Map(); // what touches each point, and the way that it pushes that. And for each hard thing which points are near which part of it, and on which side of that
-	const under = new Uint8Array(many), rises = new Uint8Array(many), nudged = new Uint8Array(many); // which points are under something hard, where what they lie on has got higher, and which are pushed by something that moves
+	const { beside, corners, layers, from, to, firm, stands, patches: { start, member, weight, whole } } = net, many = at.length / 3, pairsOf = layers.length / 2;
+	const size = many * 3, began = new Float64Array(size), went = new Float64Array(size), was = new Float64Array(size), out = new Float64Array(size), ways = new Float64Array(pairsOf * 3), lows = new Float64Array(many), over = new Float64Array(many); // the last ones: how high each point has to be, and how much of that is for the other side of the garment, which is under it
+	const held = new Uint8Array(many), stays = new Uint8Array(many), by = new Float64Array(size), touched = new Map(); // what touches each point, and did in the small step before that, and the way that it pushes that. And for each hard thing which points are near which part of it, and on which side of that
+	const under = new Uint8Array(many), rises = new Uint8Array(many), nudged = new Uint8Array(many), swings = new Uint8Array(many); // which points are under something hard, where what they lie on has got higher, and which are pushed by something that moves
 	const pairs = new Uint16Array(many * 16), limits = new Float32Array(many * 8), boxes = new Int32Array(4096), next = new Int32Array(many), box = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) & 4095;
-	let count = 0, calm = 0, turn = 0, age = 0, moved = 0, isHeld = false, faces = [0, 0, 0, 1]; // isHeld: something hard, or what it lies on, touches it. faces: how all of it is turned
-	let now = null, goal = null; // how long all is at the moment, and in the shape that it takes little by little, as shaped() gives it
+	let count = 0, calm = 0, turn = 0, age = 0, moved = 0, isHeld = false, isForming = false, faces = [0, 0, 0, 1], front = null; // isHeld: something hard, or what it lies on, touches it. faces: how all of it is turned, when front is how it isn't
+	// The shape that it wants now (form), and the one that it takes little by little (aim). What follows from that: how long its threads are, how far its layers are apart, and where each point is in its patches (off). And how these are turned
+	const form = new Float64Array(size), aim = new Float64Array(size), long = new Float64Array(from.length), apart = new Float64Array(pairsOf), off = new Float64Array(member.length * 3), turns = new Float64Array((start.length - 1) * 4), goal = new Float64Array(size);
 
 	const outs = () => order(at, corners, layers, out, ways);
 	// Two points of it touch, and get apart by so much. That doesn't make them any faster, and they rub against each other. Otherwise cloth that lies there would tremble.
-	function separate(a, b, x, y, z) {
+	function separate(a, b, x, y, z, part = 1, other = 1) {
 		const u = (at[a] - was[a] - at[b] + was[b]) * RUBS, v = (at[a + 1] - was[a + 1] - at[b + 1] + was[b + 1]) * RUBS, w = (at[a + 2] - was[a + 2] - at[b + 2] + was[b + 2]) * RUBS;
-		at[a] += x; at[a + 1] += y; at[a + 2] += z;
-		at[b] -= x; at[b + 1] -= y; at[b + 2] -= z;
-		was[a] += x + u; was[a + 1] += y + v; was[a + 2] += z + w;
-		was[b] -= x + u; was[b + 1] -= y + v; was[b + 2] -= z + w;
+		at[a] += x * part; at[a + 1] += y * part; at[a + 2] += z * part;
+		at[b] -= x * other; at[b + 1] -= y * other; at[b + 2] -= z * other;
+		was[a] += x * part + u; was[a + 1] += y * part + v; was[a + 2] += z * part + w;
+		was[b] -= x * other + u; was[b + 1] -= y * other + v; was[b + 2] -= z * other + w;
 	}
-	// What is over something stays over it.
+	// What is over something stays over it. What something hard touches stays where it is, and the other one gives way.
 	function keepOrder() {
-		for (let m = 0; m < layers.length; m += 3) {
-			const x = ways[m], y = ways[m + 1], z = ways[m + 2];
+		for (let m = 0; m < pairsOf; m++) {
+			const x = ways[m * 3], y = ways[m * 3 + 1], z = ways[m * 3 + 2];
 			if (x === 0 && y === 0 && z === 0) continue;
-			const a = layers[m], b = layers[m + 1], lacks = now.apart[m / 3] - ((at[a] - at[b]) * x + (at[a + 1] - at[b + 1]) * y + (at[a + 2] - at[b + 2]) * z);
+			const a = layers[m * 2], b = layers[m * 2 + 1], lacks = apart[m] - ((at[a] - at[b]) * x + (at[a + 1] - at[b + 1]) * y + (at[a + 2] - at[b + 2]) * z);
 			if (lacks <= 0) continue;
-			const much = Math.min(lacks, 0.01) * 0.3;
-			separate(a, b, x * much, y * much, z * much);
+			const much = Math.min(lacks, 0.01) * 0.45, isFree = !stays[a / 3], isOther = !stays[b / 3], part = isFree ? (isOther ? 1 : 2) : isOther ? 0 : 1;
+			separate(a, b, x * much, y * much, z * much, part, 2 - part);
 		}
+	}
+	// What follows from the shape that it wants
+	function measure() {
+		for (let e = 0; e < from.length; e++) { const a = from[e], b = to[e], x = form[a] - form[b], y = form[a + 1] - form[b + 1], z = form[a + 2] - form[b + 2]; long[e] = Math.sqrt(x * x + y * y + z * z); }
+		for (let m = 0; m < pairsOf; m++) { const a = layers[m * 2], b = layers[m * 2 + 1], x = form[a] - form[b], y = form[a + 1] - form[b + 1], z = form[a + 2] - form[b + 2]; apart[m] = Math.min(Math.sqrt(x * x + y * y + z * z), BETWEEN); }
+		for (let p = 0; p < start.length - 1; p++) {
+			let x = 0, y = 0, z = 0, all = 0;
+			for (let m = start[p]; m < start[p + 1]; m++) { const k = member[m] * 3, much = weight[m]; x += form[k] * much; y += form[k + 1] * much; z += form[k + 2] * much; all += much; }
+			x /= all; y /= all; z /= all;
+			for (let m = start[p]; m < start[p + 1]; m++) { const k = member[m] * 3, much = weight[m]; off[m * 3] = (form[k] - x) * much; off[m * 3 + 1] = (form[k + 1] - y) * much; off[m * 3 + 2] = (form[k + 2] - z) * much; }
+		}
+	}
+	// Each patch is turned and moved to where its points are now, as it is. And each point is drawn to where it is in the patches around it, in the middle of those. That makes the cloth firm, without a crease.
+	function keepShape(much) {
+		goal.fill(0);
+		for (let p = 0, q = 0; p < start.length - 1; p++, q += 4) {
+			const first = start[p], last = start[p + 1];
+			let cx = 0, cy = 0, cz = 0, all = 0, a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0, i = 0;
+			for (let m = first, n = first * 3; m < last; m++, n += 3) {
+				const k = member[m] * 3, w = weight[m], x = at[k], y = at[k + 1], z = at[k + 2], u = off[n], v = off[n + 1], s = off[n + 2];
+				cx += x * w; cy += y * w; cz += z * w; all += w;
+				a += x * u; b += y * u; c += z * u; d += x * v; e += y * v; f += z * v; g += x * s; h += y * s; i += z * s;
+			}
+			cx /= all; cy /= all; cz /= all;
+			let x = turns[q], y = turns[q + 1], z = turns[q + 2], w = turns[q + 3], r0 = 0, r1 = 0, r2 = 0, r3 = 0, r4 = 0, r5 = 0, r6 = 0, r7 = 0, r8 = 0;
+			for (let n = 0; ; n++) { // the turn that fits best: from the one before it is only a little further (Matthias Müller)
+				r0 = 1 - 2 * (y * y + z * z); r1 = 2 * (x * y + z * w); r2 = 2 * (x * z - y * w); r3 = 2 * (x * y - z * w); r4 = 1 - 2 * (x * x + z * z); r5 = 2 * (y * z + x * w); r6 = 2 * (x * z + y * w); r7 = 2 * (y * z - x * w); r8 = 1 - 2 * (x * x + y * y);
+				if (n === ROUNDS) break;
+				const part = 1 / (Math.abs(r0 * a + r1 * b + r2 * c + r3 * d + r4 * e + r5 * f + r6 * g + r7 * h + r8 * i) + 1e-12);
+				const u = (r1 * c - r2 * b + r4 * f - r5 * e + r7 * i - r8 * h) * part, v = (r2 * a - r0 * c + r5 * d - r3 * f + r8 * g - r6 * i) * part, s = (r0 * b - r1 * a + r3 * e - r4 * d + r6 * h - r7 * g) * part, angle = Math.sqrt(u * u + v * v + s * s);
+				if (angle < 1e-7) break;
+				const o = Math.sin(Math.min(angle, 1) / 2) / angle, t = Math.cos(Math.min(angle, 1) / 2), l = u * o, j = v * o, k = s * o, [x1, y1, z1, w1] = [x, y, z, w];
+				x = t * x1 + l * w1 + j * z1 - k * y1; y = t * y1 - l * z1 + j * w1 + k * x1; z = t * z1 + l * y1 - j * x1 + k * w1; w = t * w1 - l * x1 - j * y1 - k * z1;
+				const one = 1 / Math.sqrt(x * x + y * y + z * z + w * w);
+				x *= one; y *= one; z *= one; w *= one;
+			}
+			turns[q] = x; turns[q + 1] = y; turns[q + 2] = z; turns[q + 3] = w;
+			for (let m = first, n = first * 3; m < last; m++, n += 3) {
+				const k = member[m] * 3, own = weight[m], u = off[n], v = off[n + 1], s = off[n + 2];
+				goal[k] += r0 * u + r3 * v + r6 * s + cx * own; goal[k + 1] += r1 * u + r4 * v + r7 * s + cy * own; goal[k + 2] += r2 * u + r5 * v + r8 * s + cz * own;
+			}
+		}
+		for (let k = 0; k < many; k++) { const n = k * 3, all = whole[k]; at[n] += (goal[n] / all - at[n]) * much; at[n + 1] += (goal[n + 1] / all - at[n + 1]) * much; at[n + 2] += (goal[n + 2] / all - at[n + 2]) * much; }
 	}
 	// Which points are so near to each other, without being next to each other in the cloth, that they may touch soon
 	function look() {
@@ -160,34 +203,25 @@ export function createWeave(net, at, fast) {
 			for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let l = -1; l < 2; l++) for (let n = boxes[box(x + i, y + j, z + l)]; n >= 0; n = next[n]) {
 				const dx = at[n * 3] - px, dy = at[n * 3 + 1] - py, dz = at[n * 3 + 2] - pz;
 				if (dx * dx + dy * dy + dz * dz >= CELL * CELL || count >= pairs.length || beside[k].has(n)) continue;
-				limits[count / 2] = Math.min(Math.hypot(goal.at[k * 3] - goal.at[n * 3], goal.at[k * 3 + 1] - goal.at[n * 3 + 1], goal.at[k * 3 + 2] - goal.at[n * 3 + 2]), APART);
+				limits[count / 2] = Math.min(Math.hypot(form[k * 3] - form[n * 3], form[k * 3 + 1] - form[n * 3 + 1], form[k * 3 + 2] - form[n * 3 + 2]), APART);
 				pairs[count++] = k; pairs[count++] = n;
 			}
 			const here = box(x, y, z);
 			next[k] = boxes[here]; boxes[here] = k;
 		}
 	}
-	// guide: where each point goes. It is drawn along a way that was worked out, which has a speed, or it is on its way from the hand to its place on the floor: then it is steered to the
-	// side in the air, so that it gets there when it gets down, and when it is down it stays where it is.
+	// guide: where each point goes, on its way to its place on the floor. It is steered to the side in the air, so that it gets there when it gets down, and when it is down it stays where it is.
 	function fall(h, slow, guide) {
 		for (let k = 0; k < size; k += 3) {
-			let x = 0, y = -WEIGHT, z = 0;
-			if (guide) {
-				const { goes, speed, much } = guide, gx = goes[k] - at[k], gy = goes[k + 1] - at[k + 1], gz = goes[k + 2] - at[k + 2];
-				if (speed) {
-					const low = Math.min(Math.max(1 + (gy + NEARLY) / NEARLY, 0), 1) * much; // 1 when it is as low as that, and 0 high above it
-					if (low > 0) {
-						const ax = (gx * LEADS + (speed[k] - fast[k]) * 2) * LEADS * low, ay = (gy * LEADS + (speed[k + 1] - fast[k + 1]) * 2) * LEADS * low, az = (gz * LEADS + (speed[k + 2] - fast[k + 2]) * 2) * LEADS * low;
-						const hard = Math.sqrt(ax * ax + ay * ay + az * az), most = held[k / 3] ? FIRMLY * 0.25 : FIRMLY, part = hard > most ? most / hard : 1;
-						x += ax * part; y += ay * part; z += az * part;
-					}
-				} else if (gy < -OVER && !held[k / 3]) {
-					const falls = fast[k + 1], left = Math.max((falls + Math.sqrt(falls * falls - 2 * WEIGHT * gy)) / WEIGHT, SOONEST); // s until it is down
-					const ax = (2 * (gx - fast[k] * left)) / left / left, az = (2 * (gz - fast[k + 2] * left)) / left / left, hard = Math.sqrt(ax * ax + az * az), part = hard > STEERS ? STEERS / hard : 1;
-					x += ax * part; z += az * part;
-				}
+			let x = 0, z = 0;
+			const high = guide && !held[k / 3] ? at[k + 1] - guide.goes[k + 1] : 0;
+			if (high > OVER) {
+				const falls = fast[k + 1], left = Math.max((falls + Math.sqrt(falls * falls + 2 * WEIGHT * high)) / WEIGHT, SOONEST); // s until it is down
+				x = (2 * (guide.goes[k] - at[k] - fast[k] * left)) / left / left; z = (2 * (guide.goes[k + 2] - at[k + 2] - fast[k + 2] * left)) / left / left;
+				const hard = Math.sqrt(x * x + z * z), part = hard > STEERS ? STEERS / hard : 1;
+				x *= part; z *= part;
 			}
-			fast[k] = (fast[k] + x * h) * slow; fast[k + 1] = (fast[k + 1] + y * h) * slow; fast[k + 2] = (fast[k + 2] + z * h) * slow;
+			fast[k] = (fast[k] + x * h) * slow; fast[k + 1] = (fast[k + 1] - WEIGHT * h) * slow; fast[k + 2] = (fast[k + 2] + z * h) * slow;
 			was[k] = at[k]; was[k + 1] = at[k + 1]; was[k + 2] = at[k + 2];
 			at[k] += fast[k] * h; at[k + 1] += fast[k + 1] * h; at[k + 2] += fast[k + 2] * h;
 		}
@@ -204,9 +238,9 @@ export function createWeave(net, at, fast) {
 		const [x, y, z] = from.map((one, n) => one + (to[n] - one) * part);
 		for (const [one, much, , off] of spots) { const k = one * 3; at[k] += (x + off[0] - at[k]) * much; at[k + 1] += (y + off[1] - at[k + 1]) * much; at[k + 2] += (z + off[2] - at[k + 2]) * much; }
 	}
-	function hold({ from, to, pushed, pulled }, long) {
+	function hold() {
 		for (let e = 0; e < from.length; e++) {
-			const a = from[e], b = to[e], dx = at[b] - at[a], dy = at[b + 1] - at[a + 1], dz = at[b + 2] - at[a + 2], far = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-9, off = far - long[e], part = (off / far) * (off < 0 ? pushed[e] : pulled[e]), x = dx * part, y = dy * part, z = dz * part;
+			const a = from[e], b = to[e], dx = at[b] - at[a], dy = at[b + 1] - at[a + 1], dz = at[b + 2] - at[a + 2], far = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-9, part = ((far - long[e]) / far) * 0.5, x = dx * part, y = dy * part, z = dz * part;
 			at[a] += x; at[a + 1] += y; at[a + 2] += z;
 			at[b] -= x; at[b + 1] -= y; at[b + 2] -= z;
 		}
@@ -265,14 +299,14 @@ export function createWeave(net, at, fast) {
 	function keepIn([nx, ny, nz, far]) {
 		for (let k = 0; k < size; k += 3) { const off = at[k] * nx + at[k + 1] * ny + at[k + 2] * nz - far; if (off < 0) { at[k] -= nx * off; at[k + 1] -= ny * off; at[k + 2] -= nz * off; } }
 	}
-	function keepUp() {
+	function keepUp(holds) {
 		for (let k = 0; k < size; k += 3) {
-			const deep = Math.min((under[k / 3] ? LOW : lows[k / 3]) - at[k + 1], RISES); // what is under something hard is pressed into what it lies on
+			const deep = Math.min((under[k / 3] ? LOW + over[k / 3] : lows[k / 3]) - at[k + 1], RISES); // what is under something hard is pressed into what it lies on
 			if (deep <= 0) continue;
 			if (rises[k / 3] && deep > LIFTS) nudged[k / 3] = 1;
 			at[k + 1] += deep;
 			was[k + 1] = at[k + 1];
-			const mx = at[k] - was[k], mz = at[k + 2] - was[k + 2], slides = Math.sqrt(mx * mx + mz * mz), part = slides > 1e-9 ? Math.min((FLOOR * (deep + 0.0003)) / slides, 1) : 0;
+			const mx = at[k] - was[k], mz = at[k + 2] - was[k + 2], slides = Math.sqrt(mx * mx + mz * mz), part = slides > 1e-9 ? Math.min((holds * (deep + 0.0003)) / slides, 1) : 0;
 			at[k] -= mx * part; at[k + 2] -= mz * part;
 		}
 	}
@@ -299,8 +333,8 @@ export function createWeave(net, at, fast) {
 	}
 	// How fast the hand has to turn it, so that one sees it from its front or its back, whatever is nearer.
 	function turning() {
-		const sums = new Float64Array(9), middle = [0, 1, 2].map((n) => { let sum = 0; for (let k = n; k < size; k += 3) sum += at[k]; return sum / many; }), { at: to } = goal;
-		for (let k = 0; k < size; k += 12) for (let i = 0; i < 3; i++) for (let n = 0; n < 3; n++) sums[i * 3 + n] += (at[k + n] - middle[n]) * (to[k + i] - goal.middle[i]);
+		const sums = new Float64Array(9), middle = [0, 1, 2].map((n) => { let sum = 0; for (let k = n; k < size; k += 3) sum += at[k]; return sum / many; }), { at: upright, middle: its } = front;
+		for (let k = 0; k < size; k += 12) for (let i = 0; i < 3; i++) for (let n = 0; n < 3; n++) sums[i * 3 + n] += (at[k + n] - middle[n]) * (upright[k + i] - its[i]);
 		faces = closest(sums, faces);
 		const [x, , z] = axes(faces), off = Math.atan2(z, x);
 		return (Math.abs(off) > Math.PI / 2 ? off - Math.sign(off) * Math.PI : off) * FACES * Math.hypot(x, z);
@@ -312,7 +346,8 @@ export function createWeave(net, at, fast) {
 		let most = 0;
 		for (let k = 0; k < size; k += 3) {
 			const x = at[k] - began[k], y = at[k + 1] - began[k + 1], z = at[k + 2] - began[k + 2], far = Math.sqrt(x * x + y * y + z * z);
-			const part = nudged[k / 3] ? gives : far < least ? 0 : Math.min((far / least - 1) * 2, x * went[k] + y * went[k + 1] + z * went[k + 2] < 0 ? gives : 1);
+			swings[k / 3] = x * went[k] + y * went[k + 1] + z * went[k + 2] < 0 ? swings[k / 3] + 1 : 0; // how often it went back again, one time after the other
+			const part = Math.min(nudged[k / 3] ? gives : far < least ? 0 : Math.min((far / least - 1) * 2, age > CALMS[1] ? (LATE * seconds) / far : 1), swings[k / 3] ? gives * (1 - calms * 0.4) ** swings[k / 3] : 1);
 			if (part < 1) {
 				at[k] = began[k] + x * part; at[k + 1] = began[k + 1] + y * part; at[k + 2] = began[k + 2] + z * part;
 				fast[k] *= part; fast[k + 1] *= part; fast[k + 2] *= part;
@@ -324,20 +359,39 @@ export function createWeave(net, at, fast) {
 		return most < HARDLY;
 	}
 
+	// It gets this shape (see shaped()) little by little.
+	function takes(shape) {
+		front = shape;
+		fitted(shape, form, aim);
+		isForming = true;
+	}
+
 	return {
 		out, outs, began, // where its points were before the last step
 		isStill: () => calm > RESTS || age > LONGEST,
 		// Something happens to it. Before that it is just as it is now, and then it takes a shape (see shaped()). isLoose: nothing holds it any more, and it falls. If not, it only gives way where something pushes it.
-		wake(shape, isLoose) { calm = 0; age = isLoose ? 0 : Math.min(Math.max(age, CALMS[1]), AGED); isHeld = !isLoose; moved = 0.05; now = shaped(net, at); goal = shape; },
-		takes(shape) { goal = shape; },
+		wake(shape, isLoose) {
+			calm = 0;
+			age = isLoose ? 0 : Math.min(Math.max(age, CALMS[1]), AGED);
+			isHeld = !isLoose;
+			moved = 0.05;
+			form.set(at);
+			for (let k = 0; k < turns.length; k++) turns[k] = k % 4 === 3 ? 1 : 0;
+			isForming = false;
+			measure();
+			if (isLoose) takes(shape);
+		},
+		takes,
 		// solids: what is hard near it, and where that was before this step (from). ground(x, z): how high what lies on the floor is there, or null when nothing does. walls: what keeps it inside of the panel, each as a way and how far along that.
 		// guide: see fall(). grip: what the hand holds: where (from) and where to, how the cloth is turned there, and the points around that, how well it holds each, and where they are from there.
 		step(seconds, { solids, ground, walls, guide = null, grip = null }) {
 			age = grip || !isHeld ? 0 : age + seconds;
-			const h = seconds / STEPS, eased = 1 - Math.exp(-EASES * seconds), slow = 1 / (1 + AIR * h);
+			const h = seconds / STEPS, eased = 1 - Math.exp(-EASES * seconds), slow = 1 / (1 + AIR * h), holds = FLOOR * (SLIPS + (1 - SLIPS) * smooth((age - GRIPS[0]) / (GRIPS[1] - GRIPS[0]))), stiff = (firm * h) ** 2 / (1 + (firm * h) ** 2);
 			if (!(turn++ % LOOKS)) look();
-			for (const which of ["tight", "stiff", "apart"]) { const all = now[which], to = goal[which]; for (let e = 0; e < all.length; e++) all[e] += (to[e] - all[e]) * eased; }
-			for (let k = 0; k < many; k++) { const low = LOW + (ground ? ground(at[k * 3], at[k * 3 + 2]) : 0); rises[k] = low > lows[k] + LIFTS ? 1 : 0; lows[k] = low; }
+			if (isForming) { let most = 0; for (let k = 0; k < size; k++) { const more = (aim[k] - form[k]) * eased; form[k] += more; if (more > most || -more > most) most = Math.abs(more); } measure(); isForming = most > HARDLY / 3; }
+			over.fill(0);
+			for (let m = 0; m < pairsOf; m++) { const a = layers[m * 2], b = layers[m * 2 + 1], up = out[a + 1] - out[b + 1]; if (Math.abs(up) > 1) { const top = (up > 0 ? a : b) / 3; over[top] = Math.max(over[top], apart[m]); } }
+			for (let k = 0; k < many; k++) { const low = LOW + over[k] + stands[k] * Math.max(-out[k * 3 + 1], 0) + (ground ? ground(at[k * 3], at[k * 3 + 2]) : 0); rises[k] = low > lows[k] + LIFTS ? 1 : 0; lows[k] = low; }
 			began.set(at);
 			nudged.fill(0);
 			calmDown(1 - Math.exp(-net.calms * seconds), grip && { speed: times(plus(grip.to, grip.from, -1), 1 / seconds), stops: 1 - Math.exp(-SWINGS * seconds), turns: turning() });
@@ -345,16 +399,17 @@ export function createWeave(net, at, fast) {
 			const close = solids.map((one) => touchy(one, 0.01 + moved * 1.5 + Math.hypot(...one.at.map((x, k) => x - one.from.at[k])) + Math.hypot(...one.spin) * one.reach * seconds));
 			for (let n = 0; n < STEPS; n++) {
 				fall(h, slow, guide);
+				stays.set(held);
 				held.fill(0);
 				under.fill(0);
 				if (grip) pull(grip, (n + 1) / STEPS);
-				hold(stiff, now.stiff);
-				hold(tight, now.tight);
+				keepShape(stiff);
+				hold();
 				unstick();
 				keepOrder();
 				for (let i = 0; i < solids.length; i++) keepOut(midway(solids[i], (n + 1) / STEPS, seconds), close[i], h);
 				for (const one of walls) keepIn(one);
-				keepUp();
+				keepUp(holds);
 				for (let k = 0; k < size; k++) { const one = (at[k] - was[k]) / h; fast[k] = one > FASTEST ? FASTEST : one < -FASTEST ? -FASTEST : one; }
 			}
 			isHeld = held.some((one, k) => one > 0 || at[k * 3 + 1] < lows[k] + 0.01);
@@ -362,20 +417,4 @@ export function createWeave(net, at, fast) {
 			outs();
 		},
 	};
-}
-
-// The browser makes code quicker that it has seen at work. A napkin that falls on a box shows it, so that the first garment doesn't stutter. It says when it is through, and does a bit of it each time.
-export function* practice() {
-	const many = 15, hang = new Float64Array(many * many * 3), at = new Float64Array(many * many * 3), index = [];
-	for (let k = 0; k < many * many; k++) { hang[k * 3] = at[k * 3] = (k % many) * 0.02; hang[k * 3 + 1] = Math.floor(k / many) * 0.02; at[k * 3 + 1] = 0.16; at[k * 3 + 2] = hang[k * 3 + 1]; }
-	for (let k = 0; k < many * (many - 1); k++) if (k % many < many - 1) index.push(k, k + 1, k + many, k + many, k + 1, k + many + 1);
-	const net = { points: many * many, of: Uint16Array.from(hang, (_, k) => k), index, hang }, box = [[1, 0, 0, 0.06], [-1, 0, 0, 0.06], [0, 1, 0, 0.06], [0, -1, 0, 0.06], [0, 0, 1, 0.06], [0, 0, -1, 0.06]];
-	const block = { which: 0, at: [0.14, 0.06, 0.14], turned: [1, 0, 0, 0, 1, 0, 0, 0, 1], spin: [0, 0, 0], reach: 0.11, parts: [{ sides: Float32Array.from(box.flat()), open: 24, slim: 0.12, middle: [0, 0, 0], far: 0.11 }] };
-	const held = threads(net, { bends: 0.2, wide: 0.05, calms: 8 }), weave = createWeave(held, at, new Float64Array(at.length)), guide = { goes: at.map((one, k) => (k % 3 === 1 ? 0.004 : one)), speed: new Float64Array(at.length), much: 1 };
-	const hand = [0.14, 0.16, 0.14], grip = { from: hand, to: hand, turn: [0, 0, 0, 1], spots: [[112, 0.5, [0, 0, 0], [0, 0, 0]], [113, 0.3, [0.02, 0, 0], [0.02, 0, 0]]] };
-	weave.wake(shaped(held, hang), true);
-	for (let k = 0; k < 120; k++) {
-		weave.step(1 / 60, { solids: [{ ...block, from: block }], ground: k % 2 ? () => 0 : null, walls: [[0, 0, 1, -1]], grip: k < 40 ? grip : null, guide: k < 40 ? null : k % 3 ? guide : { goes: guide.goes } });
-		if (k % 6 === 5) yield;
-	}
 }

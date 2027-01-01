@@ -4,7 +4,7 @@ OUT=<folder> python solid.py <name>
 It makes two files. solid-<name>.webp has four pictures of its surface in one: its color, which way each place of it faces, how deep it
 lies, how rough it is and how much of a metal, and then how much varnish is on it, if there is anything of it at all, and how much fuzz it has. solid-<name>.bin is its net, and the simple round shapes
 that it bumps into others with. Both are in meters, with 0 in the middle of it. x goes to the right, y up, and z to the front, as in its model."""
-import sys, os, gzip, json, math, runpy, struct, time
+import sys, os, math, runpy, time
 import numpy as np
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -21,6 +21,7 @@ FINER = 2 # its pictures are made so many times as large first, or their edges w
 
 import bpy, bmesh
 import kit
+from files import pack
 
 began = time.time()
 def say(*all_): print(name, *all_, f'{time.time() - began:.0f} s', flush=True)
@@ -200,14 +201,9 @@ say(len(hulls), 'shapes of', [len(one) for one in hulls], 'corners')
 # --- Both files
 place = lambda at: (np.asarray(at) - middle) * scale
 points = place(points); reach = float(np.abs(points).max()); order = np.argsort(index[:len(index) - seen_through].min(1), kind='stable'); index[:len(order)] = index[order]
-def split(numbers):
-	"""as what is different from the one before, and all the low bytes first: so they take less room"""
-	moved = np.diff(numbers, axis=0, prepend=numbers[:1] * 0).T.ravel().astype('<i8') & 65535; return (moved & 255).astype('u1').tobytes() + (moved >> 8).astype('u1').tobytes()
 head = dict(points=len(points), triangles=len(index), through=seen_through, reach=round(reach, 5), size=[round(float(one), 4) for one in size * scale], key=shot['key'], rim=shot['rim'], **({'round': name} if name in ('ball', 'roller') else {}), # what rolls
 	hulls=[[round(float(one), 4) for one in place(part).ravel()] for part in hulls])
-text = json.dumps(head, separators=(',', ':')).encode(); text += b' ' * (-len(text) % 4)
-body_ = struct.pack('<I', len(text)) + text + split(np.round(points / reach * 32767).astype('i8')) + split(np.round(np.c_[uv[:, 0], 1 - uv[:, 1]] * 65535).astype('i8')) + split(index.reshape(-1, 1).astype('i8'))
-with open(f'{kit.OUT}/solid-{name}.bin', 'wb') as file: file.write(gzip.compress(body_, 9, mtime=0))
+pack(f'{kit.OUT}/solid-{name}.bin', head, np.round(points / reach * 32767), np.round(np.c_[uv[:, 0], 1 - uv[:, 1]] * 65535), index.reshape(-1, 1))
 from PIL import Image
 byte = lambda a: (np.clip(a, 0, 1) * 255).round().astype('u1')[::-1]
 sheet = np.concatenate([np.concatenate([byte(color), byte(faced)], 1), np.concatenate([byte(surface), byte(more)], 1)], 0)

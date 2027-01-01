@@ -54,7 +54,7 @@ and `pymeshlab` as well (and `apt install libopengl0` on a server). `QUICK=1` is
 | `clothes_keys.py` | the moments of that which the page needs to show the rest |
 | `clothes_fewer.py`, `clothes_pack.py` | as few points as are enough at that size, packed |
 
-`clothes_net.py` and `rounds.py` (the circles for when it bumps into something) are what they share. When a file changes, raise `NEW` in `fabric.js`.
+`clothes_net.py`, `clothes_limbs.py` (where the sleeves and the legs are) and `rounds.py` (the circles for when it bumps into something) are what they share. When a file changes, raise `NEW` in `fabric.js`.
 
 ### Solid ones, for computers
 
@@ -66,7 +66,15 @@ how rough it is and how much of a metal, and its varnish, holes and fuzz), and u
 2. `OUT=<folder> <python> solid.py macbook`, and so on for each. It takes between 5 and 100 seconds
 3. Put `solid-….bin` and `solid-….webp` into `assets/images/streaks`, and raise `NEW` in `solid/models.js`
 
-The clothes are the same as on a phone: how they fall and lie is from the files above, and where something is in their way they are live cloth on top of that.
+The clothes are live cloth there, from when they are out of the tear on (`solid/weave.js`). So nothing is worked out of how they fall. `clothes_solid.py` makes these from the
+same shape and the same cloth as above, and `clothes_all.sh` runs it at the end:
+
+- an even net of few points, and where these are while it hangs, and while it lies ironed on the floor in three ways (`clothes_flat.py`). The page lets it come down into one of them,
+- what is sewn on, such as a lapel, a pocket or a button, as light models that ride on the cloth,
+- two pictures of the cloth in one: its color without any light on it, and which way each place of it faces.
+
+The page draws a finer net over the even one, which is round, and as thick as the cloth is (`solid/dress.js`). `clothes_fine.py` does the same, so that everything that is sewn on gets
+to its place. How large the patches are that keep their shape, and how firmly, is in `solid/garments.js`.
 
 ## The cat
 

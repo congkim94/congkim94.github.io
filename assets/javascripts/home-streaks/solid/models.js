@@ -5,16 +5,21 @@ import { cross, dot, plus, times, unit } from "./space.js?v=1";
 const AT = "/assets/images/streaks/solid-", NEW = 1; // raise it when a file changes
 const SAME = 0.004; // m. Two sides that are no further apart than that, and face the same way, are one
 
-function unpack(file) {
+// What is in a file (models/streaks/files.py): first what it is (head), and then rows of numbers, which are taken one after the other.
+export function unfold(file) {
 	const long = new DataView(file).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long))), bytes = new Uint8Array(file, 4 + long);
 	let from = 0;
-	// So many rows of numbers. Each is told by how much it differs from the one in the row before, one column after the other, and all the low bytes first.
+	// So many rows. Each number is told by how much it differs from the one in the row before, one column after the other, and all the low bytes first.
 	const take = (rows, columns) => {
 		const all = rows * columns, high = from + all, out = new Uint16Array(all);
 		for (let n = 0; n < columns; n++) for (let k = 0, sum = 0; k < rows; k++) { const at = n * rows + k; sum = (sum + bytes[from + at] + (bytes[high + at] << 8)) & 65535; out[k * columns + n] = sum; }
 		from += all * 2;
 		return out;
 	};
+	return { head, take };
+}
+function unpack(file) {
+	const { head, take } = unfold(file);
 	// Its corners: the ones that stand out the most, on all its sides
 	const shapes = head.hulls.map((one) => Array.from({ length: one.length / 3 }, (_, k) => one.slice(k * 3, k * 3 + 3))), all = shapes.flat(), ways = Array.from({ length: 36 }, (_, k) => { const z = 1 - (2 * k + 1) / 36, r = Math.sqrt(1 - z * z); return [r * Math.cos(k * 2.399963), r * Math.sin(k * 2.399963), z]; });
 	const outline = [...new Set(ways.map((way) => all.reduce((best, one) => (dot(one, way) > dot(best, way) ? one : best))))];
@@ -47,11 +52,15 @@ export function shape(points) {
 	return { sides: Float32Array.from(all.flat()), open: all.length * 4, middle, far: Math.max(...points.map((one) => Math.hypot(...plus(one, middle, -1)))), slim: Math.min(...all.map(([x, y, z]) => { const along = points.map((one) => dot([x, y, z], one)); return Math.max(...along) - Math.min(...along); })) };
 }
 
-export async function loadModel(name) {
+// Both files of a thing, or of a garment (dress.js): what it is, and its pictures
+export const fetched = (name) => {
 	const get = (kind) => fetch(`${AT}${name}.${kind}?v=${NEW}`).then((answer) => (answer.ok ? answer : Promise.reject(new Error(name))));
-	const [file, picture] = await Promise.all([
+	return Promise.all([
 		get("bin").then((answer) => new Response(answer.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()),
 		get("webp").then((answer) => answer.blob()).then((blob) => createImageBitmap(blob)),
 	]);
+};
+export async function loadModel(name) {
+	const [file, picture] = await fetched(name);
 	return { name, ...unpack(file), picture }; // four pictures in one
 }
