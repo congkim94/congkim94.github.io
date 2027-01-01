@@ -5,7 +5,7 @@
 import { MADE, THINGS } from "./made.js?v=1";
 import { shapes } from "./shapes.js?v=12";
 import { after, back as backTo, closest, createLies, nearest, smooth } from "./lies.js?v=7";
-import { createClothes } from "./clothes.js?v=6";
+import { createClothes } from "./clothes.js?v=7";
 import { createCloth } from "./cloth.js?v=11";
 import { createStage } from "./stage.js?v=2";
 import { cover } from "./dots.js?v=1";

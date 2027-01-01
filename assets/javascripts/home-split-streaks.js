@@ -11,11 +11,11 @@ async function makeThings(how) {
 	if (isComputer) {
 		let solids = null;
 		try {
-			solids = (await import("./home-streaks/solid/solids.js?v=7")).createSolids(how);
+			solids = (await import("./home-streaks/solid/solids.js?v=8")).createSolids(how);
 			if (solids) { await solids.load(); return solids; }
 		} catch { solids?.end(); }
 	}
-	return (await import("./home-streaks/things.js?v=32")).createThings(how);
+	return (await import("./home-streaks/things.js?v=33")).createThings(how);
 }
 
 // signal: ends it, when another experience takes its place (experiences.js).

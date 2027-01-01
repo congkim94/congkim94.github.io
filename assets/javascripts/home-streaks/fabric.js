@@ -4,7 +4,7 @@
 import { RISES, TILT } from "./floor.js?v=7";
 
 export const NAMES = ["pants", "bomber", "shirt", "blazer"];
-const NEW = 1; // raise it when a file changes
+const NEW = 2; // raise it when a file changes
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
 

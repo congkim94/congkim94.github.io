@@ -2,7 +2,7 @@
 // models/streaks/solid.py makes the files, and says what is in them.
 import { cross, dot, plus, times, unit } from "./space.js?v=1";
 
-const AT = "/assets/images/streaks/solid-", NEW = 2; // raise it when a file changes
+const AT = "/assets/images/streaks/solid-", NEW = 3; // raise it when a file changes
 const FEET = 72; // places all over it, for when it lies on something soft (beds.js)
 const SAME = 0.004; // m. Two sides that are no further apart than that, and face the same way, are one
 
