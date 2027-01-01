@@ -9,13 +9,13 @@
   panel: plain
   control: none
   wears: pearl
-  script: /assets/javascripts/home-split-streaks.js?v=45
+  script: /assets/javascripts/home-split-streaks.js?v=46
   parts:
     - /assets/javascripts/home-streaks/scene.js?v=16
     - /assets/javascripts/home-streaks/pull.js?v=10
     - /assets/javascripts/home-streaks/ragged.js?v=1
     - /assets/javascripts/home-streaks/words.js?v=5
-    - /assets/javascripts/home-streaks/things.js?v=26
+    - /assets/javascripts/home-streaks/things.js?v=27
     - /assets/javascripts/home-streaks/cat.js?v=13
     - /assets/javascripts/home-streaks/cat-body.js?v=4
     - /assets/javascripts/home-streaks/cat-mind.js?v=5
@@ -26,7 +26,7 @@
     - /assets/javascripts/home-streaks/lies.js?v=4
     - /assets/javascripts/home-streaks/lying.js?v=3
     - /assets/javascripts/home-streaks/pictures.js?v=1
-    - /assets/javascripts/home-streaks/shapes.js?v=9
+    - /assets/javascripts/home-streaks/shapes.js?v=10
     - /assets/javascripts/home-streaks/cloth.js?v=10
     - /assets/javascripts/home-streaks/drape.js?v=2
 - id: flame

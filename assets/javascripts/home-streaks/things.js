@@ -1,7 +1,7 @@
 // The things that fall out of a tear. Each comes through it from the other side (through.js), and falls to a free place on the
 // floor (floor.js). What is flat falls over and lies there, and the rest stands. Only when the floor is full they pile
 // up. They are pictures (models/streaks), and circles when they bump into each other.
-import { shapes } from "./shapes.js?v=9";
+import { shapes } from "./shapes.js?v=10";
 import { FADED, closest, createLies, gone as goneBy, heaps, nearest, ways } from "./lies.js?v=4";
 import { createCloth } from "./cloth.js?v=10";
 import { CM, RISES, TILT, createFloor, fits, nearness, seats } from "./floor.js?v=4";
@@ -79,7 +79,7 @@ export function createThings({ panel, after, ledge, under, light, dark, glow, mo
 
 	const load = () => Promise.all([...new Set(THINGS.map(([name]) => name))].map((name) => {
 		const picture = new Image();
-		picture.src = `/assets/images/streaks/${name}.webp?v=9`;
+		picture.src = `/assets/images/streaks/${name}.webp?v=10`;
 		return picture.decode().then(() => { pictures[name] = { whole: picture, shade: soft(picture) }; if (room) size(name); }, () => {});
 	})).then(() => { lies.load(); }); // the first one that falls is a ball, so nothing waits for that
 	// Only its outline, in one color. And a soft one, for the shadow: that of the picture, which itself is out of sight.
