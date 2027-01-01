@@ -6,7 +6,7 @@ import { createMind } from "./cat-mind.js?v=6";
 import { createDrawing } from "./cat-draw.js?v=7";
 import { createFront } from "./cat-front.js?v=1";
 import { createWays } from "./cat-ways.js?v=1";
-import { CM } from "./floor.js?v=7";
+import { CM } from "./floor.js?v=1";
 
 const BODY = "/assets/images/streaks/cat.bin?v=6", COAT = "/assets/images/streaks/cat-coat.webp?v=3";
 const WIDE = 9, HIGH = 7.6, UNDER = 1.8; // what her canvas shows, dm, and how much of that is below her feet, as she comes nearer when she turns around. It goes where she goes

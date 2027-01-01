@@ -2,7 +2,7 @@
 // along the way the hand goes: what is torn stays where it is. When it is let go
 // it closes from its ends, and the surface is whole again. Where something falls through it gives way a little, and
 // stays open until that is out.
-import { GIVES, PASSES, astray, bitten, curved, edge, flaps, passing, widest } from "./ragged.js?v=2";
+import { GIVES, PASSES, astray, bitten, curved, edge, flaps, passing, widest } from "./ragged.js?v=1";
 
 export const MOST = 8; // tears at once
 export const POINTS = 288; // on each, one every APART px, and the last one under the hand
