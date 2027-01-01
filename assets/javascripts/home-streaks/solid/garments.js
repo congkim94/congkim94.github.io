@@ -26,8 +26,8 @@ export function createGarments() {
 	function make(name) {
 		const { data, held } = all[name], { points, corners, of, index } = data, size = points * 3;
 		const at = new Float64Array(size), fast = new Float64Array(size), goes = new Float64Array(size), speed = new Float64Array(size), before = new Float64Array(size), weave = createWeave(data, held, at, fast);
-		const net = { isCloth: true, points: new Float32Array(corners * 3), outs: new Float32Array(corners * 3), uv: data.uv, index, looks: [data.picture.image], tone: data.tone, inside: data.inside, rough: LIKE[name].rough, light: LIKE[name].light, parts: null, isNew: false };
-		let which = 0, time = 0, c = 1, s = 0, isLive = false, rests = false, grip = null, guides = 1, since = 0, isOdd = false, heights = null;
+		const net = { isCloth: true, name, points: new Float32Array(corners * 3), outs: new Float32Array(corners * 3), uv: data.uv, index, sides: [data.picture.image], tone: data.tone, inside: data.inside, rough: LIKE[name].rough, light: LIKE[name].light, parts: null, isNew: false };
+		let which = 0, time = 0, c = 1, s = 0, isLive = false, rests = false, grip = null, guides = 1, since = 0, every = 2, waited = 0, heights = null;
 		const low = [0, 0, 0], high = [0, 0, 0];
 
 		// Where its points would be on an empty floor: with its middle there, and turned around.
@@ -70,7 +70,8 @@ export function createGarments() {
 			few: (seconds) => few(data, which, seconds).map(([x, y, z]) => [x * c + z * s, y, z * c - x * s]),
 			low: () => data.falls[which].low,
 			// middle: where that is, as long as nothing touches it. solids: the hard things. corner: what is always there. ground and walls: see weave.js. isEven: nothing lies where it comes down.
-			step(middle, solids, { corner, ground, walls, isEven }) {
+			// rarely: when there is much to do it is worked out half as often.
+			step(middle, solids, { corner, ground, walls, isEven, rarely }) {
 				if (rests) return;
 				const { lasts } = data.falls[which];
 				if (!isLive) {
@@ -85,15 +86,16 @@ export function createGarments() {
 				} else if (time < lasts && !grip) { time += STEP; lead(middle); }
 				else speed.fill(0);
 				since += STEP;
-				if ((isOdd = !isOdd)) return; // every other step is enough
+				every = rarely ? 4 : 2;
+				if (++waited < every) return;
+				waited = 0;
 				measure();
 				heights = null;
-				weave.step(STEP * 2, { solids: [...solids.filter(isNear).map(hard), corner], ground, walls, grip, guide: grip ? null : { goes, speed, much: guides * smooth(since / SOON) + 1 - guides } });
+				weave.step(STEP * every, { solids: [...solids.filter(isNear).map(hard), corner], ground, walls, grip, guide: grip ? null : { goes, speed, much: guides * smooth(since / SOON) + 1 - guides } });
 				if (!grip && time >= lasts && weave.isStill()) rest();
 			},
 			isLive: () => isLive,
 			wakes() { if (!rests) return; rests = false; isLive = true; speed.fill(0); weave.wake(); },
-			isBeside: isNear,
 			// Does one of these things push it?
 			feels: (solids) => rests && meets(solids.filter(isNear).map(hard), at),
 
@@ -129,12 +131,12 @@ export function createGarments() {
 				guides = 1; since = -0.15;
 			},
 
-			// --- How it is seen. door: while it comes through a tear, which holds it together
-			show(view, door = null) {
-				const { out } = weave, gather = door && gathers(door), { points: to, outs } = net;
+			// --- How it is seen. part: how much of the next step is over already. door: while it comes through a tear, which holds it together
+			show(view, part, door = null) {
+				const { out, began } = weave, gather = door && gathers(door), { points: to, outs } = net, on = isLive && !rests ? Math.min((waited + part) / every, 1) : 1;
 				for (let k = 0; k < corners; k++) {
 					const n = of[k] * 3;
-					let place = [at[n], at[n + 1], at[n + 2]];
+					let place = on < 1 ? [began[n] + (at[n] - began[n]) * on, began[n + 1] + (at[n + 1] - began[n + 1]) * on, began[n + 2] + (at[n + 2] - began[n + 2]) * on] : [at[n], at[n + 1], at[n + 2]];
 					if (gather) { const [x, y, big] = view.sees(place), [gx, gy, near] = gather(x, y); place = plus(plus(plus(place, RIGHT, (gx - x) / big), UP, (y - gy) / big), AHEAD, -near / big); }
 					const long = Math.hypot(out[n], out[n + 1], out[n + 2]) || 1;
 					for (let i = 0; i < 3; i++) { to[k * 3 + i] = place[i]; outs[k * 3 + i] = out[n + i] / long; }
@@ -178,11 +180,6 @@ export function createGarments() {
 			feet: () => data.falls[which].feet.map(([x, z, r]) => [x * c + z * s, z * c - x * s, r]),
 			corners: () => data.some.map((k) => [at[k * 3], at[k * 3 + 1], at[k * 3 + 2]]),
 			edges: () => [low, high],
-			// The places at its edge that lie on the floor, as seen from above
-			foot() {
-				const down = []; for (let k = 0; k < size; k += 3) if (at[k + 1] < 0.1) down.push([at[k], at[k + 2]]);
-				return down.length < 30 ? null : Array.from({ length: 20 }, (_, n) => { const a = (n / 20) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a); return down.reduce((best, one) => (one[0] * x + one[1] * z > best[0] * x + best[1] * z ? one : best)); });
-			},
 		};
 		return self;
 	}
@@ -190,6 +187,7 @@ export function createGarments() {
 		make,
 		isCloth: (name) => NAMES.includes(name),
 		has: (name) => Boolean(all[name]),
+		looks: (name) => ({ isCloth: true, name, sides: [all[name].data.picture.image] }),
 		async load(name) {
 			const data = await loadFabric(name);
 			if (!Object.keys(all).length) for (const _ of practice()) await new Promise((done) => setTimeout(done, 30));

@@ -7,8 +7,7 @@ import { between, cross, dot, plus, times, turned, undone, unit } from "./space.
 const FILE = "/assets/javascripts/vendor/rapier3d.bin?v=1";
 export const STEP = 1 / 120, FALLS = 7.1; // s, and m/s². That is a little slower than it really is, as on a phone
 const FLOOR = 0.5, THICK = 1; // how well the floor holds on to things, and m that the walls are thick
-const WALL = 1, THING = 2, CLOTH = 4, ALL = 0xffff, kind = (its, meets = ALL) => ((its << 16) | meets) >>> 0; // what something is, and what it can touch
-const PAD = 0.012; // m that clothes are thick when something lies on them
+const WALL = 1, THING = 2, ALL = 0xffff, kind = (its, meets = ALL) => ((its << 16) | meets) >>> 0; // what something is, and what it can touch
 const PULL = 19, FASTEST = 9, STRONG = 40, SWINGS = 3.5, KEEPS = 14; // how fast the hand draws a thing to it, per second and m/s at most, and how hard, in times its weight. How soon it stops swinging, and how firmly the hand keeps its front to the front
 
 const way = ([x, y, z]) => ({ x, y, z }), turn = ([x, y, z, w]) => ({ x, y, z, w }), list = ({ x, y, z }) => [x, y, z], listed = ({ x, y, z, w }) => [x, y, z, w];
@@ -20,7 +19,7 @@ export async function loadEngine() {
 }
 
 export function createEngine() {
-	const world = new World(way([0, -FALLS, 0])), ray = new Ray(way([0, 0, 0]), way([0, 0, -1])), owners = new Map(), pads = new Map();
+	const world = new World(way([0, -FALLS, 0])), ray = new Ray(way([0, 0, 0]), way([0, 0, -1])), owners = new Map();
 	let walls = [];
 	world.timestep = STEP;
 	world.numSolverIterations = 6;
@@ -28,7 +27,6 @@ export function createEngine() {
 	// What holds on to what: both count, so that the one that is slick makes the other slide.
 	const surface = (shape, grips, jumps) => shape.setFriction(Math.sqrt(grips)).setFrictionCombineRule(CoefficientCombineRule.Multiply).setRestitution(jumps).setRestitutionCombineRule(CoefficientCombineRule.Max);
 	const wall = (shape, grips = 0) => { if (shape) walls.push(world.createCollider(surface(shape, grips, 0).setCollisionGroups(kind(WALL)))); };
-	const free = () => { const taken = new Set([...pads.values()].map(({ its }) => its)); return [0, 1, 2, 3, 4, 5, 6, 7].find((k) => !taken.has(CLOTH << k)) ?? 31; }; // each pad has its own number, so that something can stand in it
 	// A side that goes through a place, and what is inside is that way.
 	const side = (at, inside, grips) => wall(ColliderDesc.cuboid(THICK / 2, 6, 6).setTranslation(...plus(at, inside, -THICK / 2)).setRotation(turn(between([1, 0, 0], inside))), grips);
 
@@ -54,21 +52,6 @@ export function createEngine() {
 		},
 		remove(body) { owners.delete(body.handle); world.removeRigidBody(body); },
 		where: (body) => ({ at: list(body.translation()), turn: listed(body.rotation()) }),
-		// What lies on clothes is a little higher than the floor. foot: the places around where those lie, x and z. but: what stands there already
-		pad(owner, foot, but) {
-			if (!foot) return;
-			const its = CLOTH << free(), shape = ColliderDesc.convexHull(Float32Array.from(foot.flatMap(([x, z]) => [x, -0.02, z, x, PAD, z])));
-			if (!shape || !its) return;
-			pads.set(owner, { its, pad: world.createCollider(surface(shape, 0.8, 0).setCollisionGroups(kind(its))) });
-			for (const body of but) for (let k = 0; k < body.numColliders(); k++) { const one = body.collider(k); one.setCollisionGroups((one.collisionGroups() & ~its) >>> 0); }
-		},
-		unpad(owner) {
-			const one = pads.get(owner);
-			if (!one) return;
-			world.removeCollider(one.pad, true);
-			pads.delete(owner);
-			world.forEachCollider((other) => { if (other.parent() && !(other.collisionGroups() & one.its)) other.setCollisionGroups((other.collisionGroups() | one.its) >>> 0); });
-		},
 		// The first thing on that way, and how far it is, or null. but: one that doesn't count
 		first(from, to, but = null) {
 			Object.assign(ray.origin, way(from));

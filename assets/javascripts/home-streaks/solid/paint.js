@@ -12,6 +12,7 @@ const BESIDE = 0.4; // m: what is further away than that is far
 const ROOM = 0.95, PAST = 0.5; // m: how high things can be in the shade of others, and how far the floor goes on behind the wall
 const TILE = 48, ROUGH = [0.07, 0.16, 0.28, 0.42, 0.6, 0.8, 1]; // what mirrors the lamps: px, and how rough it is in each of the pictures of that. One more is for what doesn't mirror
 const BRIGHTEST = 12; // more light than that isn't told apart
+const SLOW = /swiftshader|llvmpipe|softpipe|software|basic render/i; // what draws when there is no graphics chip
 // The lamps, as seen from in front of a thing: where they are, in times the size of a thing, how wide and high, how strong, and which of the three colors of the picture they are kept in.
 const LAMPS = [
 	{ at: [-0.9, 1.3, 1.5], wide: [1.3, 0.9], power: 42, which: 0 },
@@ -175,9 +176,10 @@ void main() {
 	cloth *= cloth * uTone;
 	if (!gl_FrontFacing) { cloth = mix(cloth, uInside, 0.5); n = -n; }
 	float deep = 1.0, rough = uRough, metal = 0.0, coat = 0.0, seen = 1.0, fuzz = 0.0, shine = 0.3;` : `
-	vec3 cloth = pow(texture(uLook, vec3(vUv, 0.0), -0.4).rgb, vec3(2.2)), n = normalize(uTurn * (texture(uLook, vec3(vUv, 1.0), -0.4).xyz - 0.5)), like = texture(uLook, vec3(vUv, 2.0)).xyz;
+	vec3 cloth = pow(texture(uLook, vec3(vUv, 0.0), -0.4).rgb, vec3(2.2)), faces = texture(uLook, vec3(vUv, 1.0), 0.4).xyz * 2.0 - 1.0, n = normalize(uTurn * faces), like = texture(uLook, vec3(vUv, 2.0)).xyz;
 	vec3 more = texture(uLook, vec3(vUv, 3.0)).xyz;
-	float deep = like.x, rough = clamp(like.y, 0.07, 1.0), metal = like.z, coat = more.x, seen = more.y, fuzz = more.z, shine = 1.0;
+	// What faces many ways within one dot doesn't glitter, it is only rougher.
+	float deep = like.x, rough = clamp(sqrt(like.y * like.y + (1.0 - min(length(faces), 1.0)) * 0.8), 0.07, 1.0), metal = like.z, coat = more.x, seen = more.y, fuzz = more.z, shine = 1.0;
 	if (seen < 0.02) discard;`}
 	vec3 to = normalize(uEye - vAt);
 	float facing = clamp(dot(n, to), 0.02, 1.0);
@@ -206,9 +208,11 @@ const STILL = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]; // clothes are where their p
 // over again. Returns null when the computer can't draw this fast enough.
 export function createPaint(canvas, { light, dark, back }) {
 	const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, stencil: true, failIfMajorPerformanceCaveat: true });
+	const giveBack = () => gl.getExtension("WEBGL_lose_context")?.loseContext();
 	if (!gl) return null;
+	if (SLOW.test(gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL || gl.RENDERER))) { giveBack(); return null; }
 	const { program, use } = createPrograms(gl), colors = { uLight: rgb(light), uDark: rgb(dark) };
-	let programs = null, square = null, mirror = null, shades = null, frames = [], ground = [], sharpest = null, sees = null, spot = [0, 0, 1, 1];
+	let programs = null, square = null, mirror = null, shades = null, frames = [], ground = [], sharpest = null, sees = null, spot = [0, 0, 1, 1], kept = new Map();
 
 	function picture(wide, high, kind = gl.RGBA8, many = 1) {
 		const made = gl.createTexture();
@@ -231,6 +235,7 @@ export function createPaint(canvas, { light, dark, back }) {
 	function build() {
 		programs = Object.fromEntries(Object.entries({ MIRROR, CAST, FLOOR, SOFT, GROUNDED, SPOT, SOLID: THING(false), CLOTH: THING(true) }).map(([name, text]) => [name, program(text)]));
 		sharpest = gl.getExtension("EXT_texture_filter_anisotropic");
+		kept = new Map();
 		square = gl.createVertexArray();
 		gl.bindVertexArray(square);
 		gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -285,7 +290,7 @@ export function createPaint(canvas, { light, dark, back }) {
 	function drape(program_, parts) {
 		gl.enable(gl.CULL_FACE);
 		gl.enable(gl.STENCIL_TEST);
-		for (const [side, push, when, does] of [[gl.BACK, -0.006, gl.ALWAYS, gl.REPLACE], [gl.FRONT, 0.004, gl.NOTEQUAL, gl.KEEP], [gl.FRONT, 0.05, gl.EQUAL, gl.KEEP]]) {
+		for (const [side, push, when, does] of [[gl.BACK, -0.008, gl.ALWAYS, gl.REPLACE], [gl.FRONT, 0.004, gl.NOTEQUAL, gl.KEEP], [gl.FRONT, 0.05, gl.EQUAL, gl.KEEP]]) {
 			use(program_, { uPush: push });
 			gl.cullFace(side);
 			gl.stencilFunc(when, 1, 255);
@@ -334,11 +339,13 @@ export function createPaint(canvas, { light, dark, back }) {
 
 	const buffer = (kind, data, how = gl.STATIC_DRAW) => { const made = gl.createBuffer(); gl.bindBuffer(kind, made); gl.bufferData(kind, data, how); return made; };
 	const point = (at, size, kind, isPart = false) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, kind, isPart, 0, 0); };
-	// The pictures of what a thing looks like, or the one of its cloth, with smaller ones of them for when it is further away
-	function looks(kind, sides, dots) {
-		const made = gl.createTexture();
+	// The pictures of what a thing looks like, or the one of its cloth, with smaller ones of them for when it is further away. They are only handed over once, and stay there.
+	function looks({ isCloth, name, sides, dots }) {
+		if (kept.has(name)) return kept.get(name);
+		const made = gl.createTexture(), kind = isCloth ? gl.TEXTURE_2D : gl.TEXTURE_2D_ARRAY;
+		kept.set(name, made);
 		look(0, kind, made);
-		if (kind === gl.TEXTURE_2D_ARRAY) {
+		if (!isCloth) {
 			gl.texStorage3D(kind, Math.log2(Math.max(...dots)) + 1, gl.RGBA8, ...dots, sides.length);
 			sides.forEach((one, k) => gl.texSubImage3D(kind, 0, 0, 0, k, ...dots, 1, gl.RGBA, gl.UNSIGNED_BYTE, one));
 		} else gl.texImage2D(kind, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sides[0]);
@@ -348,7 +355,7 @@ export function createPaint(canvas, { light, dark, back }) {
 		if (sharpest) gl.texParameterf(kind, sharpest.TEXTURE_MAX_ANISOTROPY_EXT, 4);
 		return made;
 	}
-	// A net is put there when it is drawn first. What is in it: see models.js for a hard thing, and garments.js for clothes.
+	// A net goes there when it is drawn first. What is in it: see solids.js for a hard thing, and garments.js for clothes.
 	function put(net) {
 		const all = gl.createVertexArray();
 		gl.bindVertexArray(all);
@@ -360,15 +367,14 @@ export function createPaint(canvas, { light, dark, back }) {
 		if (net.isCloth) { out = buffer(gl.ARRAY_BUFFER, net.outs, gl.DYNAMIC_DRAW); point(2, 3, gl.FLOAT); }
 		const index = buffer(gl.ELEMENT_ARRAY_BUFFER, net.index), kind = net.isCloth ? gl.TEXTURE_2D : gl.TEXTURE_2D_ARRAY;
 		gl.bindVertexArray(null);
-		net.parts = { all, at, out, rest: [uv, index], kind, looks: looks(kind, net.looks, net.dots), many: net.index.length, solid: net.index.length - (net.through || 0) * 3 };
+		net.parts = { all, at, out, rest: [uv, index], kind, looks: looks(net), many: net.index.length, solid: net.index.length - (net.through || 0) * 3 };
 		net.isNew = false;
 	}
 	function forget(net) {
 		if (!net.parts) return;
-		const { all, at, out, rest, looks: its } = net.parts;
+		const { all, at, out, rest } = net.parts;
 		gl.deleteVertexArray(all);
 		for (const one of [at, out, ...rest]) if (one) gl.deleteBuffer(one);
-		gl.deleteTexture(its);
 		net.parts = null;
 	}
 	// The points of clothes are somewhere else now.
@@ -381,12 +387,13 @@ export function createPaint(canvas, { light, dark, back }) {
 	}
 
 	return {
-		gl, aim, move, forget,
+		gl, aim, forget, looks,
 		isLost: () => gl.isContextLost(),
 		// view: see view.js. some: all there is, from the one that is furthest away to the nearest. Each has its net, where it is (place, and turn, how it is turned),
 		// how much of it can be seen (much), and how it is lit (gives, and lit, far and door as in stage.js). hasMoved: if not, the shadows are as they were.
 		// spots: light on the floor, each as where it is, how large, its color, how much, and how soon it gets less. glow: where a tear is, and how much light comes out of it
 		draw({ view, some, hasMoved, spots, glow }) {
+			some = some.filter(({ net }) => net.parts || net.isCloth || kept.has(net.name)); // after the graphics were away, some of them have to be loaded again
 			for (const { net } of some) if (!net.parts) put(net); else if (net.isNew) { move(net); net.isNew = false; }
 			if (hasMoved) cast(some.filter(({ shade }) => shade > 0));
 			gl.viewport(0, 0, canvas.width, canvas.height);
@@ -424,6 +431,6 @@ export function createPaint(canvas, { light, dark, back }) {
 			}
 			gl.disable(gl.DEPTH_TEST);
 		},
-		end() { gl.getExtension("WEBGL_lose_context")?.loseContext(); },
+		end: giveBack,
 	};
 }
