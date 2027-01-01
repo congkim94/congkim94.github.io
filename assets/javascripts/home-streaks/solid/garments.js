@@ -4,7 +4,7 @@
 import { MADE } from "../made.js?v=1";
 import { gathers } from "../through.js?v=6";
 import { createBed, layers, topsOf } from "./beds.js?v=2";
-import { createDress, loadDress } from "./dress.js?v=4";
+import { createDress, loadDress } from "./dress.js?v=5";
 import { STEP } from "./engine.js?v=3";
 import { about, after, axes, plus } from "./space.js?v=1";
 import { AHEAD, RIGHT, UP } from "./view.js?v=2";
@@ -14,7 +14,7 @@ import { WEIGHT, createWeave, shaped, threads } from "./weave.js?v=6";
 // moving against each other, per second. rough: how little it shines, fuzz: how much light its fibers catch, and light: how bright the lamps are for it, so that it looks like on a phone.
 const LIKE = {
 	pants: { patch: 0.13, firm: 50, calms: 10, rough: 0.9, fuzz: 0.06, light: 1.17 }, bomber: { patch: 0.15, firm: 48, calms: 11, rough: 0.55, fuzz: 0, light: 1.1 },
-	shirt: { patch: 0.1, firm: 26, calms: 8, rough: 0.88, fuzz: 0, light: 1.43 }, blazer: { patch: 0.13, firm: 50, calms: 11, rough: 0.82, fuzz: 0.1, light: 1.28 },
+	shirt: { patch: 0.1, firm: 26, calms: 8, rough: 0.88, fuzz: 0, light: 1.43 }, blazer: { patch: 0.13, firm: 50, calms: 11, rough: 0.82, fuzz: 0.1, light: 0.67 },
 };
 const NEAR = 0.03, SOONER = 0.045, INTO = 0.005; // m that something is away from it and still counts as in its way, and how many seconds ahead of that when it is fast. And m from which on it pushes into cloth that lies there
 const GRIP = 0.05, FOLLOWS = 19; // m around the place where the hand holds it, and how soon it follows the hand, per second: the heavier, the later

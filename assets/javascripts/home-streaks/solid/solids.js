@@ -9,9 +9,9 @@ import { SLOWS, edge } from "../through.js?v=6";
 import { IN, above, isSame, kindOf, stop } from "./beds.js?v=2";
 import { anyWay, come, falling } from "./comes.js?v=4";
 import { FALLS, STEP, createEngine, loadEngine } from "./engine.js?v=3";
-import { createGarments } from "./garments.js?v=8";
-import { loadModel, shape } from "./models.js?v=4";
-import { createPaint } from "./paint.js?v=6";
+import { createGarments } from "./garments.js?v=9";
+import { loadModel, shape } from "./models.js?v=5";
+import { createPaint } from "./paint.js?v=7";
 import { about, axes, between, dot, mixed, plus, spun, after, times, turned } from "./space.js?v=1";
 import { AHEAD, createView } from "./view.js?v=2";
 
