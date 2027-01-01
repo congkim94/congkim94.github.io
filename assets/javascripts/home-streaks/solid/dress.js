@@ -1,9 +1,10 @@
 // What is seen of a garment. The net that moves (weave.js) has few points, so that it is quick. Drawn like that it would look like folded paper. So each of its triangles is cut in four
 // here, and each of those again, and all of it gets round on the way, as Charles Loop found out. Its edges get as thick as its cloth, and what is sewn on rides on top: a lapel, a pocket, a button.
 // models/streaks/clothes_solid.py makes the files, puts what is sewn on there, and cuts the net in the same way for that. In meters: x to the side, y up, z to the front.
-import { fetched, unfold } from "./models.js?v=2";
+import { fetched, unfold } from "./models.js?v=3";
 
 const ROWS = [0.25, 0.5, 0.75, 1].map((part) => [Math.cos(part * Math.PI), Math.sin(part * Math.PI)]); // the edge of the cloth is half a circle, from its outside to its inside
+const RINGS = 5; // so many points away from its edge its inside is where its outside is: it is only seen through an opening, and would stand out behind a fold
 
 // One time finer. of: which point each corner of a triangle is. A point has more than one corner where the picture of the cloth is cut: first come the points themselves, and then the other corners.
 function finer({ points, of, index, uv }) {
@@ -57,12 +58,13 @@ function finer({ points, of, index, uv }) {
 	};
 }
 
-// The edges of a net: each of their points, with the one before and the one after it, and all of their sides
+// The edges of a net: all of their sides, and each of the corners there, with the point before and the one after it. Where the picture of the cloth is cut a point has two of them.
 function rims({ of, index }) {
-	const sides = new Map(), after = new Map(), before = new Map();
-	for (let t = 0; t < index.length; t += 3) for (let i = 0; i < 3; i++) { const a = of[index[t + i]], b = of[index[t + ((i + 1) % 3)]], key = a < b ? a * 65536 + b : b * 65536 + a; if (sides.has(key)) sides.set(key, null); else sides.set(key, [a, b]); }
-	for (const side of sides.values()) if (side) { after.set(side[0], side[1]); before.set(side[1], side[0]); }
-	return [...after].map(([at, next]) => ({ at, next, before: before.get(at) ?? at }));
+	const all = new Map(), after = new Map(), before = new Map();
+	for (let t = 0; t < index.length; t += 3) for (let i = 0; i < 3; i++) { const one = index[t + i], two = index[t + ((i + 1) % 3)], a = of[one], b = of[two], key = a < b ? a * 65536 + b : b * 65536 + a; all.set(key, all.has(key) ? null : [one, two]); }
+	const sides = [...all.values()].filter(Boolean);
+	for (const [one, two] of sides) { after.set(of[one], of[two]); before.set(of[two], of[one]); }
+	return { sides, edge: [...new Set(sides.flat())].map((at) => ({ at, next: after.get(of[at]) ?? of[at], before: before.get(of[at]) ?? of[at] })) };
 }
 
 // What is in the files of a garment. Its net: how it hangs, and the ways that it lies when somebody laid it down (lies). flies: how it may be turned when it comes down, and how fast that changes. some: a few of its
@@ -79,17 +81,25 @@ export async function loadDress(name) {
 // net: see loadDress(). Of what is sewn on, each point is on a triangle of the finest net: which one that is (on), how much of its second and third corner counts there (much), and how far it is from there
 // (off, m): along its first side, across that, and up. ways: the way that it faces, in the same directions. shines: whether it is hard, and shines.
 export function createDress({ points, of, index, uv, thick, sewn: { on, much, off, ways, uv: itsUv, shines, index: its } }) {
-	const one = finer({ points, of, index, uv: Float32Array.from(uv, (each) => each / 65535) }), two = finer(one), edge = rims(two), corners = two.of.length, many = on.length, first = corners + edge.length * ROWS.length, whole = first + many;
+	const one = finer({ points, of, index, uv: Float32Array.from(uv, (each) => each / 65535) }), two = finer(one), { sides, edge } = rims(two), corners = two.of.length, many = on.length, first = corners + edge.length * ROWS.length, whole = first + many;
 	const at = new Float32Array(one.points * 3), turned = new Float32Array(one.points * 3), place = new Map(edge.map(({ at: k }, n) => [k, n]));
 
 	// What is drawn: what is sewn on and the edges, and then the cloth. And for the shadows the net that is only half as fine.
-	const row = (n, k) => (n ? corners + (n - 1) * edge.length + place.get(k) : k), strips = edge.flatMap(({ at: a, next: b }) => ROWS.flatMap((_, n) => [row(n, b), row(n, a), row(n + 1, a), row(n, b), row(n + 1, a), row(n + 1, b)]));
+	const row = (n, k) => (n ? corners + (n - 1) * edge.length + place.get(k) : k), strips = sides.flatMap(([a, b]) => ROWS.flatMap((_, n) => [row(n, b), row(n, a), row(n + 1, a), row(n, b), row(n + 1, a), row(n + 1, b)]));
 	const casts = Array.from(one.index, (k) => one.of[k]), list = Uint16Array.from([...Array.from(its, (k) => k + first), ...strips, ...two.index, ...casts]), above = its.length + strips.length, cloth = above + two.index.length;
 	const flat = new Uint16Array(whole * 2), gloss = new Uint8Array(whole);
 	for (let k = 0; k < corners * 2; k++) flat[k] = Math.round(two.uv[k] * 65535);
 	edge.forEach(({ at: k }, n) => ROWS.forEach((_, r) => flat.set([flat[k * 2], flat[k * 2 + 1]], (corners + r * edge.length + n) * 2)));
 	flat.set(itsUv, first * 2);
-	gloss.set(shines, first);
+	// Up to a half it is how near cloth is to its edge, and above that how much what is sewn on shines
+	const near = new Uint8Array(two.points);
+	for (const { at: k } of edge) near[two.of[k]] = RINGS;
+	for (let ring = RINGS; ring > 1; ring--) for (let t = 0; t < two.index.length; t += 3) {
+		const a = two.of[two.index[t]], b = two.of[two.index[t + 1]], c = two.of[two.index[t + 2]];
+		if (near[a] === ring || near[b] === ring || near[c] === ring) { near[a] ||= ring - 1; near[b] ||= ring - 1; near[c] ||= ring - 1; }
+	}
+	for (let k = 0; k < corners; k++) gloss[k] = (near[two.of[k]] / RINGS) * 127;
+	for (let n = 0; n < many; n++) gloss[first + n] = shines[n] && 128 + (shines[n] >> 1);
 
 	// Where all of it is, and the way that it faces, when the points of the net are there
 	function show(from, to, outs) {

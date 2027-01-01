@@ -143,13 +143,13 @@ in vec2 vAt; uniform vec4 uColor; uniform float uSoft; out vec4 color;
 ${NOISE}
 void main() { float a = pow(max(1.0 - dot(vAt, vAt), 0.0), uSoft) * uColor.a; a = max(a + (noise() - 0.5) / 255.0, 0.0); color = vec4(uColor.rgb * a, a); }`];
 
-// A thing. CLOTH: its points move, and all of it is of the same cloth, but for what is sewn on and shines. uUnder: how far its inside is under its outside, m.
+// A thing. CLOTH: its points move, and all of it is of the same cloth, but for what is sewn on and shines. uUnder: how far its inside is under its outside at an edge, m.
 const THING = (isCloth) => [`#version 300 es
 layout(location = 0) in vec3 aAt; layout(location = 1) in vec2 aUv; layout(location = 2) in vec3 aOut; layout(location = 3) in float aShines;
 uniform mat4x3 uPlace; uniform mat4 uView; uniform vec2 uSize; uniform float uUnder;
 out vec3 vAt, vOut; out vec2 vUv, vSeen; out float vShines;
 void main() {
-	vAt = uPlace * vec4(aAt, 1.0)${isCloth ? " - aOut * uUnder" : ""}; vUv = aUv; vOut = aOut; vShines = aShines;
+	vAt = uPlace * vec4(aAt, 1.0)${isCloth ? " - aOut * uUnder * min(aShines * 2.0, 1.0)" : ""}; vUv = aUv; vOut = aOut; vShines = max(aShines * 2.0 - 1.0, 0.0); // see dress.js
 	gl_Position = uView * vec4(vAt, 1.0);
 	vSeen = (gl_Position.xy / gl_Position.w * vec2(0.5, -0.5) + 0.5) * uSize;
 }`, `#version 300 es

@@ -3,7 +3,7 @@
 // In meters and seconds (view.js).
 import { MADE } from "../made.js?v=1";
 import { gathers } from "../through.js?v=6";
-import { createDress, loadDress } from "./dress.js?v=1";
+import { createDress, loadDress } from "./dress.js?v=2";
 import { STEP } from "./engine.js?v=1";
 import { about, after, axes, plus } from "./space.js?v=1";
 import { AHEAD, RIGHT, UP } from "./view.js?v=1";

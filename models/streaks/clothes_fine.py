@@ -47,10 +47,11 @@ def closest(p, a, b, c):
     return out
 class Nearest:
     """the nearest place on a net: on which of its triangles that is, and how much each corner of it counts there"""
-    def __init__(s, points, faces): s.at, s.faces = np.asarray(points, float)[faces], faces; s.tree = cKDTree(s.at.mean(1))
-    def __call__(s, p, many=40):
-        _, near = s.tree.query(p, k=min(many, len(s.at))); least, on, much = np.full(len(p), np.inf), np.zeros(len(p), int), np.zeros((len(p), 3))
-        for t in near.T: w = closest(p, *s.at[t].transpose(1, 0, 2)); far = ((p-(s.at[t]*w[:,:,None]).sum(1))**2).sum(1); better = far < least; least[better], on[better], much[better] = far[better], t[better], w[better]
+    def __init__(s, points, faces): s.at, s.faces = np.asarray(points, float)[faces], faces; s.tree = cKDTree(s.at.mean(1)); s.out = np.cross(s.at[:,1]-s.at[:,0], s.at[:,2]-s.at[:,0])
+    def __call__(s, p, way=None):
+        """way: how each of the places faces. Then it isn't on what faces the other way, as a sleeve does that hangs next to it"""
+        _, near = s.tree.query(p, k=min(40 if way is None else 200, len(s.at))); least, on, much = np.full(len(p), np.inf), np.zeros(len(p), int), np.zeros((len(p), 3))
+        for t in near.T: w = closest(p, *s.at[t].transpose(1, 0, 2)); far = ((p-(s.at[t]*w[:,:,None]).sum(1))**2).sum(1)+(0 if way is None else (s.out[t]*way).sum(1) < 0); better = far < least; least[better], on[better], much[better] = far[better], t[better], w[better]
         return on, much
 def taken(values, faces, on, much): return (np.asarray(values, float)[faces[on]]*much[:,:,None]).sum(1)
 

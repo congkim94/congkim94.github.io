@@ -7,13 +7,13 @@ here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here)
 import bpy, bmesh
 from clothes import CLOTHES
 from clothes_fine import *
-from clothes_flat import down, ironed, laid
+from clothes_flat import down, ironed, laid, soft
 from clothes_limbs import isLimb, spread
 from clothes_net import Net, linear
 from files import pack
 what, folder = sys.argv[1:3]; OUT, PX, SPP = os.environ['OUT'], int(os.environ.get('PX', 1024)), int(os.environ.get('SPP', 32)); it = CLOTHES[what]; its = it['solid']
 FINE, SMALL, HARD = .0105, .045, ('horn', 'dark', 'steel', 'black') # m: how fine the net of what is sewn on is, and what is so small that it doesn't bend with the cloth. And what isn't cloth
-STEP, OFF = .0005, .00005 # m: how exactly its points are told, and those of what is sewn on
+STEP, OFF, LOW = .0005, .00005, .0006 # m: how exactly its points are told, and those of what is sewn on. And how far that is from the cloth where it is flat on it
 began = time.time()
 def say(*all_): print(what, *all_, f'{time.time()-began:.0f} s', flush=True)
 
@@ -36,17 +36,20 @@ np.savez(f'{OUT}/rest.npz', rest=whole, faces=faces0, falls=np.array([whole])); 
 ours = lambda p: np.c_[p[:,0], p[:,2], -p[:,1]]; theirs = lambda p: np.c_[p[:,0], -p[:,2], p[:,1]] # Blender has z up
 def numbers(data, name, size): got = np.empty(len(data)*size); data.foreach_get(name, got); return got.reshape(-1, size) if size > 1 else got
 base = Nearest(at, fine.faces); sewn = []
-def rides(p, n, isHard):
-    """how each of its points rides on the cloth: on which triangle, how much its corners count, how far it is from there, and how it faces"""
-    on, much = base(p.mean(0, keepdims=True) if isHard else p)
+def rides(p, n, isHard, way=None):
+    """how each of its points rides on the cloth: on which triangle, how much its corners count, how far it is from there, and how it faces. way: see Nearest"""
+    on, much = base(p.mean(0, keepdims=True)) if isHard else base(p, way)
     if isHard: on, much = np.repeat(on, len(p)), np.repeat(much, len(p), 0)
     foot, F = frames(at, out, fine.faces, on, much); off = np.einsum('nij,nj->ni', F, p-foot); up = off[:,2].min() if isHard else off[:,2]; off[:,2] += np.where(up > .006, (up-.006)*(its['rises']-1), 0); return on, much, off, np.einsum('nij,nj->ni', F, n) # what stands out far is pressed down a little
-def shell(p, f, thick):
-    """a piece of cloth: its upper side, and its edge, which is round"""
+def pressed(p, way, seam):
+    """a piece of cloth that is sewn on, as flat on the garment as that is where it goes into a seam, and where it gets to its side or its back: a corner there would stand out once the garment lies on the floor. seam: 0 in a seam, up to 1 further away"""
+    on, much = base(p, way); foot, _ = frames(at, out, fine.faces, on, much); up = taken(out, fine.faces, on, much); up /= np.linalg.norm(up, axis=1, keepdims=True); high = ((p-foot)*up).sum(1); return p-up*(np.maximum(high-LOW, 0)*(1-soft(up[:,2]/.6)*seam))[:,None]
+def shell(p, f, thick, seam):
+    """a piece of cloth: its upper side, and its edge, which is round. It gets as thin as nothing where it is sewn into a seam. seam: see pressed()"""
     n = ways(p, f); e, many = edges_of(f); rim = {tuple(k) for k in e[many == 1].tolist()}; after = {a: b for t in f.tolist() for a, b in zip(t, t[1:]+t[:1]) if (min(a, b), max(a, b)) in rim}; before = {b: a for a, b in after.items()}; ends = np.array(sorted(after)); nth = {k: i for i, k in enumerate(ends.tolist())}
-    along = p[[after[k] for k in ends.tolist()]]-p[[before.get(k, k) for k in ends.tolist()]]; aside = np.cross(along, n[ends]); aside /= np.maximum(np.linalg.norm(aside, axis=1, keepdims=True), 1e-12); q, w, rows = [p+n*thick], [n.copy()], [ends]; w[0][ends] = n[ends]*.87+aside*.5
-    for up, far, tilt in ((.6, .3, .35), (-.15, .2, -.15)): rows.append(sum(map(len, q))+np.arange(len(ends))); q.append(p[ends]+n[ends]*thick*up+aside*thick*far); w.append(n[ends]*tilt+aside*math.sqrt(1-tilt*tilt))
-    strips = [t for one, two in zip(rows, rows[1:]) for k in ends.tolist() for i, j in [(nth[k], nth[after[k]])] for t in ((one[j], one[i], two[i]), (one[j], two[i], two[j]))]; return np.concatenate(q), np.concatenate(w), np.r_[f, np.array(strips)], np.r_[np.arange(len(p)), ends, ends]
+    along = p[[after[k] for k in ends.tolist()]]-p[[before.get(k, k) for k in ends.tolist()]]; aside = np.cross(along, n[ends]); aside /= np.maximum(np.linalg.norm(aside, axis=1, keepdims=True), 1e-12); thick = thick*np.maximum(seam, .1)[:,None]; q, w, rows = [p+n*thick], [n.copy()], [ends]; w[0][ends] = n[ends]*.87+aside*.5; thin = seam[ends] < .05; w[0][ends[thin]] = n[ends[thin]]; q[0][ends[thin]] = p[ends[thin]]
+    for up, far, tilt in ((.6, .3, .35), (-.15, .2, -.15)): rows.append(sum(map(len, q))+np.arange(len(ends))); q.append(p[ends]+n[ends]*thick[ends]*up+aside*thick[ends]*far); w.append(n[ends]*tilt+aside*math.sqrt(1-tilt*tilt))
+    strips = [t for one, two in zip(rows, rows[1:]) for k in ends.tolist() for i, j in [(nth[k], nth[after[k]])] if not (thin[i] and thin[j]) for t in ((one[j], one[i], two[i]), (one[j], two[i], two[j]))]; return np.concatenate(q), np.concatenate(w), np.r_[f, np.array(strips)], np.r_[np.arange(len(p)), ends, ends]
 def hard(p, f):
     """what has sharp edges: there each side faces its own way"""
     t = p[f]; n = np.cross(t[:,1]-t[:,0], t[:,2]-t[:,0]); unit = n/np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-15); at = [[] for _ in p]; [at[v].append(k) for k, q in enumerate(f.tolist()) for v in q]; seen, of, w, g = {}, [], [], np.empty_like(f)
@@ -59,16 +62,17 @@ def hard(p, f):
 for o in [o for o in bpy.context.scene.objects if o.type in ('MESH', 'CURVE') and o != cloth]:
     paint = o.material_slots[0].material; isHard = paint.name.split('.')[0] in HARD
     if 't' in o.modifiers and 'b' in o.modifiers:
-        d = o.data; b = bmesh.new(); b.from_mesh(d); bmesh.ops.triangulate(b, faces=b.faces[:]); f = np.array([[v.index for v in t.verts] for t in b.faces]); b.free(); p = ours(numbers(d.vertices, 'co', 3)); own = numbers(d.attributes['rest'].data, 'vector', 3), numbers(d.attributes['rim'].data, 'value', 1)
-        q, g = even(p, f, FINE, 10); on, much = Nearest(p, f)(q); r, rim = taken(own[0], f, on, much), (own[1][f[on]]*much).sum(1); on, much = base(q)
+        d = o.data; b = bmesh.new(); b.from_mesh(d); bmesh.ops.triangulate(b, faces=b.faces[:]); f = np.array([[v.index for v in t.verts] for t in b.faces]); b.free(); p = ours(numbers(d.vertices, 'co', 3)); own = numbers(d.attributes['rest'].data, 'vector', 3), np.c_[numbers(d.attributes['rim'].data, 'value', 1), numbers(d.attributes['seam'].data, 'value', 1)]
+        q, g = even(p, f, FINE, 10); on, much = Nearest(p, f)(q); r, (rim, seam) = taken(own[0], f, on, much), taken(own[1], f, on, much).T; seam = soft(seam/.018); on, much = base(q)
         if (ways(q, g)*taken(out, fine.faces, on, much)).sum() < 0: g = g[:, ::-1]
-        q, n, g, of = shell(q, g, o.modifiers['t'].thickness); r, rim = r[of], rim[of]
+        way = ways(q, g); q, n, g, of = shell(pressed(q, way, seam), g, o.modifiers['t'].thickness, seam); r, rim, way, seam = r[of], rim[of], way[of], seam[of]
     else:
         e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = bpy.data.meshes.new_from_object(e); m.transform(o.matrix_world); b = bmesh.new(); b.from_mesh(m); bmesh.ops.triangulate(b, faces=b.faces[:]); bmesh.ops.remove_doubles(b, verts=b.verts[:], dist=1e-6); b.to_mesh(m); b.free(); few = bpy.data.objects.new('few', m); bpy.context.collection.objects.link(few)
         fewer = few.modifiers.new('fewer', 'DECIMATE'); fewer.ratio = min(1, {'dark': 14}.get(paint.name.split('.')[0], 150 if np.ptp(numbers(m.vertices, 'co', 3), 0).max() < SMALL else 900)/max(len(m.polygons), 1)); e = few.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); q = ours(numbers(e.vertices, 'co', 3)); g = np.array([p.vertices[:] for p in e.polygons]); bpy.data.objects.remove(few, do_unlink=True)
-        if np.einsum('ij,ij->', q[g[:,0]]-q.mean(0), np.cross(q[g[:,1]]-q[g[:,0]], q[g[:,2]]-q[g[:,0]])) < 0: g = g[:, ::-1]
-        q, n, g = hard(q, g); r, rim = q, np.ones(len(q))
-    sewn.append(dict(paint=paint, rides=rides(q, n, isHard and np.ptp(q, 0).max() < SMALL), faces=g, rest=r, rim=rim, shine=float(isHard), at=q))
+        all_ = ours(numbers(m.vertices, 'co', 3)), np.array([p.vertices[:] for p in m.polygons]); faced = lambda p, f: np.cross(p[f[:,1]]-p[f[:,0]], p[f[:,2]]-p[f[:,0]]); on, _ = Nearest(*all_)(q[g].mean(1)); over = (faced(q, g)*faced(*all_)[on]).sum(1) < 0; g[over] = g[over][:, ::-1] # with fewer triangles some of them lie the wrong way round
+        if np.einsum('ij,ij->', q[g[:,0]]-q.mean(0), faced(q, g)) < 0: g = g[:, ::-1]
+        q, n, g = hard(q, g); r, rim, way, seam = q, np.ones(len(q)), None, np.ones(len(q))
+    sewn.append(dict(paint=paint, rides=rides(q, n, isHard and np.ptp(q, 0).max() < SMALL, way), faces=g, rest=r, rim=rim, seam=seam, shine=isHard*(.5 if paint.name.startswith('horn') else 1.), at=q))
 say(len(sewn), 'things sewn on, of', sum(len(s['rest']) for s in sewn), 'points and', sum(len(s['faces']) for s in sewn), 'triangles')
 
 # --- Laid flat for its picture
@@ -115,8 +119,8 @@ for m in kinds:
 def picture(kind, samples): scene.cycles.samples = samples; bpy.ops.object.bake(type=kind); got = np.empty(WIDE*WIDE*4, 'f4'); image.pixels.foreach_get(got); return got.reshape(WIDE, WIDE, 4)
 faced = picture('NORMAL', 4); scene.world.light_settings.distance = .03; limb = np.zeros(len(at), int); deep = 0
 for s_ in (1, -1): on, along = isLimb(what, at, s_); limb[on & (along > .03)] = s_
-limb = np.concatenate([limb[fine.faces[:,0]], *[limb[fine.faces[s['rides'][0][s['faces'][:,0]], 0]] for s in sewn]])
-for part in (0, 1, -1): low.data = net_of(limb == part); deep = np.maximum(deep, picture('AO', SPP)[...,0]) # a sleeve and the rest move against each other, so the one doesn't shade the other
+limb = np.concatenate([limb[fine.faces[:,0]], *[np.where(s['seam'][s['faces']].mean(1) < .5, 2, limb[fine.faces[s['rides'][0][s['faces'][:,0]], 0]]) for s in sewn]])
+for part in np.unique(limb): low.data = net_of(limb == part); deep = np.maximum(deep, picture('AO', SPP)[...,0]) # a sleeve and the rest move against each other, so the one doesn't shade the other. And where something is flat on the cloth it is one with it
 low.data = d
 for tree, main, end in mains:
     glow = tree.nodes.new('ShaderNodeEmission'); color = main.inputs['Base Color']

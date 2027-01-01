@@ -8,9 +8,9 @@ import { CM, RISES, createFloor } from "../floor.js?v=6";
 import { SLOWS, edge } from "../through.js?v=6";
 import { anyWay, come, falling } from "./comes.js?v=1";
 import { STEP, createEngine, loadEngine } from "./engine.js?v=1";
-import { createGarments } from "./garments.js?v=3";
-import { loadModel, shape } from "./models.js?v=2";
-import { createPaint } from "./paint.js?v=2";
+import { createGarments } from "./garments.js?v=4";
+import { loadModel, shape } from "./models.js?v=3";
+import { createPaint } from "./paint.js?v=3";
 import { about, axes, between, dot, mixed, plus, spun, after, times, turned } from "./space.js?v=1";
 import { AHEAD, createView } from "./view.js?v=1";
 
