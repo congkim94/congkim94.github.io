@@ -432,6 +432,8 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 			}
 			return null;
 		},
+		// Does something lie still there, for a finger? It may only come by.
+		isLying(at) { const found = this.find(at) || this.find(at, REACH); return Boolean(found) && rests(found.thing); },
 		// Takes the thing at this point into the hand. False when there is none.
 		take(at, isFinger = false) {
 			const found = this.find(at) || (isFinger ? this.find(at, REACH) : null);

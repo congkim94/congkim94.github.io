@@ -16,7 +16,7 @@ async function makeThings(how) {
 			if (solids) { await solids.load(); return solids; }
 		} catch { solids?.end(); }
 	}
-	return (await import("./home-streaks/things.js?v=32")).createThings(how);
+	return (await import("./home-streaks/things.js?v=33")).createThings(how);
 }
 
 // signal: ends it, when another experience takes its place (experiences.js).
@@ -146,26 +146,33 @@ export function enter({ panel, canvas, signal }) {
 	window.addEventListener("pointerup", (event) => { if (event.pointerType !== "touch") release(); }, { signal });
 	window.addEventListener("pointercancel", (event) => { if (event.pointerType !== "touch") undo(); }, { signal });
 
-	// A finger can also be there to scroll. It tears or carries when it goes across, or when it was held for a moment first.
+	// A finger can also be there to scroll. It tears or carries when it goes across, or when it was held for a moment first. Until then a thing that lies under it stays as it is.
 	const HELD = 170, MOVED = 7; // ms and px
-	let start = null, grips = false;
+	let start = null, grips = false, holding = 0;
+	const grip = () => { grips = true; if (!pulling) press(start, true); };
+	const leave = () => { clearTimeout(holding); start = null; };
 	panel.addEventListener("touchstart", ({ touches, target, timeStamp }) => {
+		leave();
 		if (touches.length > 1 || isTaken(target)) return undo();
-		start = { x: touches[0].clientX, y: touches[0].clientY, when: timeStamp };
+		const { clientX, clientY } = touches[0];
+		start = { clientX, clientY, when: timeStamp };
 		grips = false;
-		press(touches[0], true);
+		if (things?.isLying(place(start))) holding = setTimeout(grip, HELD);
+		else press(start, true);
 	}, { passive: true, signal });
 	panel.addEventListener("touchmove", (event) => {
-		if (!pulling) return;
+		if (!start) return;
+		const finger = event.touches[0];
 		if (!grips) {
-			const across = Math.abs(event.touches[0].clientX - start.x), down = Math.abs(event.touches[0].clientY - start.y);
+			const across = Math.abs(finger.clientX - start.clientX), down = Math.abs(finger.clientY - start.clientY);
 			if (Math.hypot(across, down) < MOVED) return;
-			if (down > across && event.timeStamp - start.when < HELD) return undo();
-			grips = true;
+			if (down > across && event.timeStamp - start.when < HELD) { leave(); return undo(); }
+			clearTimeout(holding);
+			grip();
 		}
 		if (event.cancelable) event.preventDefault();
-		pull(event.touches[0]);
+		pull(finger);
 	}, { passive: false, signal });
-	panel.addEventListener("touchend", () => release(), { signal });
-	panel.addEventListener("touchcancel", undo, { signal });
+	panel.addEventListener("touchend", () => { leave(); release(); }, { signal });
+	panel.addEventListener("touchcancel", () => { leave(); undo(); }, { signal });
 }
