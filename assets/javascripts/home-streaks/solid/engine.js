@@ -6,7 +6,8 @@ import { CELL, kinds } from "./beds.js?v=2";
 import { between, cross, dot, plus, times, turned, undone, unit } from "./space.js?v=1";
 
 const FILE = "/assets/javascripts/vendor/rapier3d.bin?v=1";
-export const STEP = 1 / 120, FALLS = 7.1; // s, and m/s². That is a little slower than it really is, as on a phone
+export let STEP = 1 / 120; // s. A phone takes steps that are twice as long, see createEngine()
+export const FALLS = 7.1; // m/s². That is a little slower than it really is, as in the pictures of them
 const FLOOR = 0.5, CLOTH = 0.8, THICK = 1; // how well the floor holds on to things, and cloth, and m that the walls are thick
 const WALL = 1, THING = 2, BED = 4, ALL = 0xffff, kind = (its, meets = ALL) => ((its << 16) | meets) >>> 0; // what something is, and what it can touch
 const PULL = 19, FASTEST = 9, STRONG = 40, SWINGS = 3.5, KEEPS = 14; // how fast the hand draws a thing to it, per second and m/s at most, and how hard, in times its weight. How soon it stops swinging, and how firmly the hand keeps its front to the front
@@ -19,7 +20,10 @@ export const loadEngine = () => (isThere ||= fetch(FILE).then((answer) => {
 	return start(new Response(answer.body.pipeThrough(new DecompressionStream("gzip")), { headers: { "Content-Type": "application/wasm" } }));
 }).catch((error) => { isThere = null; throw error; }));
 
-export function createEngine() {
+// isPhone: it has half as much to do then, with steps that are twice as long
+export function createEngine(isPhone = false) {
+	STEP = isPhone ? 1 / 60 : 1 / 120;
+	const turns = isPhone ? 0.36 : 0.2; // how much of that the hand does in one step
 	const world = new World(way([0, -FALLS, 0])), ray = new Ray(way([0, 0, 0]), way([0, 0, -1])), owners = new Map(), beds = [];
 	let walls = [];
 	world.timestep = STEP;
@@ -90,7 +94,7 @@ export function createEngine() {
 			if (hard > most) push = times(push, most / hard);
 			body.applyImpulseAtPoint(way(push), way(held), true);
 			const spin = list(body.angvel()), around = times(faces, dot(spin, faces)), off = times(cross(turned(how, front), faces), KEEPS);
-			body.setAngvel(way(plus(times(around, Math.exp(-SWINGS * STEP)), plus(times(plus(spin, around, -1), 0.8), off, 0.2))), true);
+			body.setAngvel(way(plus(times(around, Math.exp(-SWINGS * STEP)), plus(times(plus(spin, around, -1), 1 - turns), off, turns))), true);
 		},
 		step() { world.step(); },
 		end() { world.free(); },

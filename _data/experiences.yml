@@ -30,9 +30,9 @@
   solid:
     - /assets/javascripts/home-streaks/solid/solids.js?v=9
     - /assets/javascripts/home-streaks/solid/beds.js?v=2
-    - /assets/javascripts/home-streaks/solid/comes.js?v=4
+    - /assets/javascripts/home-streaks/solid/comes.js?v=5
     - /assets/javascripts/home-streaks/solid/dress.js?v=5
-    - /assets/javascripts/home-streaks/solid/engine.js?v=3
+    - /assets/javascripts/home-streaks/solid/engine.js?v=4
     - /assets/javascripts/home-streaks/solid/garments.js?v=9
     - /assets/javascripts/home-streaks/solid/models.js?v=6
     - /assets/javascripts/home-streaks/solid/paint.js?v=7

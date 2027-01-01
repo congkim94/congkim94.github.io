@@ -7,8 +7,8 @@ import { cover } from "../dots.js?v=1";
 import { CM, RISES, createFloor } from "../floor.js?v=7";
 import { SLOWS, edge } from "../through.js?v=6";
 import { IN, above, isSame, kindOf, stop } from "./beds.js?v=2";
-import { anyWay, come, falling } from "./comes.js?v=4";
-import { FALLS, STEP, createEngine, loadEngine } from "./engine.js?v=3";
+import { anyWay, come, falling } from "./comes.js?v=5";
+import { FALLS, STEP, createEngine, loadEngine } from "./engine.js?v=4";
 import { createGarments } from "./garments.js?v=9";
 import { loadModel, shape } from "./models.js?v=6";
 import { createPaint } from "./paint.js?v=7";
@@ -17,7 +17,8 @@ import { AHEAD, createView } from "./view.js?v=2";
 
 const WIDE = 170, TALLEST = Math.max(...THINGS.filter(([name]) => !MADE[name].lies).map(([, long]) => long)) / 100; // the floor is as many cm wide, where there is less room for it than that, and things are smaller. And how high the tallest of them stands, m
 // How small things can be. How many dots there are to a px: at most, at least, and when it is tried whether that is quick enough. In how many ms a picture has to be drawn then, and how often it can try.
-const COMPUTER = { smallest: 0.5, dots: 2, least: 0.8, tried: 0.8, enough: 28, tries: 5 }, PHONE = { smallest: 0.42, dots: 3, least: 1.2, tried: 1.5, enough: 24, tries: 6 };
+// longest: seconds between two pictures. When it takes longer than that they get slower. fewest: and it never has fewer dots than that, in parts of what it was quick enough for.
+const COMPUTER = { smallest: 0.5, dots: 2, least: 0.8, tried: 0.8, enough: 28, tries: 5, longest: 0.15, fewest: 0 }, PHONE = { smallest: 0.42, dots: 3, least: 1.2, tried: 1.5, enough: 24, tries: 6, longest: 0.1, fewest: 0.6 };
 const LARGE = 0.8; // of their size. On a phone where things are smaller than that, pictures in half the size are fine enough for them: that is a third to load, and a fourth of the memory
 const GOOD = 14, SOONEST = 10.5; // ms. A phone that needs less than that for it gets more dots, also while things move. And it never draws sooner than that after the picture before, as some would do it 120 times a second
 const WAITS = 0.12, LEAVES = 0.55; // seconds until it comes, while its light already gets dim, and until what has to go is gone
@@ -28,11 +29,11 @@ const ROLLS = { ball: 1.1, roller: 1.3 }, TURNS = 0.5, SLOWLY = 1.2, STOPS = 9; 
 const HANGS = 0.42, PAST = 0.15; // m that clothes in the hand are above the floor, and that they can reach past the wall at the back, as nobody sees that
 const PLAY = 0.42, BESIDE = 0.05; // how far back the cat plays (0 at the front, 1 at the wall), and how much nearer the ball is
 const PUSHES = 0.05, MANY = 1; // m/s. What is slower than that doesn't move clothes that lie there. And how many clothes can move at the same time without less work on each. On a phone that is only the one in the hand
+const RARELY = 4; // steps. A phone works out its clothes once for each picture, when it is too slow to do that more often, but no less often than that. So it doesn't fall further and further behind
 const BEATS = 12, GOT = 0.004, GIVESUP = 0.4; // steps: how often it is looked who lies on whom, and how high the clothes are that still move. And m that something that lies on them can be off before it is moved. And seconds that something tries to get out of them, before it is under them
-const CALM = 0.02, TREMBLES = 0.006, CALMS = 0.8; // m/s: what is slower than that wasn't pushed. And m: when nothing has moved further than that for so many seconds, all of it lies still
+const CALM = 0.02, TREMBLES = [[0.006, 0.8], [0.02, 2.4]]; // m/s: what is slower than that wasn't pushed. And m and seconds: when nothing has got further than that for so long, all of it lies still. A shoe may rock on soft clothes for ever, and that goes further
 const DROPS = 0.3, CLEAR = 0.02; // m/s and m: what falls that fast, so high over clothes that have come down, but still move, comes down on them
 const SETTLES = 0.25; // seconds that all have to lie still, before one that lies too high has to go
-const LONGEST = 0.15; // seconds between two pictures. When it takes longer than that they get slower
 const MOST = 3.2e6, FEWER = 0.8, SLOW = 1 / 38; // dots in all. And how many of them are left when the pictures take longer than that, seconds
 const REACH = 9; // px around a thing that still count as on it, for a finger
 
@@ -49,7 +50,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	if (!paint) return null;
 	before.after(canvas);
 	const floor = createFloor(), models = {}, garments = createGarments({ isFine: !isPhone }), its = isPhone ? PHONE : COMPUTER;
-	let loads = null, engine = null, view = null, room = null, walls = [], corner = null, things = [], row = THINGS.map((_, k) => k), hand = null, raf = 0, last = 0, left = 0, lamp = 0, waits = 0, plays = false, hasMoved = true, came = 0, best = 1, sharp = 1, dots = 0, late = 0, isSharp = false, beats = 0, isLaid = false, calm = 0;
+	let loads = null, engine = null, view = null, room = null, walls = [], corner = null, things = [], row = THINGS.map((_, k) => k), hand = null, raf = 0, last = 0, left = 0, lamp = 0, waits = 0, plays = false, hasMoved = true, came = 0, best = 1, sharp = 1, dots = 0, late = 0, isSharp = false, beats = 0, taken = 1, isLaid = false, calm = [0, 0];
 
 	// --- What is there to fall. The ball comes first, and the rest one after the other, so that the page stays quick.
 	async function get(name) {
@@ -57,7 +58,9 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		if (signal?.aborted) return;
 		paint.looks({ name, picture, many: isCloth ? 2 : 4 });
 		picture.close(); // the graphics chip has it now
-		if (!isCloth) models[name] = { model, net: { name, points, uv, index, through, parts: null } };
+		if (isCloth) return;
+		models[name] = { model, net: { name, points, uv, index, through, parts: null } };
+		if (THINGS.some(([one, , , flip]) => one === name && flip)) model.parts(true); // the other one of a pair, or that would be worked out when it touches some cloth
 	}
 	// The graphics were away for a while, and have forgotten all of it.
 	async function again() {
@@ -78,7 +81,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		if (view && (!isQuick() || (isPhone && !isRight()))) throw new Error("too slow, or not right");
 		await loadEngine();
 		if (signal?.aborted) return;
-		engine = createEngine();
+		engine = createEngine(isPhone);
 		measure();
 		rest();
 	}));
@@ -169,7 +172,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	const top = (thing) => Math.min(...reaches(thing).map((one) => view.sees(one)[1]));
 	const wide = ({ model, garment }) => (garment ? 0.4 : Math.hypot(...[...model.size].sort((a, b) => b - a).slice(0, 2)) / 2.3); // about how far it reaches to its sides
 	const rests = (thing) => !thing.door && hand?.thing !== thing && (thing.garment ? thing.garment.rests : thing.body.isSleeping());
-	const solids = () => things.filter(({ body }) => body), clothes = () => things.filter(({ garment }) => garment);
+	const solids = () => things.filter(({ body }) => body), clothes = () => things.filter(({ garment }) => garment), moving = () => clothes().filter(({ garment }) => garment.isLive() && !garment.rests);
 	const theBall = () => things.findLast((thing) => thing.name === "ball" && !thing.leaving);
 	const zAt = (back) => -back * view.deep;
 
@@ -259,8 +262,8 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		const { garment, door } = thing;
 		if (door?.waits > 0 || garment.rests) return;
 		if (!garment.isLive()) { thing.speed = falling(thing.speed, thing.air); thing.at = plus(thing.at, thing.speed, STEP); }
-		const rarely = isPhone ? hand?.thing !== thing : clothes().filter((one) => one.garment.isLive() && !one.garment.rests).length > MANY || late > 0.3, beat = isPhone ? beats + garments.which(thing.name) : null;
-		garment.step(thing.at, solids(), { isOut: !door || door.gone >= door.lasts, me: thing, corner, ground: groundOf(thing), walls, ...room.reach, rarely, beat });
+		const often = isPhone ? { wants: clamp(taken, hand?.thing === thing ? 1 : 2, RARELY), beat: beats + garments.which(thing.name) } : { wants: moving().length > MANY || late > 0.3 ? 4 : 2 };
+		garment.step(thing.at, solids(), { isOut: !door || door.gone >= door.lasts, me: thing, corner, ground: groundOf(thing), walls, ...room.reach, ...often });
 		if (garment.isLive()) Object.assign(thing, { door: null, at: garment.middle() });
 		if (!thing.leaving && (garment.rests || !beats || !thing.bed)) { if (garment.rests || garment.isDown()) lay(thing); else if (thing.bed) { lift(thing); letFall(thing); } }
 		if (garment.rests || !(beats % 4)) for (const one of clothes()) if (one.came > thing.came && one.garment.rests && garment.isOver(one.garment) && one.garment.isLifted(garment.highAt)) one.garment.wakes(); // what lies on it is pushed up
@@ -292,13 +295,16 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	// --- Time goes by.
 	// How fast any part of a thing is at most, and how far it has got from where it was
 	const pace = ({ body, model }) => Math.hypot(...list(body.linvel())) + Math.hypot(...list(body.angvel())) * model.far;
-	const gone = ({ at, turn, model, stood }) => Math.hypot(...plus(at, stood.at, -1)) + Math.hypot(...axes(turn).map((one, k) => one - stood.turned[k])) * model.far;
+	const gone = ({ at, turn, model }, stood) => Math.hypot(...plus(at, stood.at, -1)) + Math.hypot(...axes(turn).map((one, k) => one - stood.turned[k])) * model.far;
 	// In a heap something may tremble on and on, so little that nobody sees it. When nothing moves more than that any more, all of it lies still.
 	function settle() {
-		const awake = solids().filter((thing) => !thing.body.isSleeping() && !isPlaying(thing)), isCalm = awake.every((thing) => hand?.thing !== thing && thing.stood && gone(thing) < TREMBLES);
-		calm = isCalm ? calm + BEATS * STEP : 0;
-		if (!isCalm) for (const thing of awake) thing.stood = { at: thing.at, turned: axes(thing.turn) };
-		if (calm >= CALMS) for (const { body } of awake) body.sleep();
+		const awake = solids().filter((thing) => !thing.body.isSleeping() && !isPlaying(thing)), isHeld = awake.some((thing) => hand?.thing === thing);
+		TREMBLES.forEach(([far, lasts], k) => {
+			const isCalm = !isHeld && awake.length > 0 && awake.every((thing) => thing.stood[k] && gone(thing, thing.stood[k]) < far);
+			calm[k] = isCalm ? calm[k] + BEATS * STEP : 0;
+			if (!isCalm) for (const thing of awake) thing.stood[k] = { at: thing.at, turned: axes(thing.turn) };
+			if (calm[k] >= lasts) for (const { body } of awake) body.sleep();
+		});
 	}
 	function step() {
 		for (const thing of things) {
@@ -377,12 +383,13 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	function tick(now) {
 		const passed = (now - last) / 1000;
 		if (isPhone && passed * 1000 < SOONEST) { raf = requestAnimationFrame(tick); return; }
-		left += Math.min(passed, LONGEST);
+		left += Math.min(passed, its.longest);
 		last = now;
+		taken = Math.floor(left / STEP); // so many steps since the last picture
 		for (; left >= STEP; left -= STEP) { step(); lamp = clamp(lamp + ((things.length ? 1 : -1) * STEP) / 0.8, 0, 1); hasMoved = true; }
 		draw(left / STEP);
 		late = passed > SLOW ? late + passed : Math.max(late - passed * 0.7, 0);
-		if (late > 1 && dots > its.least && !isSharp) { sharp *= FEWER; late = 0; }
+		if (late > 1 && dots > its.least && sharp * FEWER > best * its.fewest && !isSharp) { sharp *= FEWER; late = 0; }
 		raf = isStill() ? 0 : requestAnimationFrame(tick);
 		if (!raf) { sharp = Math.min(sharp / FEWER, best); hasMoved = true; draw(); } // the next time it tries a few more
 	}
@@ -411,10 +418,13 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		// Lets the next one out of a tear, or the first after it that gets through. door: see pull.js. way: how fast the hand goes there, px/s. Says if one came.
 		drop(door, way = [0, 0]) {
 			if (!engine) return false;
-			for (const which of row) {
+			// Clothes are a lot of work until they lie still. So on a phone they come one after the other, as long as there is something else that can come, and no more than two at the same time.
+			const busy = isPhone ? clothes().filter(({ garment }) => !garment.rests).length : 0, isCloth = (which) => garments.isCloth(THINGS[which][0]), next = busy ? [...row].sort((one, other) => isCloth(one) - isCloth(other)) : row;
+			for (const which of next) {
+				if (busy > 1 && isCloth(which)) break;
 				const [name, , jumps, flip = false, air = 0] = THINGS[which], model = models[name]?.model, garment = garments.has(name) ? garments.make(name) : null;
 				if (!model && !garment) continue; // it isn't there yet
-				const thing = { which, name, flip, jumps, air: air + SLOWS, model, garment, at: [0, 0, 0], turn: [0, 0, 0, 1], was: null, wasTurned: null, speed: [0, 0, 0], spin: [0, 0, 0], age: 0, leaving: 0, door: null, body: null, came: 0, over: new Set(), stood: null, bed: null, isLost: false, lost: 0, meets: "", like: model && { feet: flip ? model.feet.map((one, k) => (k % 3 ? one : -one)) : model.feet, ball: model.round === "ball" ? model.size[0] / 2 : 0, rolls: ROLLS[name] ? model.size[0] / 2 : 0, grips: MADE[name].grips, kind: kindOf(MADE[name].kg) } };
+				const thing = { which, name, flip, jumps, air: air + SLOWS, model, garment, at: [0, 0, 0], turn: [0, 0, 0, 1], was: null, wasTurned: null, speed: [0, 0, 0], spin: [0, 0, 0], age: 0, leaving: 0, door: null, body: null, came: 0, over: new Set(), stood: [], bed: null, isLost: false, lost: 0, meets: "", like: model && { feet: flip ? model.feet.map((one, k) => (k % 3 ? one : -one)) : model.feet, ball: model.round === "ball" ? model.size[0] / 2 : 0, rolls: ROLLS[name] ? model.size[0] / 2 : 0, grips: MADE[name].grips, kind: kindOf(MADE[name].kg) } };
 				const comes = (its) => come({ ...its, air: thing.air }, { door, hand: way, view, goal: (x, back) => goal(thing, x, back) });
 				const wears = (off) => { garment.starts(Math.floor(Math.random() * 2), some(-0.5, 0.5), off); return comes({ few: garment.few, low: garment.low(), size: garment.size }); };
 				const how = garment ? wears(0) ?? wears(Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2) : comes({ outline: corners(thing), size: model.size, lands: () => lands(thing), isRound: name === "ball" }); // where a garment hangs down too far to get out, it comes on its side

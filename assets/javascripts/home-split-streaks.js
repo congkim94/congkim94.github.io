@@ -5,8 +5,8 @@ import { mountStreaks, parts } from "./home-streaks/scene.js?v=18";
 import { createCat } from "./home-streaks/cat.js?v=17";
 
 // The things are solid: they lean on each other, and lie on top of each other. That is a lot to load and to work out, so a computer or a phone that
-// can't do it has pictures of them instead. Both do the same for the panel. Some phones are known to be too small for it, or to load as little as they
-// can: see default.html.
+// can't do it has pictures of them instead. Both do the same for the panel. Some phones are known to be too small for it, or should load or move as little
+// as they can: see default.html.
 const isPhone = !window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 async function makeThings(how) {
 	if (document.documentElement.dataset.things !== "pictures") {

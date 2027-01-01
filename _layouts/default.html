@@ -23,9 +23,9 @@
         if (known()) document.documentElement.dataset.experience = chosen;
         var here = document.documentElement.dataset, one = experiences.filter(function (one) { return one.id === here.experience; })[0];
         if (one.wears) here.theme = one.wears;
-        // A phone with little memory, or one that should load as little as it can, gets pictures of the things that fall out of Rift (home-split-streaks.js).
+        // A phone with little memory, or one that should load or move as little as it can, gets pictures of the things that fall out of Rift (home-split-streaks.js).
         var isPhone = !window.matchMedia("(hover: hover) and (pointer: fine)").matches, connection = navigator.connection || {};
-        if (isPhone && (navigator.deviceMemory < 4 || connection.saveData)) here.things = "pictures";
+        if (isPhone && (navigator.deviceMemory < 4 || connection.saveData || window.matchMedia("(prefers-reduced-motion: reduce)").matches)) here.things = "pictures";
         // What it needs starts to load at once.
         [one.script].concat(one.parts || [], (here.things ? one.pictures : one.solid) || []).forEach(function (href) { document.head.appendChild(Object.assign(document.createElement("link"), { rel: "modulepreload", href: href })); });
         if (one.control !== "day") return;
