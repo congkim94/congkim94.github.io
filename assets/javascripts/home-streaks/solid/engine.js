@@ -1,0 +1,95 @@
+// The physics engine (Rapier, scripts/rapier.mjs), and the room that it keeps the hard things in. That has a floor and a wall at the back. On all
+// the other sides it ends where the panel does, as seen from the camera (view.js): so nothing can get out of sight, and what leans there leans on the
+// edge of the panel. In meters and seconds.
+import { CoefficientCombineRule, ColliderDesc, Ray, RigidBodyDesc, World, start } from "../../vendor/rapier3d.js?v=1";
+import { between, cross, dot, plus, times, turned, undone, unit } from "./space.js?v=1";
+
+const FILE = "/assets/javascripts/vendor/rapier3d.bin?v=1";
+export const STEP = 1 / 120, FALLS = 7.1; // s, and m/s². That is a little slower than it really is, as on a phone
+const FLOOR = 0.5, THICK = 1; // how well the floor holds on to things, and m that the walls are thick
+const WALL = 1, THING = 2, ALL = 0xffff, kind = (its, meets = ALL) => ((its << 16) | meets) >>> 0; // what something is, and what it can touch
+const PULL = 19, FASTEST = 9, STRONG = 40, SWINGS = 3.5, KEEPS = 14; // how fast the hand draws a thing to it, per second and m/s at most, and how hard, in times its weight. How soon it stops swinging, and how firmly the hand keeps its front to the front
+
+const way = ([x, y, z]) => ({ x, y, z }), turn = ([x, y, z, w]) => ({ x, y, z, w }), list = ({ x, y, z }) => [x, y, z], listed = ({ x, y, z, w }) => [x, y, z, w];
+
+export async function loadEngine() {
+	const answer = await fetch(FILE);
+	if (!answer.ok) throw new Error(FILE);
+	await start(new Response(answer.body.pipeThrough(new DecompressionStream("gzip")), { headers: { "Content-Type": "application/wasm" } }));
+}
+
+export function createEngine() {
+	const world = new World(way([0, -FALLS, 0])), ray = new Ray(way([0, 0, 0]), way([0, 0, -1])), owners = new Map();
+	let walls = [];
+	world.timestep = STEP;
+	world.numSolverIterations = 6;
+
+	// What holds on to what: both count, so that the one that is slick makes the other slide.
+	const surface = (shape, grips, jumps) => shape.setFriction(Math.sqrt(grips)).setFrictionCombineRule(CoefficientCombineRule.Multiply).setRestitution(jumps).setRestitutionCombineRule(CoefficientCombineRule.Max);
+	const wall = (shape, grips = 0) => { if (shape) walls.push(world.createCollider(surface(shape, grips, 0).setCollisionGroups(kind(WALL)))); };
+	// A side that goes through a place, and what is inside is that way.
+	const side = (at, inside, grips) => wall(ColliderDesc.cuboid(THICK / 2, 6, 6).setTranslation(...plus(at, inside, -THICK / 2)).setRotation(turn(between([1, 0, 0], inside))), grips);
+
+	return {
+		world,
+		// view: see view.js. corner: the part of the panel at its lower right that has to stay free, from there on, px
+		build({ width, height, deep, eye, side: between_, atHeight }, [left, top]) {
+			for (const one of walls) world.removeCollider(one, false);
+			walls = [];
+			side([0, 0, 0], [0, 1, 0], FLOOR);
+			side([0, 0, -deep], [0, 0, 1]);
+			for (const [one, other] of [[[0, 0], [0, 1]], [[1, 0], [0, 0]], [[1, 1], [1, 0]], [[0, 1], [1, 1]]]) side(eye, between_([one[0] * width, one[1] * height], [other[0] * width, other[1] * height]));
+			// The corner, from the floor up to the camera
+			const ends = [[left, top], [width + 40, top], [left, height + 60], [width + 40, height + 60]].map((at) => atHeight(at, -0.02));
+			if (ends.every(Boolean)) wall(ColliderDesc.convexHull(Float32Array.from(ends.flatMap((at) => [...at, ...plus(times(at, 0.25), eye, 0.75)]))));
+		},
+		// A hard thing comes into the room. model: see models.js. at, turn, speed and spin: how it moves. like: what it is made of (made.js), and air: how much that holds it up
+		add(owner, { model, flip, at, turned: how, speed, spin, kg, grips, jumps, air, rolls }) {
+			const body = world.createRigidBody(RigidBodyDesc.dynamic().setTranslation(...at).setRotation(turn(how)).setLinvel(...speed).setAngvel(way(spin)).setLinearDamping(air).setAngularDamping(rolls).setCcdEnabled(true));
+			const shapes = model.round ? [round(model)] : model.hulls.map((one) => ColliderDesc.convexHull(Float32Array.from(one, (value, k) => (flip && k % 3 === 0 ? -value : value))));
+			const all = shapes.filter(Boolean).map((shape) => world.createCollider(surface(shape, grips, jumps).setCollisionGroups(kind(THING)).setDensity(1), body)), whole = all.reduce((sum, one) => sum + one.volume(), 0);
+			for (const one of all) one.setDensity(kg / whole);
+			owners.set(body.handle, owner);
+			return body;
+		},
+		remove(body) { owners.delete(body.handle); world.removeRigidBody(body); },
+		where: (body) => ({ at: list(body.translation()), turn: listed(body.rotation()) }),
+		// The first thing on that way, and how far it is, or null. but: one that doesn't count
+		first(from, to, but = null) {
+			Object.assign(ray.origin, way(from));
+			Object.assign(ray.dir, way(to));
+			const hit = world.castRay(ray, 12, true, undefined, kind(ALL, THING), undefined, but || undefined), owner = hit && owners.get(hit.collider.parent()?.handle);
+			return owner ? { owner, far: hit.timeOfImpact } : null;
+		},
+
+		// --- The hand takes a thing at a place on it.
+		hold(body, at, camera) {
+			const { at: middle, turn: how } = this.where(body);
+			return { body, anchor: turned(undone(how), plus(at, middle, -1)), front: turned(undone(how), unit(plus(camera, at, -1))), faces: unit(plus(camera, at, -1)) };
+		},
+		// Draws it to a place, no harder than it can. What is in the hand swings like a picture on a nail: it hangs down from there, with its front to the front.
+		pull({ body, anchor, front, faces }, to) {
+			const { at, turn: how } = this.where(body), held = plus(at, turned(how, anchor)), mass = body.mass(), arm = plus(held, list(body.worldCom()), -1), eased = body.effectiveWorldInvInertia();
+			const loosely = ([x, y, z]) => [eased.m11 * x + eased.m12 * y + eased.m13 * z, eased.m12 * x + eased.m22 * y + eased.m23 * z, eased.m13 * x + eased.m23 * y + eased.m33 * z];
+			let wants = times(plus(to, held, -1), PULL / (1 + 0.28 * mass ** 0.6));
+			const fast = Math.hypot(...wants);
+			if (fast > FASTEST) wants = times(wants, FASTEST / fast);
+			const lacks = plus(wants, list(body.velocityAtPoint(way(held))), -1);
+			// How much faster that place gets when it is pushed, for a push along each axis, and the other way round
+			const gives = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((push) => plus(times(push, 1 / mass), cross(loosely(cross(arm, push)), arm))), whole = dot(gives[0], cross(gives[1], gives[2]));
+			let push = [cross(gives[1], gives[2]), cross(gives[2], gives[0]), cross(gives[0], gives[1])].map((row) => dot(row, lacks) / whole);
+			const hard = Math.hypot(...push), most = STRONG * mass * FALLS * STEP;
+			if (hard > most) push = times(push, most / hard);
+			body.applyImpulseAtPoint(way(push), way(held), true);
+			const spin = list(body.angvel()), around = times(faces, dot(spin, faces)), off = times(cross(turned(how, front), faces), KEEPS);
+			body.setAngvel(way(plus(times(around, Math.exp(-SWINGS * STEP)), plus(times(plus(spin, around, -1), 0.8), off, 0.2))), true);
+		},
+		step() { world.step(); },
+		end() { world.free(); },
+	};
+}
+// What rolls is as round as it really is: a ball, or a roller, which lies along the z axis of its model.
+function round({ round: kind, size }) {
+	if (kind === "ball") return ColliderDesc.ball(size[0] / 2);
+	return ColliderDesc.cylinder(size[2] / 2, (size[0] + size[1]) / 4).setRotation(turn(between([0, 1, 0], [0, 0, 1])));
+}

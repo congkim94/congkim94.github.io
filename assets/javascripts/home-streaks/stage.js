@@ -2,6 +2,8 @@
 // light and shadow. One pass for each thing does all there is to it: what it looks like, the light on it, and how much
 // of it has come through a tear. So a phone keeps up, and nothing has to be copied back and forth.
 // Everything is in px of the panel, from its upper left corner.
+import { createPrograms } from "./gl.js?v=1";
+
 export const RIM = 33; // places along the edge of a tear that something comes out from behind
 const PAD = 0.14, LEAST = 12; // empty room around each picture, in parts of its longer side, and px. Its shadow needs that
 const SHARP = -0.4; // a little sharper than a picture that is made smaller would be
@@ -13,7 +15,7 @@ const PLACE = `uniform vec2 uSize;
 vec4 place(vec2 at, float z) { return vec4(at.x / uSize.x * 2.0 - 1.0, 1.0 - at.y / uSize.y * 2.0, z, 1.0); }`;
 // What a tear does to what comes out of it. Behind its edge nothing can be seen of that, and next to it the light is so strong that it
 // swallows the rest. Further away it only falls on its outline.
-const LIGHT = `
+export const LIGHT = `
 uniform vec3 uLight, uDark; // the colors of the brightest light and of the panel
 uniform vec2 uLit; // how much light there is on all of it, and how much less because it is far back
 uniform vec4 uDoor; // the way out of the tear, and its middle
@@ -31,6 +33,15 @@ vec4 lit(vec4 c, vec2 at) {
 		c *= smoothstep(-1.0, 7.0, past);
 	}
 	return c;
+}`;
+// Light as Blender shows it (AgX), so that what is drawn live looks like the pictures, which are from there.
+export const SHOWN = `
+vec3 shown(vec3 c) {
+	const mat3 IN = mat3(0.842479, 0.042328, 0.042376, 0.078434, 0.878469, 0.078434, 0.079224, 0.079166, 0.879143), OUT = mat3(1.196879, -0.052897, -0.052972, -0.098021, 1.151903, -0.098043, -0.099030, -0.098961, 1.151074);
+	c = clamp((log2(max(IN * c, 1e-6)) + 12.47393) / 16.5, 0.0, 1.0);
+	vec3 s = c * c, q = s * s;
+	c = pow(max(15.5 * q * s - 40.14 * q * c + 31.96 * q - 6.868 * s * c + 0.4298 * s + 0.1191 * c - 0.00232, 0.0), vec3(1.35));
+	return clamp(OUT * mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.4), 0.0, 1.0);
 }`;
 const SPOT = [`#version 300 es
 ${QUAD} ${PLACE}
@@ -68,8 +79,7 @@ void main() {
 }`];
 
 // Clothes: a net of points with a picture of the cloth on it, and how much light each point gets. Each is drawn by itself first, and only when it
-// moves. Then that is put down like any other picture. Its colors are as Blender shows them (AgX), so that they look the same as all the others,
-// which are pictures from there.
+// moves. Then that is put down like any other picture.
 const CLOTH = [`#version 300 es
 layout(location = 0) in vec3 aAt; layout(location = 1) in vec2 aUv; layout(location = 2) in vec2 aLit; // on its outside, and inside
 uniform vec4 uBox; uniform float uDeep; out vec2 vUv, vLit;
@@ -77,13 +87,7 @@ void main() { vUv = aUv; vLit = aLit; gl_Position = vec4((aAt.xy - uBox.xy) / uB
 precision highp float;
 in vec2 vUv, vLit;
 uniform sampler2D uPicture; uniform vec3 uTone, uInside; out vec4 color;
-vec3 shown(vec3 c) {
-	const mat3 IN = mat3(0.842479, 0.042328, 0.042376, 0.078434, 0.878469, 0.078434, 0.079224, 0.079166, 0.879143), OUT = mat3(1.196879, -0.052897, -0.052972, -0.098021, 1.151903, -0.098043, -0.099030, -0.098961, 1.151074);
-	c = clamp((log2(max(IN * c, 1e-6)) + 12.47393) / 16.5, 0.0, 1.0);
-	vec3 s = c * c, q = s * s;
-	c = pow(max(15.5 * q * s - 40.14 * q * c + 31.96 * q - 6.868 * s * c + 0.4298 * s + 0.1191 * c - 0.00232, 0.0), vec3(1.35));
-	return clamp(OUT * mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.4), 0.0, 1.0);
-}
+${SHOWN}
 void main() {
 	vec3 cloth = texture(uPicture, vUv, ${SHARP.toFixed(1)}).rgb;
 	cloth *= cloth * uTone;
@@ -122,35 +126,9 @@ export function createStage(canvas, { light, dark, back }) {
 	const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, depth: false, antialias: false });
 	if (!gl) return null;
 	const colors = { uLight: rgb(light), uDark: rgb(dark) };
+	const { program, use } = createPrograms(gl);
 	let programs = null, square = null, pictures = new Map(), nets = new Set(), room = { width: 1, height: 1, dots: 1 }, sharpest = null, deep = null;
 
-	function program([vertex, fragment]) {
-		const made = gl.createProgram();
-		for (const [type, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
-			const shader = gl.createShader(type);
-			gl.shaderSource(shader, text);
-			gl.compileShader(shader);
-			gl.attachShader(made, shader);
-		}
-		gl.linkProgram(made);
-		return { made, at: null };
-	}
-	// It is used with these values. What it needs them as is asked once.
-	const HOW = { [gl.FLOAT]: "uniform1f", [gl.FLOAT_VEC2]: "uniform2fv", [gl.FLOAT_VEC3]: "uniform3fv", [gl.FLOAT_VEC4]: "uniform4fv", [gl.SAMPLER_2D]: "uniform1i" };
-	function use(one, values) {
-		gl.useProgram(one.made);
-		if (!one.at) {
-			if (!gl.getProgramParameter(one.made, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(one.made) || gl.getAttachedShaders(one.made).map((shader) => gl.getShaderInfoLog(shader)).join());
-			one.at = {};
-			for (let k = gl.getProgramParameter(one.made, gl.ACTIVE_UNIFORMS) - 1; k >= 0; k--) { const { name, type, size } = gl.getActiveUniform(one.made, k); one.at[name.replace("[0]", "")] = [gl.getUniformLocation(one.made, name), type, size]; }
-		}
-		for (const name in values) {
-			const at = one.at[name];
-			if (!at) continue;
-			if (at[1] === gl.FLOAT_MAT3x2) gl.uniformMatrix3x2fv(at[0], false, values[name]);
-			else gl[at[2] > 1 ? "uniform1fv" : HOW[at[1]]](at[0], values[name]);
-		}
-	}
 	function build() {
 		programs = Object.fromEntries(Object.entries({ SPOT, PICTURE, CLOTH, ABOVE, BLUR, UNDER }).map(([name, text]) => [name, program(text)]));
 		square = gl.createVertexArray();

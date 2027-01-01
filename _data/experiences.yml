@@ -3,13 +3,13 @@
 # panel: the class of the panel for it (home-split__panel--…). control: what the menu offers besides: the
 # themes, the time of day, or nothing. wears: the one theme it has. intro: how the
 # first sentence begins, if not as usual. script: exports enter(), see experiences.js. parts: what that imports,
-# to load along with it, for the one that most visitors see.
+# to load along with it, for the one that most visitors see, and then what only phones or only computers need of it.
 - id: tear
   name: Rift
   panel: plain
   control: none
   wears: pearl
-  script: /assets/javascripts/home-split-streaks.js?v=49
+  script: /assets/javascripts/home-split-streaks.js?v=50
   parts:
     - /assets/javascripts/home-streaks/scene.js?v=18
     - /assets/javascripts/home-streaks/pull.js?v=12
@@ -17,20 +17,32 @@
     - /assets/javascripts/home-streaks/ragged.js?v=2
     - /assets/javascripts/home-streaks/words.js?v=6
     - /assets/javascripts/home-streaks/dots.js?v=1
-    - /assets/javascripts/home-streaks/things.js?v=30
     - /assets/javascripts/home-streaks/cat.js?v=16
     - /assets/javascripts/home-streaks/cat-body.js?v=4
     - /assets/javascripts/home-streaks/cat-mind.js?v=5
     - /assets/javascripts/home-streaks/cat-draw.js?v=6
+    - /assets/javascripts/home-streaks/made.js?v=1
     - /assets/javascripts/home-streaks/floor.js?v=6
-    - /assets/javascripts/home-streaks/through.js?v=5
-    - /assets/javascripts/home-streaks/arrive.js?v=7
+    - /assets/javascripts/home-streaks/through.js?v=6
+    - /assets/javascripts/home-streaks/stage.js?v=2
+    - /assets/javascripts/home-streaks/gl.js?v=1
+  phones:
+    - /assets/javascripts/home-streaks/things.js?v=31
+    - /assets/javascripts/home-streaks/arrive.js?v=8
     - /assets/javascripts/home-streaks/lies.js?v=6
     - /assets/javascripts/home-streaks/lying.js?v=4
-    - /assets/javascripts/home-streaks/stage.js?v=1
     - /assets/javascripts/home-streaks/shapes.js?v=12
     - /assets/javascripts/home-streaks/cloth.js?v=11
     - /assets/javascripts/home-streaks/clothes.js?v=4
+  computers:
+    - /assets/javascripts/home-streaks/solid/solids.js?v=1
+    - /assets/javascripts/home-streaks/solid/comes.js?v=1
+    - /assets/javascripts/home-streaks/solid/engine.js?v=1
+    - /assets/javascripts/home-streaks/solid/models.js?v=1
+    - /assets/javascripts/home-streaks/solid/paint.js?v=1
+    - /assets/javascripts/home-streaks/solid/space.js?v=1
+    - /assets/javascripts/home-streaks/solid/view.js?v=1
+    - /assets/javascripts/vendor/rapier3d.js?v=1
 - id: flame
   name: Flame
   panel: flame
