@@ -1,7 +1,7 @@
 // Draws the panel of the home page as a plain surface with light behind it. Where it is pulled it tears
 // (pull.js), and the light comes out. Nothing is drawn while it is whole.
 import { createPull, MOST, POINTS, ROWS, STAYS } from "./pull.js?v=11";
-import { BEAM, BEAMS, BESIDE, OPENINGS, PUSH, SQUARES, inShader, parts, reaches } from "./opening.js?v=1";
+import { BEAM, BEAMS, BESIDE, CLOSE, OPENINGS, PUSH, SQUARES, inShader, parts, reaches } from "./opening.js?v=1";
 import { CHANCE, NOISES } from "./ragged.js?v=2";
 import { createWords } from "./words.js?v=6";
 import { cover } from "./dots.js?v=1";
@@ -151,7 +151,7 @@ export function mountStreaks({ canvas, words: chosen, colors, signal }) {
 	function prepare() {
 		clearTimeout(soon);
 		const now = words.state();
-		if (now && now === known) return;
+		if ((now && now === known) || !canvas.offsetWidth) return; // it isn't shown in a contrast mode
 		known = now;
 		gl.activeTexture(gl.TEXTURE3);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, words.edges());
@@ -190,7 +190,7 @@ export function mountStreaks({ canvas, words: chosen, colors, signal }) {
 	}
 	// The light that goes out from the tears, and what the openings need to know.
 	function light() {
-		const [squares, uSquare] = pull.squares(size.width, size.height, BESIDE, reaches), [passes, many] = pull.passes(), tears = pull.tears();
+		const [squares, uSquare] = pull.squares(size.width, size.height, printed ? BESIDE : CLOSE, reaches), [passes, many] = pull.passes(), tears = pull.tears();
 		const values = { uSize: [size.width, size.height], uTime: clock, "uTears[0]": tears, "uPasses[0]": passes, uMany: many, uSquare, uPoints: 2, uWords: 3, uNoise: 6, uBeams: 7 };
 		parts.forEach((part, i) => { values[inShader(part)] = tones[i]; });
 		gl.activeTexture(gl.TEXTURE2);

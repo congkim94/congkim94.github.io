@@ -41,7 +41,8 @@ export function createPull() {
 	function slit(tear, elapsed) {
 		const { pressed, points, turn } = tear, way = [hand[0] - pressed[0], hand[1] - pressed[1]], gone = Math.hypot(...way);
 		if (gone > 2) {
-			for (const k of [0, 1]) turn[k] += (way[k] / gone - turn[k]) * (1 - Math.exp(-elapsed / 0.05));
+			const back = turn[0] * way[0] + turn[1] * way[1] < 0 ? -1 : 1; // the slit is the same line both ways, so it never has to turn around
+			for (const k of [0, 1]) turn[k] = turn[k] * back + (way[k] / gone - turn[k] * back) * (1 - Math.exp(-elapsed / 0.03));
 			const size = Math.hypot(...turn) || 1;
 			for (const k of [0, 1]) turn[k] /= size;
 		}
@@ -207,8 +208,11 @@ export function createPull() {
 			};
 			let many = SQUARES;
 			tears.forEach((tear, one) => {
-				const { points } = tear, lit = reach(long(tear)) + APART * 2;
-				for (let i = 0; i < points.length; i += 4) around(points[i].at, lit, (k) => { if (first[k] === -2) first[k] = -1; });
+				const { points, lamp } = tear, goes = reach(long(tear)), lit = (k) => { if (first[k] === -2) first[k] = -1; };
+				for (const { at, body, light } of points) { // along the way that its light goes, which gets wider
+					const way = [at[0] - lamp[0], at[1] - lamp[1]], off = Math.hypot(...way) || 1;
+					if (body * light > 0.001) for (let t = 0; t < goes + size; t += size) around([at[0] + (way[0] / off) * t, at[1] + (way[1] / off) * t], APART * (1 + t / off), lit);
+				}
 				let turned = 0, before = null;
 				for (let i = 1; i < points.length; i++) {
 					const [a, b] = [points[i - 1].at, points[i].at], way = [b[0] - a[0], b[1] - a[1]];

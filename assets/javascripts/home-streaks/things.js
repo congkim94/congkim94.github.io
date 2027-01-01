@@ -10,7 +10,7 @@ import { createStage } from "./stage.js?v=1";
 import { cover } from "./dots.js?v=1";
 import { CM, RISES, TILT, createFloor, seats } from "./floor.js?v=5";
 import { SLOWS, edge, gathers } from "./through.js?v=5";
-import { SLIMMEST, arrive, lasting, lowest } from "./arrive.js?v=5";
+import { SLIDES, SLIMMEST, arrive, lasting, lowest, sideways } from "./arrive.js?v=5";
 
 // How long the longer side of each really is, cm, and how much it jumps. So next to each other they have the sizes they have in a room. The first is
 // what the hint lets out. The last number is how much the air holds it up, for what is light.
@@ -51,7 +51,6 @@ const LONGEST = 0.15; // seconds between two pictures. When a phone needs longer
 const SINK = 0.8; // px that they may lie in each other
 const ROLLS = 0.9; // how much of its speed a ball loses on the floor, in parts per second
 const UPRIGHT = 210, SWAYS = 17, NEXT = 0.6; // how soon what was hit stands upright again, how soon it stands still, and how far that can be from how its picture was drawn, radians
-const SLIDES = 12; // how soon clothes stop sliding when they have come down, in parts per second
 const SIDES = 4; // px that they stay away from the sides
 const LEAVES = 0.55; // seconds
 const COVERED = 0.3, LAID = 0.55, CROWDED = 1; // so much of a thing that another one comes to lie on, and it goes, and more when someone puts that there. And so much of the floor that they take in all
@@ -325,12 +324,11 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 		if (thing.wears) thing.vy = Math.max(thing.vy, -Math.sqrt(2 * room.falls * Math.max(thing.y - 4, 0))); // no higher than the panel
 		const about = lasting(thing, floor.line(0.5) - thing.y - lowest(thing, thing.angle, floor.near(0.5)), room.falls), x = thing.x + vx * about * 0.95, ends = thing.angle + thing.spin * about;
 		const how = { roams: isLow ? 60 : 24, at: isLow ? thing.back : null, stays: isLow, ...around(thing) };
-		if (thing.wears) {
+		if (thing.wears) { // however hard it is thrown, it comes down in the panel
 			const falls = clothes.falls(thing.name), off = (which) => 1 - Math.cos(thing.angle + falls[which].turned[1]), fall = thing.wears.ways.reduce((best, which) => (off(which) < off(best) ? which : best));
 			const goes = floor.find(thing, { x, ways: [fall], ...how, roams: 120 }), lasts = Math.max(lasting(thing, floor.line(goes.back) - thing.wears.low(fall, floor.near(goes.back)) - thing.y, room.falls), 0.16);
 			thing.garment.changes();
-			const slowed = Math.exp(-SLOWS * lasts), vx = (goes.x - thing.x) / ((1 - slowed) / SLOWS + slowed / SLIDES); // however hard it is thrown, it comes down there
-			Object.assign(thing, { fall, vx, time: -lasts, plan: { ...goes, from: thing.back, since: -lasts, isWhole: true }, angle: 0, spin: 0, cloth: null, out: 0 });
+			Object.assign(thing, { fall, vx: sideways(goes.x - thing.x, lasts), time: -lasts, plan: { ...goes, from: thing.back, since: -lasts, isWhole: true }, angle: 0, spin: 0, cloth: null, out: 0 });
 			return makeRoom(thing, goes, LAID);
 		}
 		const angle = isRound ? 0 : thing.lies ? nearest(thing, ends).lands : thing.stand, goes = floor.find(thing, { x, ways: [angle], ...how });

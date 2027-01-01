@@ -5,7 +5,7 @@ import { GIVES, PASSES, RAGGED } from "./ragged.js?v=2";
 
 export const parts = ["room", "smoke", "haze", "hot", "gold", "white", "ink"]; // --flame-… of the theme: darker to hotter, then the words
 export const inShader = (part) => `u${part[0].toUpperCase()}${part.slice(1)}`; // room is uRoom
-export const BESIDE = 64; // px from a tear, as far as it changes the surface
+export const BESIDE = 64, CLOSE = 46; // px from a tear, as far as it pushes letters aside, and as far as the surface looks different
 export const PUSH = 12; // px that the surface is pushed aside, at most
 const READABLE = "4.9"; // to 1, the contrast of the words with the light behind them. A little over 4.5, for the grain
 const BRIGHTEST = "2.0"; // the most light that the picture of it can hold

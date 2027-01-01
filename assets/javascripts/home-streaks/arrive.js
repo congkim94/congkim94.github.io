@@ -13,6 +13,7 @@ const OUT = [90, 170]; // px that it gets away from a tear that runs up and down
 const HIGHER = 130, SMALL = 110; // px/s that what is thrown up still has when it is out, and px that it is long at most
 const CALM = [0, 0.3, 0.6, 1]; // what is tried, from lively to calm, first turned the way it will land and then with its narrow side ahead
 const GIVES = 0.56; // clothes are gathered in a tear: to so much of how wide they are
+export const SLIDES = 12; // how soon clothes stop sliding when they have come down, in parts per second
 const STEP = 1 / 120;
 
 const between = (low, high) => low + (high - low) * Math.random(), either = () => (Math.random() < 0.5 ? -1 : 1);
@@ -28,6 +29,8 @@ export function lasting({ vy, air }, far, falls) {
 	}
 	return Math.max(t, 0.05);
 }
+// How fast clothes have to go to one side to lie that far away in the end, when they fall for so long, px/s.
+export const sideways = (far, lasts) => { const left = Math.exp(-SLOWS * lasts); return far / ((1 - left) / SLOWS + left / SLIDES); };
 // How far it reaches along a way, turned like this, px.
 const long = (circles, [ax, ay]) => { const all = circles.map(([x, y, r]) => [x * ax + y * ay, r]); return Math.max(...all.map(([at, r]) => at + r)) + Math.max(...all.map(([at, r]) => r - at)); };
 // The one of some angles that is reached from there with the least turning.
@@ -81,7 +84,7 @@ export function arrive(thing, { door, hand, room, floor, around, spot = null }) 
 					if (Math.abs(spin) > HASTY) return null;
 				} else if (!wears) angle = lands + tilts - spin * lasts * (1 - SLOWS * lasts);
 				const most = (ASIDE * (1 - calm * 0.85) + (STEEP + ASIDE * calm * 0.85) * steep) * scale; // straight down when there is hardly any room
-				vx = Math.min(Math.max(((goes.x - from[0]) / lasts) * (1 + (SLOWS / 2) * lasts), -most), most);
+				vx = Math.min(Math.max(wears ? sideways(goes.x - from[0], lasts) : ((goes.x - from[0]) / lasts) * (1 + (SLOWS / 2) * lasts), -most), most);
 				const big = floor.near(back), yaws = leans ? 0 : -yaw / lasts, outline = thing.outline.map((one) => one.map((v) => v * big));
 				const passes = pass(wears ? (t) => wears.circles(goes.angle, t - lasts, big) : (t) => turned(outline, angle + spin * t, yaw + yaws * t), its, { vx, vy, falls, air });
 				if (!passes) return null;
@@ -91,7 +94,7 @@ export function arrive(thing, { door, hand, room, floor, around, spot = null }) 
 				const moved = Math.abs(passes.from[0] - from[0]) + Math.abs(passes.from[1] - from[1]);
 				from = passes.from;
 				if (foot > floor.line(back)) { back = Math.max(floor.backAt(foot) - 0.02, 0); if (!leans) to = Math.min(to, back); else if (!isUp) { isLow = true; return null; } continue; }
-				if (takes <= wide && moved < 4) return x - left > -4 && x + right < width + 4 ? { door: its, from, angle, spin, yaw, vx, vy, back, passes: passes.lasts, lasts, goes: { x: from[0] + vx * lasts * (1 - (SLOWS / 2) * lasts), back: to, angle: wears ? goes.angle : lands } } : null;
+				if (takes <= wide && moved < 4) return x - left > -4 && x + right < width + 4 ? { door: its, from, angle, spin, yaw, vx, vy, back, passes: passes.lasts, lasts, goes: { x: from[0] + (wears ? vx / sideways(1, lasts) : vx * lasts * (1 - (SLOWS / 2) * lasts)), back: to, angle: wears ? goes.angle : lands } } : null;
 				if (takes > wide) {
 					wide = takes + 4;
 					its = door(wide, width / 2, isOther);
