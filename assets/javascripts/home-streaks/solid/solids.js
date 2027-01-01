@@ -18,6 +18,7 @@ import { AHEAD, createView } from "./view.js?v=2";
 const WIDE = 170, TALLEST = Math.max(...THINGS.filter(([name]) => !MADE[name].lies).map(([, long]) => long)) / 100; // the floor is as many cm wide, where there is less room for it than that, and things are smaller. And how high the tallest of them stands, m
 // How small things can be. How many dots there are to a px: at most, at least, and when it is tried whether that is quick enough. In how many ms a picture has to be drawn then, and how often it can try.
 const COMPUTER = { smallest: 0.5, dots: 2, least: 0.8, tried: 0.8, enough: 28, tries: 5 }, PHONE = { smallest: 0.42, dots: 3, least: 1.2, tried: 1.5, enough: 24, tries: 6 };
+const FINE = 480; // dots to a meter. A phone that has fewer can't show more than half the size of the pictures on the things, and needs a fourth of the memory for that
 const GOOD = 14, SOONEST = 10.5; // ms. A phone that needs less than that for it gets more dots, also while things move. And it never draws sooner than that after the picture before, as some would do it 120 times a second
 const WAITS = 0.12, LEAVES = 0.55; // seconds until it comes, while its light already gets dim, and until what has to go is gone
 const CARELESS = 0.55, ASIDE = 0.42; // how often something lands wherever it falls, and not where there is room for it. And m that it goes to one side for that, about
@@ -53,7 +54,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	async function get(name) {
 		const isCloth = garments.isCloth(name), { picture, points, uv, index, through, ...model } = isCloth ? { picture: await garments.load(name) } : await loadModel(name);
 		if (signal?.aborted) return;
-		paint.looks({ name, picture, many: isCloth ? 2 : 4 });
+		paint.looks({ name, picture, many: isCloth ? 2 : 4, isSmall: isPhone && Boolean(view) && view.px * finest() < FINE });
 		picture.close(); // the graphics chip has it now
 		if (!isCloth) models[name] = { model, net: { name, points, uv, index, through, parts: null } };
 	}

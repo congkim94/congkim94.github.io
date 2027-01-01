@@ -240,7 +240,7 @@ export function createPaint(canvas, { light, dark, back }) {
 		attach();
 		return made;
 	}
-	const onto = (one) => frame(() => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, one, 0));
+	const onto = (one, level = 0) => frame(() => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, one, level));
 	function look(unit_, kind, one) { gl.activeTexture(gl.TEXTURE0 + unit_); gl.bindTexture(kind, one); }
 	function rectangle() { gl.bindVertexArray(square); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
 
@@ -371,16 +371,17 @@ export function createPaint(canvas, { light, dark, back }) {
 	const buffer = (kind, data, how = gl.STATIC_DRAW) => { const made = gl.createBuffer(); gl.bindBuffer(kind, made); gl.bufferData(kind, data, how); return made; };
 	const point = (at, size, kind, isPart = false) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, kind, isPart, 0, 0); };
 	// The pictures of what a thing looks like, or its cloth, with smaller ones of them for when it is further away. They are only handed over once, and stay there.
-	// Those of a thing are four in one, and those of a cloth two. They are cut apart here, as Firefox can't do that right when it hands them over.
-	function looks({ name, picture: one, many = 4 }) {
+	// Those of a thing are four in one, and those of a cloth two. They are cut apart here, as Firefox can't do that right when it hands them over. isSmall: they are kept in half the size.
+	function looks({ name, picture: one, many = 4, isSmall = false }) {
 		if (kept.has(name)) return;
-		const made = gl.createTexture(), kind = gl.TEXTURE_2D_ARRAY, wide = one.width / 2, high = (one.height / many) * 2, whole = gl.createTexture();
+		const made = gl.createTexture(), kind = gl.TEXTURE_2D_ARRAY, part = isSmall ? 4 : 2, wide = one.width / part, high = (one.height / many / part) * 4, whole = gl.createTexture();
 		kept.set(name, made);
 		look(0, kind, made);
 		gl.texStorage3D(kind, Math.log2(Math.max(wide, high)) + 1, gl.RGBA8, wide, high, many);
 		look(7, gl.TEXTURE_2D, whole);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, one);
-		const from = onto(whole);
+		if (isSmall) gl.generateMipmap(gl.TEXTURE_2D);
+		const from = onto(whole, isSmall ? 1 : 0);
 		look(0, kind, made);
 		for (let k = 0; k < many; k++) gl.copyTexSubImage3D(kind, 0, 0, 0, k, (k % 2) * wide, (k >> 1) * high, wide, high);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -427,7 +428,8 @@ export function createPaint(canvas, { light, dark, back }) {
 		gl, // for the tests
 		load: () => built,
 		isReady: () => isReady && !gl.isContextLost(),
-		finish() { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }, // waits until all of it is drawn
+		// Waits until all of it is drawn, and gives the colors of a small square of it: where its middle is, in parts of how wide and high the panel is, and how many dots wide it is
+		finish(x = 0.5, y = 0.5, wide = 1) { const all = new Uint8Array(wide * wide * 4); gl.readPixels(Math.round(x * canvas.width - wide / 2), Math.round((1 - y) * canvas.height - wide / 2), wide, wide, gl.RGBA, gl.UNSIGNED_BYTE, all); return all; },
 		// view: see view.js. some: all there is, from the one that is furthest away to the nearest. Each has its net, where it is (place, and turn, how it is turned),
 		// how much of it can be seen (much), how many came before it (came, for clothes), and how it is lit (gives, and lit, far and door as in stage.js). hasMoved: if not, the shadows are as they were, and isHalf: see cast().
 		// spots: light on the floor, each as where it is, how large, its color, how much, and how soon it gets less. glow: where a tear is, and how much light comes out of it
