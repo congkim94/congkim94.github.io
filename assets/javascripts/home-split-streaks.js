@@ -2,7 +2,7 @@
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done, and
 // the cat comes to play with what falls out of that.
 import { mountStreaks, parts } from "./home-streaks/scene.js?v=18";
-import { createCat } from "./home-streaks/cat.js?v=16";
+import { createCat } from "./home-streaks/cat.js?v=17";
 
 // The things are solid: they lean on each other, and lie on top of each other. That is a lot to load and to work out, so a computer or a phone that
 // can't do it has pictures of them instead. Both do the same for the panel. Some phones are known to be too small for it, or to load as little as they
@@ -12,11 +12,11 @@ async function makeThings(how) {
 	if (document.documentElement.dataset.things !== "pictures") {
 		let solids = null;
 		try {
-			solids = (await import("./home-streaks/solid/solids.js?v=7")).createSolids({ ...how, isPhone });
+			solids = (await import("./home-streaks/solid/solids.js?v=8")).createSolids({ ...how, isPhone });
 			if (solids) { await solids.load(); return solids; }
 		} catch { solids?.end(); }
 	}
-	return (await import("./home-streaks/things.js?v=31")).createThings(how);
+	return (await import("./home-streaks/things.js?v=32")).createThings(how);
 }
 
 // signal: ends it, when another experience takes its place (experiences.js).

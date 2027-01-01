@@ -12,6 +12,7 @@ const LIVELY = 1.25, HASTY = 7; // how fast it turns: what is 10 cm long that ma
 const GIVES = 0.56; // clothes are gathered in a tear: to so much of how wide they are
 const HIGHER = 0.6, SMALL = 0.45; // m/s that what is thrown up still has when it is out, and m that it is long at most
 const CALM = [0, 0.3, 0.6, 1]; // what is tried, from lively to calm, first turned the way it will land and then with its narrow side ahead
+const HANGS = 1.15; // how high over the floor clothes have to come, in times how far they hang down, so that they get out before they touch it
 const LONGEST = 1.6; // s
 
 const some = (low, high) => low + (high - low) * Math.random(), either = () => (Math.random() < 0.5 ? -1 : 1), clamp = (x, low, high) => Math.min(Math.max(x, low), high);
@@ -46,23 +47,23 @@ function follow({ from, speed, air, points, down }, { at, n, along }, view) {
 // Gives where it is and how it moves when its first bit can be seen (door, from, speed, turn and spin), and how long it is until it is out (passes) and down (lasts).
 // null when it doesn't get through, and false while something else is in the way.
 export function come(thing, { door, hand, view, goal }) {
-	const { outline, size, air, lands, isRound, few = null, low: down = 0 } = thing, long = Math.max(...size), axis = (k) => [0, 1, 2].map((n) => (n === k ? 1 : 0)), sorted = [0, 1, 2].sort((a, b) => size[a] - size[b]);
+	const { outline, size, air, lands, isRound, few = null, low: down = 0 } = thing, long = Math.max(...size), tall = few ? size[1] : long, axis = (k) => [0, 1, 2].map((n) => (n === k ? 1 : 0)), sorted = [0, 1, 2].sort((a, b) => size[a] - size[b]);
 	for (const isOther of [false, true]) { // when there is no room for it on the lower side, something small may be thrown out on the upper one
 		const tear = door(SLIMMEST, view.width / 2, isOther);
 		if (!tear) return tear;
 		const { at, n, along } = tear, isUp = n[1] < -0.25, steep = 1 - Math.abs(n[1]), out = unit([n[0], -n[1], 0]), aside = unit([along[0], -along[1], 0]);
 		if (isUp && long > SMALL) return null;
 		// It comes at the wall, or nearer where the tear is so low that it would not be out before it is on the floor.
-		const needs = (isUp ? 0.1 : long * 0.8 + 0.12) + steep * 0.25;
-		let back = -view.deep + size[sorted[1]] / 2, isLow = false, isTaken = false;
-		while (back < -0.3 && view.onWall(at, back)[1] < needs) back += 0.06;
-		if (view.onWall(at, back)[1] < needs * 0.7) isLow = true;
-		for (const isNarrow of isLow ? [] : isRound || few ? [false] : [false, true]) for (const calm of CALM) {
+		const needs = (isUp ? 0.1 : tall * 0.8 + 0.12) + steep * 0.25, comesFrom = (high) => { while (back < -0.3 && view.onWall(at, back)[1] < high) back += 0.06; return view.onWall(at, back)[1]; };
+		let back = -view.deep + size[sorted[1]] / 2, isTaken = false;
+		if (comesFrom(needs) >= needs * 0.7) for (const isNarrow of isRound || few ? [false] : [false, true]) for (const calm of CALM) {
 			const found = attempt(isNarrow, calm);
 			if (found) return found;
 			if (found === false) isTaken = true;
 		}
 		if (isTaken) return false;
+		// Clothes are out later, as they hang down. So they may come from still nearer.
+		if (few && !isUp && comesFrom(tall * HANGS) >= tall * (HANGS - 0.25)) { const found = attempt(false, 1); if (found !== null) return found; }
 		if (long > SMALL) return null; // a longer tear will do, or one that is higher up
 
 		// One way to come

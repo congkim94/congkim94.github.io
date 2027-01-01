@@ -1,7 +1,7 @@
 // Clothes, as they are in their files: a net of points with a picture of the cloth on it. How each turns over in the air, comes down and lies there
 // was worked out before (models/streaks/clothes_fall.py). A few moments of that are in its file, and between those each point goes on along a
 // smooth way. In meters: x to the side, y up, z to the front.
-import { RISES, TILT } from "./floor.js?v=6";
+import { RISES, TILT } from "./floor.js?v=7";
 
 export const NAMES = ["pants", "bomber", "shirt", "blazer"];
 const NEW = 1; // raise it when a file changes

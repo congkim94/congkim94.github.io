@@ -4,7 +4,7 @@
 import { LIGHT, SHOWN } from "../stage.js?v=2";
 import { createPrograms } from "../gl.js?v=1";
 import { cross, dot, plus, unit } from "./space.js?v=1";
-import { FAR, NEAR } from "./view.js?v=1";
+import { FAR, NEAR } from "./view.js?v=2";
 
 const KEYS = 8, MANY = 20; // from so many places comes the light of the main lamp, and from that many all of it
 const SHADE = 512, GROUND = [384, 288]; // px, how large the pictures of what is in the way are, and the one of the floor

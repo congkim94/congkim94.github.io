@@ -1,6 +1,6 @@
 // The floor that the things fall on. It goes back from the lower edge of the panel to the wall they come out of, and is seen from
 // above: what stands further back is higher up, and looks smaller. Each thing looks for a free place on it. Where there is none any more,
-// the ones that have been there longest make room, so that they don't pile up.
+// it takes the one where it covers the least, as all of them stay.
 // back is how far back something is: 0 at the front, 1 at the wall.
 export const TILT = 0.55; // how much what lies on the floor is foreshortened. That is seen from 33 degrees above
 export const CM = 3.2; // px that a centimeter is at the front of the floor, when things have their full size
@@ -64,16 +64,16 @@ export function createFloor() {
 		return r < 5 ? [] : ground(thing, x, back, angle).map(([fx, z, foot]) => [fx, z + foot + r, r]);
 	}
 	const meets = (feet, x, others) => feet.reduce((sum, [fx, z, r]) => sum + Math.max(0, ...others.map(([tx, tz, tr]) => r + tr - Math.hypot(fx + x - tx, z - tz))), 0);
-	// What it costs to put these circles there: how far they lie over what is taken, each as much as that is worth, or over the year or past the wall, px.
+	// What it costs to put these circles there: how far they lie over what is taken, or over the year or past the wall, px.
 	function covers(feet, x, taken, most) {
 		let sum = 0;
 		for (const [fx, z, r] of feet) {
 			const at = fx + x;
 			let deep = Math.max(z + r - depth(1) - 16, r - z - 8, 0) * 2;
 			if (at + r > year.left && z - r < year.deep) deep = Math.max(deep, Math.min(at + r - year.left, year.deep - z + r) * 9);
-			for (const [tx, tz, tr, worth] of taken) {
+			for (const [tx, tz, tr] of taken) {
 				const dx = at - tx, dz = z - tz, near_ = r + tr + APART;
-				if (dx < near_ && dx > -near_ && dz < near_ && dz > -near_) deep = Math.max(deep, (near_ - Math.sqrt(dx * dx + dz * dz)) * worth);
+				if (dx < near_ && dx > -near_ && dz < near_ && dz > -near_) deep = Math.max(deep, near_ - Math.sqrt(dx * dx + dz * dz));
 			}
 			sum += deep;
 			if (sum > Math.max(most, 0)) break;
@@ -84,7 +84,6 @@ export function createFloor() {
 	return {
 		near, line, backAt, depth, backOf, ground, veil,
 		rise: () => rise,
-		area: () => width * depth(1) * ((1 + far) / 2), // as much of it as there would be if it was all as near as its front, px²
 		// How large things can be in a room like this, 1 at most, so that one that is this wide and high, cm, can stand at the wall: between the sides, and below what is
 		// so high over the edge of the panel, px.
 		fits(wide, high, across, height) {
@@ -103,8 +102,8 @@ export function createFloor() {
 		isInFront: (back) => depth(back) < year.deep,
 		hidesYear: (feet) => feet.some(([x, z, r]) => x + r > year.left && z - r < year.deep),
 		// The best place for a thing: one that is free, as near to x as can be, or on something that can bear it. What is tall goes to the back, where it
-		// hides nothing. When all is taken it is the place where what it covers is worth the least.
-		// ways: how it may be turned. others: what is there, as circles and what each is worth, and veils: what that hides. roams: how far from x it may go, px. at: how
+		// hides nothing. When all is taken it is the place where it covers the least.
+		// ways: how it may be turned. others: what is there, as circles, and veils: what that hides. roams: how far from x it may go, px. at: how
 		// far back it is now, if it should stay near that. stays: when someone put it there, and it should hardly move. most: it can't go further back.
 		// What leans is always at the wall. beds: what it may lie on, each as its circles (on), and whether that is hard, as then its middle has to be on it, or it would
 		// tip over the edge. shy: how much it would rather lie next to those.
