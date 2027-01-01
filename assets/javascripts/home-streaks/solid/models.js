@@ -1,6 +1,6 @@
 // The hard things as models: a net of points, pictures of what its surface is like, and the simple round shapes that it bumps into others with.
 // models/streaks/solid.py makes the files, and says what is in them.
-import { dot } from "./space.js?v=1";
+import { cross, dot, plus, times, unit } from "./space.js?v=1";
 
 const AT = "/assets/images/streaks/solid-", NEW = 1; // raise it when a file changes
 
@@ -15,9 +15,26 @@ function unpack(file) {
 		return out;
 	};
 	// Its corners: the ones that stand out the most, on all its sides
-	const all = head.hulls.flatMap((one) => Array.from({ length: one.length / 3 }, (_, k) => one.slice(k * 3, k * 3 + 3))), ways = Array.from({ length: 36 }, (_, k) => { const z = 1 - (2 * k + 1) / 36, r = Math.sqrt(1 - z * z); return [r * Math.cos(k * 2.399963), r * Math.sin(k * 2.399963), z]; });
+	const shapes = head.hulls.map((one) => Array.from({ length: one.length / 3 }, (_, k) => one.slice(k * 3, k * 3 + 3))), all = shapes.flat(), ways = Array.from({ length: 36 }, (_, k) => { const z = 1 - (2 * k + 1) / 36, r = Math.sqrt(1 - z * z); return [r * Math.cos(k * 2.399963), r * Math.sin(k * 2.399963), z]; });
 	const outline = [...new Set(ways.map((way) => all.reduce((best, one) => (dot(one, way) > dot(best, way) ? one : best))))];
-	return { ...head, outline, points: new Int16Array(take(head.points, 3).buffer), uv: take(head.points, 2), index: take(head.triangles * 3, 1) };
+	const parts = { [false]: shapes.map(shape), [true]: null }; // as it is, and the other one of a pair
+	return { ...head, outline, far: Math.max(...all.map((one) => Math.hypot(...one))), parts: (isOther) => (parts[isOther] ||= shapes.map((one) => shape(one.map(([x, y, z]) => [-x, y, z])))), points: new Int16Array(take(head.points, 3).buffer), uv: take(head.points, 2), index: take(head.triangles * 3, 1) };
+}
+
+// The flat sides of one of its shapes, for what falls over it (weave.js): each as the way out, and how far that is from the middle of the model. Those that are almost the same count as one.
+export function shape(points) {
+	const all = [];
+	points.forEach((a, i) => points.slice(i + 1).forEach((b, j) => points.slice(i + j + 2).forEach((c) => {
+		let way = cross(plus(b, a, -1), plus(c, a, -1));
+		if (Math.hypot(...way) < 1e-7) return;
+		way = unit(way);
+		let far = dot(way, a);
+		const off = points.map((one) => dot(way, one) - far);
+		if (off.some((one) => one > 1e-5)) { if (off.some((one) => one < -1e-5)) return; way = times(way, -1); far = -far; }
+		if (!all.some(([x, y, z, d]) => dot(way, [x, y, z]) > 0.985 && Math.abs(d - far) < 0.004)) all.push([...way, far]);
+	})));
+	const middle = [0, 1, 2].map((k) => points.reduce((sum, one) => sum + one[k], 0) / points.length);
+	return { sides: Float32Array.from(all.flat()), middle, far: Math.max(...points.map((one) => Math.hypot(...plus(one, middle, -1)))), slim: Math.min(...all.map(([x, y, z]) => { const along = points.map((one) => dot([x, y, z], one)); return Math.max(...along) - Math.min(...along); })) };
 }
 
 export async function loadModel(name) {
