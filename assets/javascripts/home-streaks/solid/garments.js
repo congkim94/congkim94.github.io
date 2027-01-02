@@ -4,11 +4,11 @@
 import { MADE } from "../made.js?v=3";
 import { gathers } from "../through.js?v=7";
 import { createBed, layers, topsOf } from "./beds.js?v=2";
-import { createDress, loadDress } from "./dress.js?v=5";
-import { STEP } from "./engine.js?v=5";
+import { createDress, loadDress } from "./dress.js?v=6";
+import { STEP } from "./engine.js?v=6";
 import { about, after, axes, plus } from "./space.js?v=1";
 import { AHEAD, RIGHT, UP } from "./view.js?v=2";
-import { WEIGHT, createWeave, shaped, threads } from "./weave.js?v=5";
+import { WEIGHT, createWeave, shaped, threads } from "./weave.js?v=6";
 
 // How firm each is. patch: how large the parts of it are that keep their shape, m from their middle to their edge, and firm: how soon they get back to it, radians per second. calms: how soon its parts stop
 // moving against each other, per second. rough: how little it shines, fuzz: how much light its fibers catch, and light: how bright the lamps are for it, so that it looks like on a phone.
@@ -28,7 +28,8 @@ const across = (at) => { let low = Infinity, high = -Infinity; for (let k = 0; k
 // A hard thing, as weave.js wants it
 const hard = ({ which, came, at, turn, body, model, flip, over }) => { const { x, y, z } = body.linvel(), spin = body.angvel(); return { which, came, at, turned: axes(turn), spin: [spin.x, spin.y, spin.z], reach: model.far, parts: model.parts(flip), over, near: NEAR + Math.hypot(x, y, z) * SOONER }; };
 
-export function createGarments() {
+// isFine: how finely they are drawn, see dress.js
+export function createGarments({ isFine = true } = {}) {
 	const all = {};
 
 	function make(name) {
@@ -99,8 +100,8 @@ export function createGarments() {
 			low: () => { const r = flies(0); return -Math.min(...data.some.map((k) => put(r, k)[1])); },
 			middle: () => [0, 1, 2].map((n) => (low[n] + high[n]) / 2),
 			// middle: where that is, as long as it is in a tear. isOut: it isn't any more. solids: the hard things, and me: what it is for those that lie on it (over). corner: what is always there. ground and walls: see weave.js. half and deep: see drop().
-			// rarely: when there is much to do it is worked out half as often.
-			step(middle, solids, { isOut, me, corner, ground, walls, half, deep, rarely }) {
+			// wants: after how many steps it is worked out again. beat: on a phone, which step this is, so that not all of them are worked out for the same picture.
+			step(middle, solids, { isOut, me, corner, ground, walls, half, deep, wants = 2, beat = 0 }) {
 				if (rests) return;
 				isShown = false;
 				if (!isLive) {
@@ -114,7 +115,8 @@ export function createGarments() {
 				}
 				downs -= STEP;
 				if (++waited < every) return;
-				every = rarely ? 4 : 2;
+				const off = beat % wants;
+				every = off * 2 < wants ? wants - off : wants * 2 - off;
 				waited = 0;
 				measure();
 				heights = null;
@@ -195,8 +197,9 @@ export function createGarments() {
 			},
 
 			// --- How it is seen. part: how much of the next step is over already. door: while it comes through a tear, which holds it together
+			// Gives how far it has got since the last time, m.
 			show(view, part, door = null) {
-				if (isShown) return; // it lies there as before
+				if (isShown) return 0; // it lies there as before
 				const gather = door && gathers(door), on = rests || !every ? 1 : Math.min((waited + part) / every, 1);
 				let most = 0;
 				for (let k = 0; k < size; k += 3) {
@@ -206,10 +209,11 @@ export function createGarments() {
 					most = Math.max(most, Math.abs(x - seen[k]), Math.abs(y - seen[k + 1]), Math.abs(z - seen[k + 2]));
 				}
 				isShown = rests;
-				if (most < HAIR && !rests) return; // nobody would see that, and the picture of it is a lot of work
+				if (most < HAIR && !rests) return 0; // nobody would see that, and the picture of it is a lot of work
 				[seen, next] = [next, seen];
 				dress.show(seen, net.points, net.outs);
 				net.isNew = true;
+				return most;
 			},
 			shift(x, z) { for (const all of [at, began, goes]) for (let k = 0; k < size; k += 3) { all[k] += x; all[k + 2] += z; } isShown = false; measure(); heights = null; },
 			// The first place of it on a way from there, and how far that is, or null
@@ -276,8 +280,8 @@ export function createGarments() {
 		which: (name) => Object.keys(LIKE).indexOf(name), // there is one of each
 		has: (name) => Boolean(all[name]),
 		// Gives its pictures, for paint.js
-		async load(name) {
-			const { picture, ...data } = await loadDress(name), dress = createDress(data);
+		async load(name, isSmall) {
+			const { picture, ...data } = await loadDress(name, isSmall), dress = createDress(data, isFine);
 			await new Promise((done) => setTimeout(done, 30));
 			all[name] = { data, dress, held: threads({ ...data, flat: data.lies[0], stands: dress.stands }, LIKE[name]), hangs: shaped(data.hang), lies: data.lies.map(shaped), thick: data.lies.map((at) => layers(at).thick), wide: across(data.hang) };
 			if (Object.keys(all).length < 3) await rehearse(name);

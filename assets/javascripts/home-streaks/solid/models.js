@@ -53,29 +53,30 @@ function joined(shapes) {
 }
 // The flat sides of one of its shapes, for what falls over it (weave.js): each as the way out, and how far that is from the middle of the model. Those that are almost the same count as one.
 export function shape(points) {
-	const all = [];
-	points.forEach((a, i) => points.slice(i + 1).forEach((b, j) => points.slice(i + j + 2).forEach((c) => {
-		let way = cross(plus(b, a, -1), plus(c, a, -1));
-		if (Math.hypot(...way) < 1e-7) return;
-		way = unit(way);
-		let far = dot(way, a);
-		const off = points.map((one) => dot(way, one) - far);
-		if (off.some((one) => one > 1e-5)) { if (off.some((one) => one < -1e-5)) return; way = times(way, -1); far = -far; }
-		if (!all.some(([x, y, z, d]) => dot(way, [x, y, z]) > 0.985 && Math.abs(d - far) < SAME)) all.push([...way, far]);
-	})));
+	const all = [], isNew = (way, far) => !all.some(([x, y, z, d]) => dot(way, [x, y, z]) > 0.985 && Math.abs(d - far) < SAME);
+	for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++) for (let k = j + 1; k < points.length; k++) {
+		const a = points[i], across = cross(plus(points[j], a, -1), plus(points[k], a, -1));
+		if (Math.hypot(...across) < 1e-7) continue;
+		const way = unit(across), far = dot(way, a);
+		let isOut = false, isIn = false; // is there something on this side of it, and on the other one
+		for (let n = 0; n < points.length && !(isOut && isIn); n++) { const off = dot(way, points[n]) - far; if (off > 1e-5) isOut = true; else if (off < -1e-5) isIn = true; }
+		if (isOut && isIn) continue;
+		const side = isOut ? [...times(way, -1), -far] : [...way, far];
+		if (isNew(side.slice(0, 3), side[3])) all.push(side);
+	}
 	const middle = [0, 1, 2].map((k) => points.reduce((sum, one) => sum + one[k], 0) / points.length);
 	return { sides: Float32Array.from(all.flat()), open: all.length * 4, middle, far: Math.max(...points.map((one) => Math.hypot(...plus(one, middle, -1)))), slim: Math.min(...all.map(([x, y, z]) => { const along = points.map((one) => dot([x, y, z], one)); return Math.max(...along) - Math.min(...along); })) };
 }
 
-// Both files of a thing, or of a garment (dress.js): what it is, and its pictures
-export const fetched = (name) => {
-	const get = (kind) => fetch(`${AT}${name}.${kind}?v=${NEW}`).then((answer) => (answer.ok ? answer : Promise.reject(new Error(name))));
+// Both files of a thing, or of a garment (dress.js): what it is, and its pictures. isSmall: these in half the size (models/streaks/small.py)
+export const fetched = (name, isSmall = false) => {
+	const get = (kind, which = "") => fetch(`${AT}${name}${which}.${kind}?v=${NEW}`).then((answer) => (answer.ok ? answer : Promise.reject(new Error(name))));
 	return Promise.all([
 		get("bin").then((answer) => new Response(answer.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()),
-		get("webp").then((answer) => answer.blob()).then((blob) => createImageBitmap(blob)),
+		get("webp", isSmall ? "-small" : "").then((answer) => answer.blob()).then((blob) => createImageBitmap(blob)),
 	]);
 };
-export async function loadModel(name) {
-	const [file, picture] = await fetched(name);
+export async function loadModel(name, isSmall) {
+	const [file, picture] = await fetched(name, isSmall);
 	return { name, ...unpack(file), picture }; // four pictures in one
 }
