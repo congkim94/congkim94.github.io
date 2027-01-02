@@ -2,7 +2,7 @@
 # script: starts it. parts: what that imports, and then what it needs for solid things, or for
 # pictures of them where the page knows at once that it can only have these (default.html). When one of these files gets a
 # new ?v=, change that here too.
-script: /assets/javascripts/home-split-streaks.js?v=68
+script: /assets/javascripts/home-split-streaks.js?v=69
 parts:
   - /assets/javascripts/home-streaks/scene.js?v=22
   - /assets/javascripts/home-streaks/pull.js?v=14
