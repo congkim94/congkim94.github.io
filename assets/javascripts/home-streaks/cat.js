@@ -4,12 +4,14 @@
 import { createBody } from "./cat-body.js?v=6";
 import { createMind } from "./cat-mind.js?v=8";
 import { createDrawing } from "./cat-draw.js?v=9";
-import { createFront } from "./cat-front.js?v=2";
+import { createFront } from "./cat-front.js?v=3";
 import { STRAIGHT, createWays } from "./cat-ways.js?v=2";
 import { CM } from "./floor.js?v=7";
+import { corner } from "./dots.js?v=2";
 
 const BODY = "/assets/images/streaks/cat.bin?v=6", COAT = "/assets/images/streaks/cat-coat.webp?v=4";
 const WIDE = 9, HIGH = 7.6, UNDER = 1.8; // what her canvas shows, dm, and how much of that is below her feet, as she comes nearer when she turns around. It goes where she goes
+const DOTS = [2, 3]; // to a px, at least and at most: in between she is as sharp as the screen
 const DOWN = 0.5; // how far from above she is seen, radians, as the floor is (floor.js)
 const STEP = 1 / 110; // seconds. Between two pictures she is worked out in steps no longer than this
 const BESIDE = 0.5, MOVED = 0.12, SPARE = 4; // dm: how much nearer a ball is than she is, and how far she has to get nearer or further back before it is looked at again what is in front of her. And px that it is looked at further down than her window goes, as that moves a little until then
@@ -24,7 +26,7 @@ const between = (low, high) => low + Math.random() * (high - low), clamp = (x, l
 // things: what lies in the panel (things.js, or solid/solids.js), and with it her toys.
 export function createCat({ panel, things, signal }) {
 	let files = null, drawing = null, cat = null, mind = null, ways = null, raf = 0, timer = 0, last = 0, isSeen = true, isLost = false, calls = 0; // isLost: the graphics are away
-	let lane = 0, idea = null, cut = null, stirs = -1, asked = 0, lay = null, ends = [-Infinity, Infinity], isOnLine = false, isLeaving = false, up = null; // the line she plays on: how far to the front, dm. What she is up to. Where things were cut in two for her last, and how often they had moved until they were looked at last, and when. And how high the ground was when she lay down, how far she can go on her line, whether she has reached that, and whether she is on her way out. And what she has jumped up on (see perches() in cat-ways.js)
+	let lane = 0, idea = null, cut = null, stirs = -1, asked = 0, lay = null, ends = [-Infinity, Infinity], isOnLine = false, isLeaving = false, up = null, first = [0, 0]; // the line she plays on: how far to the front, dm. What she is up to. Where things were cut in two for her last, and how often they had moved until they were looked at last, and when. And how high the ground was when she lay down, how far she can go on her line, whether she has reached that, and whether she is on her way out. And what she has jumped up on (see perches() in cat-ways.js), and where the first whole dot of the screen is in the panel
 	const box = Object.assign(document.createElement("div"), { className: "home-split__cat", hidden: true }), canvas = document.createElement("canvas");
 	box.setAttribute("aria-hidden", "true");
 	box.append(canvas);
@@ -131,6 +133,7 @@ export function createCat({ panel, things, signal }) {
 		}
 		const body = createBody(drawing.bones, ground);
 		cat = body;
+		first = corner(panel);
 		mind = createMind(cat, world);
 		if (!mind.comeIn()) { leave(); return things.isHeap() && come(between(...BACK)); }
 		box.hidden = false;
@@ -142,8 +145,8 @@ export function createCat({ panel, things, signal }) {
 
 	// Her canvas lies on whole dots of the screen, and what is left over she moves within it. So she stays sharp, and glides.
 	function draw() {
-		const { body, legs } = cat, { width, scale } = things.room(), z = lane + body.z, lift = body.lift.x, at = things.floor(z, lift), most = 10 * CM * scale, big = at.near, dots = Math.min(window.devicePixelRatio || 1, 2), sharp = Math.max(dots, 2), whole = (one) => Math.round(one * dots) / dots;
-		const left = whole(width / 2 + (body.x * big - WIDE / 2) * most), top = whole(at.y - (HIGH - UNDER) * most);
+		const { body, legs } = cat, { width, scale } = things.room(), z = lane + body.z, lift = body.lift.x, at = things.floor(z, lift), most = 10 * CM * scale, big = at.near;
+		const screen = window.devicePixelRatio || 1, sharp = clamp(screen, ...DOTS), [left, top] = [width / 2 + (body.x * big - WIDE / 2) * most, at.y - (HIGH - UNDER) * most].map((one, k) => first[k] + Math.round((one - first[k]) * screen) / screen);
 		if (canvas.width !== Math.round(WIDE * most * sharp)) {
 			drawing.resize(most * sharp);
 			canvas.style.width = `${canvas.width / sharp}px`;
@@ -210,7 +213,7 @@ export function createCat({ panel, things, signal }) {
 		files = Promise.reject(new Error("no cat")); // and she doesn't come back
 		files.catch(() => {});
 	}
-	const resized = new ResizeObserver(() => { front.fit(); cut = null; if (ways) survey(); wake(); }), shown = new IntersectionObserver(([{ isIntersecting }]) => { isSeen = isIntersecting; wake(); });
+	const resized = new ResizeObserver(() => { front.fit(); first = corner(panel); cut = null; if (ways) survey(); wake(); }), shown = new IntersectionObserver(([{ isIntersecting }]) => { isSeen = isIntersecting; wake(); });
 	resized.observe(panel);
 	shown.observe(panel);
 	document.addEventListener("visibilitychange", wake, { signal });

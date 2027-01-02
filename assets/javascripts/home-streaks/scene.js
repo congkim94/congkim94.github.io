@@ -4,7 +4,7 @@ import { createPull, MOST, POINTS, ROWS, STAYS } from "./pull.js?v=14";
 import { BEAM, BEAMS, BESIDE, CLOSE, OPENINGS, PUSH, SQUARES, inShader, parts, reaches } from "./opening.js?v=4";
 import { CHANCE, NOISES } from "./ragged.js?v=2";
 import { createWords } from "./words.js?v=7";
-import { cover } from "./dots.js?v=1";
+import { cover } from "./dots.js?v=2";
 
 export { parts };
 

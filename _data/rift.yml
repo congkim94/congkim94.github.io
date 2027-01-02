@@ -4,18 +4,18 @@
 # new ?v=, change that here too.
 script: /assets/javascripts/home-split-streaks.js?v=67
 parts:
-  - /assets/javascripts/home-streaks/scene.js?v=21
+  - /assets/javascripts/home-streaks/scene.js?v=22
   - /assets/javascripts/home-streaks/pull.js?v=14
   - /assets/javascripts/home-streaks/opening.js?v=4
   - /assets/javascripts/home-streaks/ragged.js?v=2
   - /assets/javascripts/home-streaks/words.js?v=7
-  - /assets/javascripts/home-streaks/dots.js?v=1
+  - /assets/javascripts/home-streaks/dots.js?v=2
   - /assets/javascripts/home-streaks/cat.js?v=22
   - /assets/javascripts/home-streaks/cat-body.js?v=6
   - /assets/javascripts/home-streaks/cat-mind.js?v=8
   - /assets/javascripts/home-streaks/cat-draw.js?v=9
   - /assets/javascripts/home-streaks/cat-ways.js?v=2
-  - /assets/javascripts/home-streaks/cat-front.js?v=2
+  - /assets/javascripts/home-streaks/cat-front.js?v=3
   - /assets/javascripts/home-streaks/made.js?v=3
   - /assets/javascripts/home-streaks/floor.js?v=7
   - /assets/javascripts/home-streaks/through.js?v=7

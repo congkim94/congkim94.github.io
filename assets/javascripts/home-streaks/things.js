@@ -8,7 +8,7 @@ import { after, back as backTo, closest, createLies, nearest, smooth } from "./l
 import { createClothes } from "./clothes.js?v=7";
 import { createCloth } from "./cloth.js?v=11";
 import { createStage } from "./stage.js?v=3";
-import { cover } from "./dots.js?v=1";
+import { cover } from "./dots.js?v=2";
 import { CM, RISES, TILT, createFloor, seats } from "./floor.js?v=7";
 import { SLOWS, edge, gathers } from "./through.js?v=7";
 import { SLIDES, SLIMMEST, arrive, lasting, lowest, sideways } from "./arrive.js?v=11";

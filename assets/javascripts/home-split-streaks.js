@@ -1,7 +1,7 @@
 // Rift: the panel is plain, until someone presses it and tears it open. In the colors of the page (_pearl.scss).
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done, and
 // the cat comes to play with what falls out of that. Later she comes when nothing has fallen for a while, and plays among all that lies there.
-import { mountStreaks, parts } from "./home-streaks/scene.js?v=21";
+import { mountStreaks, parts } from "./home-streaks/scene.js?v=22";
 import { createCat } from "./home-streaks/cat.js?v=22";
 
 // The things are solid: they lean on each other, and lie on top of each other. That is a lot to load and to work out, so a computer or a phone that
@@ -125,7 +125,7 @@ function enter(panel, canvas) {
 		if (arrow) return at ? arrow.move(at) : arrow.leave();
 		if (!at || asked || isLearned) return;
 		asked = true;
-		import("./home-streaks/cursor.js?v=3").then(({ createCursor }) => createCursor({ panel, surface: canvas, words: WORDS, colors })).then((made) => {
+		import("./home-streaks/cursor.js?v=4").then(({ createCursor }) => createCursor({ panel, surface: canvas, words: WORDS, colors })).then((made) => {
 			arrow = window.__arrow = made;
 			if (isLearned) arrow?.fade();
 			else if (spot && !pulling) arrow?.move(spot);

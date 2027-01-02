@@ -572,8 +572,8 @@ export function createMind(cat, world) {
 		// slowly, when it sits and looks at someone, else in an instant
 		const slow = still > 60 || sleepy > 0.2, t = -blinks;
 		const shut = t < 0 ? 0 : slow ? smooth(t / 0.28) * (1 - smooth((t - 0.5) / 0.4)) : smooth(t / 0.06) * (1 - smooth((t - 0.09) / 0.1));
-		// and its upper lids hang a little then
-		eases += ((sleepy || (still ? 0.15 : 0)) - eases) * (1 - Math.exp(-dt * (sleepy > 0.5 ? 9 : 1.6)));
+		// and its upper lids only hang when it gets sleepy, or it would look bored
+		eases += (sleepy - eases) * (1 - Math.exp(-dt * (sleepy > 0.5 ? 9 : 1.6)));
 		lids = mix(eases, 1, shut);
 	}
 

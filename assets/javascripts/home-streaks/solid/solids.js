@@ -3,7 +3,7 @@
 // as things.js, which has pictures of them for a computer or a phone that can't do this.
 // In meters (view.js) and seconds. What has to do with the panel is in px.
 import { HEAVY, MADE, THINGS } from "../made.js?v=3";
-import { cover } from "../dots.js?v=1";
+import { cover } from "../dots.js?v=2";
 import { CM, createFloor } from "../floor.js?v=7";
 import { SLOWS, edge } from "../through.js?v=7";
 import { IN, above, isSame, kindOf, stop } from "./beds.js?v=2";
