@@ -154,7 +154,7 @@ export function createCat({ panel, things, signal }) {
 		canvas.style.transform = `translate3d(${left}px, ${top}px, 0)`;
 		front.place(left, top, WIDE * most, HIGH * most);
 		const now = side();
-		if (!cut || cut.up !== up || Math.abs(now.z + (cut.x - now.x) * now.slope - cut.z) > MOVED || Math.abs(now.slope - cut.slope) > MOVED / 2) things.before(front, { ...(cut = { ...now, up }), foot: top + HIGH * most + SPARE, high: up?.high || 0 });
+		if (!cut || cut.up !== up || Math.abs(now.z + (cut.x - now.x) * now.slope - cut.z) > MOVED || Math.abs(now.slope - cut.slope) > MOVED / 2) things.before(front, { ...(cut = { ...now, up }), foot: top + HIGH * most + SPARE, high: up?.high || 0, on: up && [(up.from + up.to) / 2, lane] });
 		const under = legs.map(({ points }) => { const [x, y, z_] = points.at(-1), high = ground(x, z_); return [x, z_, 0.5, 0.26, 0.5 * clamp(1.15 - (y - high) * 0.9, 0, 1), high]; }), high = (body.rises.hip.x + body.rises.top.x) / 2;
 		drawing.draw(cat.matrices, {
 			x: (left + (WIDE / 2) * most - width / 2) / most / big, y: lift, z: body.z, big, fur: body.fur.x, pupil: body.pupil.x, lids: mind.lids(), gaze: [body.eyeYaw.x, body.eyePitch.x],

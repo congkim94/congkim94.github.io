@@ -11,7 +11,7 @@ import { anyWay, come, falling } from "./comes.js?v=7";
 import { FALLS, STEP, createEngine, loadEngine } from "./engine.js?v=6";
 import { createGarments } from "./garments.js?v=13";
 import { loadModel, shape } from "./models.js?v=7";
-import { createPaint } from "./paint.js?v=9";
+import { createPaint } from "./paint.js?v=10";
 import { about, axes, between, cross, dot, mixed, plus, spun, after, times, turned } from "./space.js?v=1";
 import { AHEAD, createView } from "./view.js?v=2";
 
@@ -33,6 +33,7 @@ const TOYS = ["ball", "cap", "manta", "passport", "sony"], WEAKER = 0.35, LOW = 
 const SQUARE = 0.05, HIGHER = 2; // m: how large the squares are in which she knows the floor, and from how high up it is looked at for that
 const BEARS = 1, STEADY = 0.1, THIN = 0.03, DOWN = [0, -1, 0]; // kg: what is that heavy bears her, when it is no faster than that, m/s. And what lies on it may be that thick, m
 const STANDS = 0.1, BESIDE = 0.6, TALL = 0.16; // m: what is that high stands there, and she can smell at it. How far she reaches to both sides at most, and what is higher than that she can't reach over
+const SOLE = 0.08; // m: what reaches no higher than that over where she has jumped up, and lies under her there, is what she sits on
 const PUSHES = 0.05, MANY = 1; // m/s. What is slower than that doesn't move clothes that lie there. And how many clothes can move at the same time without less work on each. On a phone that is only the one in the hand
 const RARELY = 4; // steps. A phone works out its clothes once for each picture, when it is too slow to do that more often, but no less often than that. So it doesn't fall further and further behind
 const BEATS = 12, GOT = 0.004, GIVESUP = 0.4; // steps: how often it is looked who lies on whom, and how high the clothes are that still move. And m that something that lies on them can be off before it is moved. And seconds that something tries to get out of them, before it is under them
@@ -60,7 +61,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	async function get(name) {
 		const isCloth = garments.isCloth(name), isSmall = isPhone && Boolean(room) && room.scale < LARGE, { picture, points, uv, index, through, ...model } = isCloth ? { picture: await garments.load(name, isSmall) } : await loadModel(name, isSmall);
 		if (signal?.aborted) return;
-		paint.looks({ name, picture, many: isCloth ? 2 : 4 });
+		paint.looks({ name, picture, many: isCloth ? 2 : 4, isSmall });
 		picture.close(); // the graphics chip has it now
 		if (isCloth) return;
 		models[name] = { model, net: { name, points, uv, index, through, parts: null } };
@@ -376,13 +377,14 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	// What of each thing is in front of the cat? ahead: 0 is nothing that can be seen in her window, 1 is what of it is nearer than the wall (paint.js), and clothes where they are high, and 2 is all of it: her toy, and what she is
 	// behind of, if she can't reach over that. hides: it can hide some of her, as it reaches higher in the picture than her paws. Where she is on her way to the sides makes no difference, as it isn't drawn again when she only goes there.
 	function rank(some) {
-		const { x, z, slope, foot, stands, tall, high: up } = cat, paws = view.sees([x, up, z + Math.abs(slope) * BESIDE])[1], wallAt = ({ low, high }) => z + Math.min((low[0] - x) * slope, (high[0] - x) * slope);
+		const { x, z, slope, foot, stands, tall, high: up, on } = cat, paws = view.sees([x, up, z + Math.abs(slope) * BESIDE])[1], wallAt = ({ low, high }) => z + Math.min((low[0] - x) * slope, (high[0] - x) * slope);
 		let back = stands[1]; // what is further back than all that is in front of her can't be in front of that
 		for (const one of some) {
 			const { thing, high } = one, isToy = thing === toy?.thing;
 			Object.assign(one, { ahead: 1, hides: false });
 			if (!isToy && high[2] < Math.min(stands[1], wallAt(one))) continue; // it is behind her
-			const isCloth = Boolean(thing.garment), all = reaches(thing), top = Math.min(...all.map((at) => view.sees(at)[1])), isHigh = (isCloth ? high[1] : Math.max(...all.map((at) => at[1]))) > tall;
+			const isCloth = Boolean(thing.garment), all = reaches(thing), top = Math.min(...all.map((at) => view.sees(at)[1])), highest = isCloth ? high[1] : Math.max(...all.map((at) => at[1])), isHigh = highest > tall;
+			if (on && highest < up + SOLE && [0, 2].every((k) => all.some((at) => at[k] < on[k]) && all.some((at) => at[k] > on[k]))) { one.ahead = 0; continue; } // she sits on it, and her tail can hang down over its edge
 			const isAll = isToy || (!isCloth && isHigh && isBehind(all)), isNear = high[2] > wallAt(one) || (isCloth && isHigh && high[2] > stands[1]);
 			Object.assign(one, { ahead: top > foot ? 0 : isAll ? 2 : 1, hides: isAll || (isNear && top < paws) });
 			if (one.ahead > 1) back = Math.min(back, ...all.map((at) => at[2]));
@@ -574,8 +576,8 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		},
 		// How high what bears her is at this place, or 0
 		bears: (x, z) => below(x / 10, z / 10).firm * 10,
-		// She is there now. What is in front of this upright plane is drawn once more, over her (cat-front.js). It goes through x and z, and comes nearer by so much to the right (slope). foot: how far down her window goes, px. stands: where her hips are, x and z. high: how high what she has jumped up on is. null: she isn't there any more
-		before(front, { x = 0, z = 0, slope = 0, foot = Infinity, stands = [x, z], high = 0 } = {}) { cat = front && { front, x: x / 10, z: z / 10, slope, foot, high: high / 10, tall: high / 10 + TALL, stands: stands.map((one) => one / 10) }; if (cat && view && !raf) draw(); },
+		// She is there now. What is in front of this upright plane is drawn once more, over her (cat-front.js). It goes through x and z, and comes nearer by so much to the right (slope). foot: how far down her window goes, px. stands: where her hips are, x and z. high: how high what she has jumped up on is, and on: the middle of that, x and z. null: she isn't there any more
+		before(front, { x = 0, z = 0, slope = 0, foot = Infinity, stands = [x, z], high = 0, on = null } = {}) { cat = front && { front, x: x / 10, z: z / 10, slope, foot, high: high / 10, tall: high / 10 + TALL, stands: stands.map((one) => one / 10), on: on && [on[0] / 10, 0, on[1] / 10] }; if (cat && view && !raf) draw(); },
 		wake, // when a tear opens
 		// for the tests: what follows
 		clear() { for (const one of clothes()) lift(one); for (const { body, garment } of things) { if (body) engine.remove(body); if (garment) paint.forget(garment.net); } things = []; toy = null; row = THINGS.map((_, k) => k); },

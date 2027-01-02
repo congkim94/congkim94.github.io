@@ -2,7 +2,7 @@
 # script: starts it. parts: what that imports, and then what it needs for solid things, or for
 # pictures of them where the page knows at once that it can only have these (default.html). When one of these files gets a
 # new ?v=, change that here too.
-script: /assets/javascripts/home-split-streaks.js?v=67
+script: /assets/javascripts/home-split-streaks.js?v=68
 parts:
   - /assets/javascripts/home-streaks/scene.js?v=22
   - /assets/javascripts/home-streaks/pull.js?v=14
@@ -10,7 +10,7 @@ parts:
   - /assets/javascripts/home-streaks/ragged.js?v=2
   - /assets/javascripts/home-streaks/words.js?v=7
   - /assets/javascripts/home-streaks/dots.js?v=2
-  - /assets/javascripts/home-streaks/cat.js?v=22
+  - /assets/javascripts/home-streaks/cat.js?v=23
   - /assets/javascripts/home-streaks/cat-body.js?v=6
   - /assets/javascripts/home-streaks/cat-mind.js?v=8
   - /assets/javascripts/home-streaks/cat-draw.js?v=9
@@ -22,14 +22,14 @@ parts:
   - /assets/javascripts/home-streaks/stage.js?v=3
   - /assets/javascripts/home-streaks/gl.js?v=1
 solid:
-  - /assets/javascripts/home-streaks/solid/solids.js?v=15
+  - /assets/javascripts/home-streaks/solid/solids.js?v=16
   - /assets/javascripts/home-streaks/solid/beds.js?v=2
   - /assets/javascripts/home-streaks/solid/comes.js?v=7
   - /assets/javascripts/home-streaks/solid/dress.js?v=6
   - /assets/javascripts/home-streaks/solid/engine.js?v=6
   - /assets/javascripts/home-streaks/solid/garments.js?v=13
   - /assets/javascripts/home-streaks/solid/models.js?v=7
-  - /assets/javascripts/home-streaks/solid/paint.js?v=9
+  - /assets/javascripts/home-streaks/solid/paint.js?v=10
   - /assets/javascripts/home-streaks/solid/space.js?v=1
   - /assets/javascripts/home-streaks/solid/view.js?v=2
   - /assets/javascripts/home-streaks/solid/weave.js?v=6
