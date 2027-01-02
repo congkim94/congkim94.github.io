@@ -9,7 +9,7 @@
   panel: plain
   control: none
   wears: pearl
-  script: /assets/javascripts/home-split-streaks.js?v=61
+  script: /assets/javascripts/home-split-streaks.js?v=62
   parts:
     - /assets/javascripts/home-streaks/scene.js?v=18
     - /assets/javascripts/home-streaks/pull.js?v=12
@@ -29,7 +29,7 @@
     - /assets/javascripts/home-streaks/stage.js?v=3
     - /assets/javascripts/home-streaks/gl.js?v=1
   phones:
-    - /assets/javascripts/home-streaks/things.js?v=36
+    - /assets/javascripts/home-streaks/things.js?v=37
     - /assets/javascripts/home-streaks/arrive.js?v=11
     - /assets/javascripts/home-streaks/lies.js?v=9
     - /assets/javascripts/home-streaks/lying.js?v=5
@@ -38,12 +38,12 @@
     - /assets/javascripts/home-streaks/clothes.js?v=7
     - /assets/javascripts/home-streaks/fabric.js?v=3
   computers:
-    - /assets/javascripts/home-streaks/solid/solids.js?v=11
+    - /assets/javascripts/home-streaks/solid/solids.js?v=12
     - /assets/javascripts/home-streaks/solid/beds.js?v=2
     - /assets/javascripts/home-streaks/solid/comes.js?v=5
     - /assets/javascripts/home-streaks/solid/dress.js?v=5
     - /assets/javascripts/home-streaks/solid/engine.js?v=4
-    - /assets/javascripts/home-streaks/solid/garments.js?v=10
+    - /assets/javascripts/home-streaks/solid/garments.js?v=11
     - /assets/javascripts/home-streaks/solid/models.js?v=6
     - /assets/javascripts/home-streaks/solid/paint.js?v=8
     - /assets/javascripts/home-streaks/solid/space.js?v=1

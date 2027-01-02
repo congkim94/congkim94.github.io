@@ -9,7 +9,7 @@ import { SLOWS, edge } from "../through.js?v=7";
 import { IN, above, isSame, kindOf, stop } from "./beds.js?v=2";
 import { anyWay, come, falling } from "./comes.js?v=5";
 import { FALLS, STEP, createEngine, loadEngine } from "./engine.js?v=4";
-import { createGarments } from "./garments.js?v=10";
+import { createGarments } from "./garments.js?v=11";
 import { loadModel, shape } from "./models.js?v=6";
 import { createPaint } from "./paint.js?v=8";
 import { about, axes, between, cross, dot, mixed, plus, spun, after, times, turned } from "./space.js?v=1";
@@ -34,7 +34,7 @@ const DROPS = 0.3, CLEAR = 0.02; // m/s and m: what falls that fast, so high ove
 const LONGEST = 0.15; // seconds between two pictures. When it takes longer than that they get slower
 const DOTS = 2, MOST = 3.2e6, LEAST = 0.8, FEWER = 0.8, SLOW = 1 / 38; // dots to a px, and in all, and how many there are to a px at least. How many of them are left when the pictures take longer than that, seconds
 const ENOUGH = 28, TRIES = 5; // ms. When one picture takes longer than that each time, this computer can't do it
-const REACH = 9; // px around a thing that still count as on it, for a finger
+const REACH = 14, AROUND = Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]); // px around a thing that still count as on it, for a finger, and where it is looked for there
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high), smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); }, some = (low, high) => low + (high - low) * Math.random();
 const WARM = [1, 0.98, 0.95], list = ({ x, y, z }) => [x, y, z];
@@ -451,7 +451,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		// Is there a thing at this point? The one in front counts.
 		find(at, near = 0) {
 			if (!engine) return null;
-			for (const [x, y] of near ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] : [[0, 0]]) {
+			for (const [x, y] of near ? AROUND : [[0, 0]]) {
 				const way = view.way([at[0] + x * near, at[1] + y * near]), hit = engine.first(view.eye, way), all = hit ? [{ thing: hit.owner, far: hit.far }] : [];
 				for (const thing of clothes()) { const far = thing.door ? null : thing.garment.first(view.eye, way); if (far) all.push({ thing, far }); }
 				const found = all.sort((a, b) => a.far - b.far)[0];
@@ -459,9 +459,13 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 			}
 			return null;
 		},
+		// The one that a finger means, which covers what it points at: the one right under it, or else one that is near.
+		findFor(at, isFinger) { return this.find(at) || (isFinger ? this.find(at, REACH / 2) || this.find(at, REACH) : null); },
+		// Does something lie still there, for a finger? It may only come by.
+		isLying(at) { const found = this.findFor(at, true); return Boolean(found) && rests(found.thing); },
 		// Takes the thing at this point into the hand. False when there is none.
 		take(at, isFinger = false) {
-			const found = this.find(at) || (isFinger ? this.find(at, REACH) : null);
+			const found = this.findFor(at, isFinger);
 			if (!found) return false;
 			const { thing, far, place } = found;
 			hand = { thing, hold: null, far, to: at };

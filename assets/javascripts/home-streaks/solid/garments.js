@@ -56,6 +56,12 @@ export function createGarments() {
 				low[n] = least; high[n] = most;
 			}
 		}
+		// Does a way from there go through the box that it is in? Most don't, and then none of its triangles has to be looked at.
+		function isOnWay(from, way) {
+			let near = 0, far = Infinity;
+			for (const n of [0, 1, 2]) { const [a, b] = [low[n], high[n]].map((end) => (end - from[n]) / (way[n] || 1e-9)); near = Math.max(near, Math.min(a, b)); far = Math.min(far, Math.max(a, b)); }
+			return near <= far;
+		}
 		const isNear = ({ at: [x, y, z], reach, near }) => { const far = reach + near; return x > low[0] - far && x < high[0] + far && y > low[1] - far && y < high[1] + far && z > low[2] - far && z < high[2] + far; }, around = (solids) => solids.map(hard).filter(isNear);
 		// Is it somewhere else than when this came to rest?
 		const hasMoved = ({ came, at: here, turned: how, reach }) => { const then = last.get(came); return !then || Math.hypot(...plus(here, then.at, -1)) + Math.hypot(...how.map((one, k) => one - then.turned[k])) * reach > MOVES; };
@@ -208,6 +214,7 @@ export function createGarments() {
 			shift(x, z) { for (const all of [at, began, goes]) for (let k = 0; k < size; k += 3) { all[k] += x; all[k + 2] += z; } isShown = false; measure(); heights = null; },
 			// The first place of it on a way from there, and how far that is, or null
 			first(from, way) {
+				if (rests && !isOnWay(from, way)) return null; // while it moves the box isn't always up to date
 				let far = Infinity;
 				for (let k = 0; k < index.length; k += 3) {
 					const [a, b, d] = [of[index[k]] * 3, of[index[k + 1]] * 3, of[index[k + 2]] * 3], ux = at[b] - at[a], uy = at[b + 1] - at[a + 1], uz = at[b + 2] - at[a + 2], vx = at[d] - at[a], vy = at[d + 1] - at[a + 1], vz = at[d + 2] - at[a + 2];
