@@ -68,6 +68,9 @@ how rough it is and how much of a metal, and its varnish, holes and fuzz), and u
 4. `<python> small.py assets/images/streaks` makes the pictures in half the size, for phones
 5. Raise `NEW` in `solid/models.js`
 
+Where the four pictures meet in the file, they run into each other a little, as it is compressed: 7 dots deep, and 3 in the small ones. The page puts that right when it cuts them
+apart (`runs` in `solid/paint.js`), or a line of other colors could be seen on some things. That is good for what is plain up to there, and not for fine details, like the strings of a racket.
+
 The clothes are live cloth there, from when they are out of the tear on (`solid/weave.js`). So nothing is worked out of how they fall. `clothes_solid.py` makes these from the
 same shape and the same cloth as above, and `clothes_all.sh` runs it at the end:
 

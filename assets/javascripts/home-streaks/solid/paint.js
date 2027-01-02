@@ -12,6 +12,8 @@ const BESIDE = 0.4; // m: what is further away than that is far
 const ROOM = 0.95, PAST = 0.5; // m: how high things can be in the shade of others, and how far the floor goes on behind the wall
 const TILE = 48, ROUGH = [0.07, 0.16, 0.28, 0.42, 0.6, 0.8, 1]; // what mirrors the lamps: px, and how rough it is in each of the pictures of that. One more is for what doesn't mirror
 const BRIGHTEST = 12; // more light than that isn't told apart
+// dots: that far the pictures of a thing have run into each other where they meet in their file. A racket has its strings there, and would lose the ends of them
+const runs = (name, isSmall) => (name.startsWith("racket") ? 1 : isSmall ? 3 : 7);
 const NEARER = -0.008, OVER = -0.03; // m: how much nearer to the camera clothes are drawn than they are, and where that is over another garment
 const SLOW = /swiftshader|llvmpipe|softpipe|software|basic render/i; // what draws when there is no graphics chip
 // The lamps, as seen from in front of a thing: where they are, in times the size of a thing, how wide and high, how strong, and which of the three colors of the picture they are kept in.
@@ -420,9 +422,9 @@ export function createPaint(canvas, { light, dark, back }) {
 	const point = (at, size, kind, isPart = false) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, kind, isPart, 0, 0); };
 	// The pictures of what a thing looks like, or its cloth, with smaller ones of them for when it is further away. They are only handed over once, and stay there.
 	// Those of a thing are four in one, and those of a cloth two. They are cut apart here, as Firefox can't do that right when it hands them over.
-	function looks({ name, picture: one, many = 4 }) {
+	function looks({ name, picture: one, many = 4, isSmall = false }) {
 		if (kept.has(name)) return;
-		const made = gl.createTexture(), kind = gl.TEXTURE_2D_ARRAY, wide = one.width / 2, high = (one.height / many) * 2, whole = gl.createTexture();
+		const made = gl.createTexture(), kind = gl.TEXTURE_2D_ARRAY, wide = one.width / 2, high = (one.height / many) * 2, whole = gl.createTexture(), deep = runs(name, isSmall);
 		kept.set(name, made);
 		look(0, kind, made);
 		gl.texStorage3D(kind, Math.log2(Math.max(wide, high)) + 1, gl.RGBA8, wide, high, many);
@@ -430,7 +432,14 @@ export function createPaint(canvas, { light, dark, back }) {
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, one);
 		const from = onto(whole);
 		look(0, kind, made);
-		for (let k = 0; k < many; k++) gl.copyTexSubImage3D(kind, 0, 0, 0, k, (k % 2) * wide, (k >> 1) * high, wide, high);
+		for (let k = 0; k < many; k++) {
+			const isRight = k % 2, isLow = k >> 1, cut = ([x, y], [left, top], ...size) => gl.copyTexSubImage3D(kind, 0, x, y, k, isRight * wide + left, isLow * high + top, ...size);
+			cut([0, 0], [0, 0], wide, high);
+			for (let n = 0; n < deep; n++) { // there goes what is next to that, or a line of other colors could be seen on the thing
+				cut([isRight ? n : wide - 1 - n, 0], [isRight ? deep : wide - 1 - deep, 0], 1, high);
+				if (many > 2) cut([0, isLow ? n : high - 1 - n], [0, isLow ? deep : high - 1 - deep], wide, 1);
+			}
+		}
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 		gl.deleteFramebuffer(from);
 		gl.deleteTexture(whole);
