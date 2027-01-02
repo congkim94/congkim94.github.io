@@ -2,7 +2,7 @@
 # script: starts it. parts: what that imports, and then what it needs for solid things, or for
 # pictures of them where the page knows at once that it can only have these (default.html). When one of these files gets a
 # new ?v=, change that here too.
-script: /assets/javascripts/home-split-streaks.js?v=66
+script: /assets/javascripts/home-split-streaks.js?v=67
 parts:
   - /assets/javascripts/home-streaks/scene.js?v=21
   - /assets/javascripts/home-streaks/pull.js?v=14
@@ -10,11 +10,11 @@ parts:
   - /assets/javascripts/home-streaks/ragged.js?v=2
   - /assets/javascripts/home-streaks/words.js?v=7
   - /assets/javascripts/home-streaks/dots.js?v=1
-  - /assets/javascripts/home-streaks/cat.js?v=21
+  - /assets/javascripts/home-streaks/cat.js?v=22
   - /assets/javascripts/home-streaks/cat-body.js?v=5
-  - /assets/javascripts/home-streaks/cat-mind.js?v=7
+  - /assets/javascripts/home-streaks/cat-mind.js?v=8
   - /assets/javascripts/home-streaks/cat-draw.js?v=8
-  - /assets/javascripts/home-streaks/cat-ways.js?v=1
+  - /assets/javascripts/home-streaks/cat-ways.js?v=2
   - /assets/javascripts/home-streaks/cat-front.js?v=2
   - /assets/javascripts/home-streaks/made.js?v=3
   - /assets/javascripts/home-streaks/floor.js?v=7
@@ -22,7 +22,7 @@ parts:
   - /assets/javascripts/home-streaks/stage.js?v=3
   - /assets/javascripts/home-streaks/gl.js?v=1
 solid:
-  - /assets/javascripts/home-streaks/solid/solids.js?v=14
+  - /assets/javascripts/home-streaks/solid/solids.js?v=15
   - /assets/javascripts/home-streaks/solid/beds.js?v=2
   - /assets/javascripts/home-streaks/solid/comes.js?v=7
   - /assets/javascripts/home-streaks/solid/dress.js?v=6

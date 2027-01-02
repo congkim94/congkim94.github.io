@@ -2,10 +2,10 @@
 // off. When nothing has fallen for a while she comes back, and plays among the things that lie there. What she does is in cat-mind.js, where she can go in cat-ways.js, how she moves in
 // cat-body.js, and how she looks in cat-draw.js. She is drawn live, as often as the screen can show it.
 import { createBody } from "./cat-body.js?v=5";
-import { createMind } from "./cat-mind.js?v=7";
+import { createMind } from "./cat-mind.js?v=8";
 import { createDrawing } from "./cat-draw.js?v=8";
 import { createFront } from "./cat-front.js?v=2";
-import { createWays } from "./cat-ways.js?v=1";
+import { STRAIGHT, createWays } from "./cat-ways.js?v=2";
 import { CM } from "./floor.js?v=7";
 
 const BODY = "/assets/images/streaks/cat.bin?v=6", COAT = "/assets/images/streaks/cat-coat.webp?v=4";
@@ -15,6 +15,8 @@ const STEP = 1 / 110; // seconds. Between two pictures she is worked out in step
 const BESIDE = 0.5, MOVED = 0.12, SPARE = 4; // dm: how much nearer a ball is than she is, and how far she has to get nearer or further back before it is looked at again what is in front of her. And px that it is looked at further down than her window goes, as that moves a little until then
 const PAWS = 0.5, KNEES = 0.45, REACHES = [2.5, 1.7]; // dm: how far her paws are to the side of her middle, how much further her knees are when she sits, and how far she reaches to the front and to the back
 const AGAIN = 500, LEAVES = 4.5; // ms: how often it is looked at how things lie, when they move. And dm outside of the panel where she can't be seen any more
+const NEXT = 0.5; // dm: she is on her line when she is no further beside it
+const BACK = [1500, 4000]; // ms: when she comes back after she walked off by herself
 const NEAR = 4; // dm from her middle: what falls there falls on her
 const SINKS = 0.25; // dm: when the ground that she lies on is that much higher or lower, someone has moved it
 const between = (low, high) => low + Math.random() * (high - low), clamp = (x, low, high) => Math.min(Math.max(x, low), high), wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -22,7 +24,7 @@ const between = (low, high) => low + Math.random() * (high - low), clamp = (x, l
 // things: what lies in the panel (things.js, or solid/solids.js), and with it her toys.
 export function createCat({ panel, things, signal }) {
 	let files = null, drawing = null, cat = null, mind = null, ways = null, raf = 0, timer = 0, last = 0, isSeen = true, isLost = false, calls = 0; // isLost: the graphics are away
-	let lane = 0, idea = null, cut = null, stirs = -1, asked = 0, lay = null, ends = [-Infinity, Infinity]; // the line she plays on: how far to the front, dm. What she is up to. Where things were cut in two for her last, and how often they had moved until they were looked at last, and when. And how high the ground was when she lay down, and how far she can go on her line
+	let lane = 0, idea = null, cut = null, stirs = -1, asked = 0, lay = null, ends = [-Infinity, Infinity], isOnLine = false, isLeaving = false; // the line she plays on: how far to the front, dm. What she is up to. Where things were cut in two for her last, and how often they had moved until they were looked at last, and when. And how high the ground was when she lay down, how far she can go on her line, whether she has reached that, and whether she is on her way out
 	const box = Object.assign(document.createElement("div"), { className: "home-split__cat", hidden: true }), canvas = document.createElement("canvas");
 	box.setAttribute("aria-hidden", "true");
 	box.append(canvas);
@@ -30,16 +32,19 @@ export function createCat({ panel, things, signal }) {
 	things.canvas.after(box);
 
 	const unit = (z = lane) => 10 * CM * things.room().scale * things.floor(z).near; // px that a decimeter of her is there, next to the other things
+	const where = () => ({ x: cat.body.x, z: lane + cat.body.z, side: Math.cos(cat.body.yaw.x) > 0 ? 1 : -1 });
 	// The panel as she knows it, in decimeters: x from its middle and y from the floor up. On her line z is 0.
 	const world = {
 		get left() { return -world.right; },
 		get right() { return things.room().width / unit() / 2; },
-		get front() { return -lane; },
+		// how much room there is in front of her, and behind her
+		around: () => (ways ? ways.around(cat.body.x, lane + cat.body.z) : [-lane - cat.body.z, Infinity]),
 		get ends() { const [left, right] = ends; return [Math.max(left, world.left), Math.min(right, world.right)]; },
+		wall: (side) => (side > 0 ? ends[1] - cat.body.x : cat.body.x - ends[0]),
 		isHeap: things.isHeap,
 		ideas: () => {
 			survey();
-			const from = cat && !box.hidden ? { x: cat.body.x, z: lane + cat.body.z } : null, toys = things.toys().map((one) => ({ ...one, z: one.z - BESIDE }));
+			const from = cat && !box.hidden ? where() : null, toys = things.toys().map((one) => ({ ...one, z: one.z - BESIDE }));
 			return ways.ideas({ from, toys });
 		},
 		choose(one) {
@@ -47,10 +52,22 @@ export function createCat({ panel, things, signal }) {
 			things.play(one.which ?? null);
 			if (cat) cat.shift(lane - one.z);
 			lane = one.z;
-			ends = ways.ends(one.x, lane);
+			ends = ways.ends(one);
+			isLeaving = isOnLine = false;
 			lay = null;
 		},
-		aside: (x) => (idea?.way ? idea.way.at(x) - lane : 0),
+		// From where she has reached her line on, she stays on that. It is free as far as ends says, and her way there may have come from somewhere else.
+		aside(x) {
+			if (!isOnLine && idea?.way && !isLeaving) isOnLine = (idea.x - cat.body.x) * idea.side < STRAIGHT && Math.abs(cat.body.z) < NEXT;
+			return idea?.way && !isOnLine ? idea.way.at(x) - lane : 0;
+		},
+		// She goes off, to this side if she can. Says to which, or 0 if there is no way.
+		leaves(side, jumps = false) {
+			if (!ways) return side;
+			const found = ways.leaves(where(), side, jumps);
+			if (found) [idea, isLeaving, isOnLine] = [{ ...idea, way: found.way }, true, false];
+			return found ? found.side : 0;
+		},
 		// A ball is where it is, and the rest is a place on the floor.
 		toy() {
 			if (!idea) return null;
@@ -108,7 +125,7 @@ export function createCat({ panel, things, signal }) {
 		const body = createBody(drawing.bones, ground);
 		cat = body;
 		mind = createMind(cat, world);
-		if (!mind.comeIn()) return leave();
+		if (!mind.comeIn()) { leave(); return things.isHeap() && come(between(...BACK)); }
 		box.hidden = false;
 		mind.think(STEP); // so that she can be drawn, however soon that is
 		draw();
@@ -139,7 +156,8 @@ export function createCat({ panel, things, signal }) {
 		last = now;
 		if (ways && things.stirs() !== stirs && now - asked > AGAIN) survey(); // what she walks on may have been moved
 		for (; passed > 1e-5; passed -= STEP) mind.think(Math.min(passed, STEP));
-		if (mind.look().isGone && Math.abs(cat.body.x) > world.right + LEAVES) return leave();
+		const { isGone, isOff } = mind.look();
+		if (isGone && Math.abs(cat.body.x) > world.right + LEAVES) { leave(); return isOff && come(between(...BACK)); }
 		draw();
 		// When she rests she does little more than breathe. Then she is drawn half as often, and between two breaths not at all.
 		raf = 0;

@@ -557,7 +557,9 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 			for (const thing of solids().filter((one) => isThere(one) && one.name !== "ball")) {
 				const at = reaches(thing), tops = at.map((one) => one[1]);
 				each(at, (k, x, z) => { const hit = engine.first([x, HIGHER, z], [0, -1, 0]), one = hit && hit.owner.name !== "ball" ? (HIGHER - hit.far) * 10 : 0; if (one > high[k]) { high[k] = one; cloth[k] = 0; } });
-				if (Math.max(...tops) > STANDS) stands.push({ left: Math.min(...at.map(([x]) => x)) * 10, right: Math.max(...at.map(([x]) => x)) * 10, z: thing.at[2] * 10 });
+				if (Math.max(...tops) < STANDS) continue;
+				const z = thing.at[2], [middle, unit] = [0, 0.1].map((x) => view.sees([x, 0, z])[0]), sides = at.map((one) => (view.sees(one)[0] - middle) / (unit - middle)); // it looks wider than it is, as its upper end is nearer to who looks at it
+				stands.push({ left: Math.min(...sides), right: Math.max(...sides), z: z * 10 });
 			}
 			return { size: SQUARE * 10, left: left * 10, columns, rows, high, cloth, things: stands };
 		},
