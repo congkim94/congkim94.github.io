@@ -66,6 +66,12 @@ export function createEngine(isPhone = false) {
 		// Which beds something meets, and its kind of weight
 		meets(body, which, its) { const all = kind(THING, which.reduce((sum, one) => sum | (BED << (one * kinds + its)), WALL | THING)); for (let k = 0; k < body.numColliders(); k++) body.collider(k).setCollisionGroups(all); },
 		where: (body) => ({ at: list(body.translation()), turn: listed(body.rotation()) }),
+		// Does it touch anything?
+		touches(body) {
+			let is = false;
+			for (let k = 0; k < body.numColliders(); k++) { const its = body.collider(k); world.contactPairsWith(its, (other) => world.contactPair(its, other, (where) => { is ||= where.numContacts() > 0; })); }
+			return is;
+		},
 		// The first thing on that way, and how far it is, or null. but: one that doesn't count
 		first(from, to, but = null) {
 			Object.assign(ray.origin, way(from));

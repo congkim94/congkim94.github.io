@@ -2,17 +2,17 @@
 // on each other and lie on top of each other, and clothes fall over them (garments.js). They are drawn live (paint.js). It does the same for the panel
 // as things.js, which has pictures of them for a computer or a phone that can't do this.
 // In meters (view.js) and seconds. What has to do with the panel is in px.
-import { HEAVY, MADE, THINGS } from "../made.js?v=2";
+import { HEAVY, MADE, THINGS } from "../made.js?v=3";
 import { cover } from "../dots.js?v=1";
 import { CM, createFloor } from "../floor.js?v=7";
-import { SLOWS, edge } from "../through.js?v=6";
+import { SLOWS, edge } from "../through.js?v=7";
 import { IN, above, isSame, kindOf, stop } from "./beds.js?v=2";
-import { anyWay, come, falling } from "./comes.js?v=5";
-import { FALLS, STEP, createEngine, loadEngine } from "./engine.js?v=4";
-import { createGarments } from "./garments.js?v=10";
+import { anyWay, come, falling } from "./comes.js?v=6";
+import { FALLS, STEP, createEngine, loadEngine } from "./engine.js?v=5";
+import { createGarments } from "./garments.js?v=11";
 import { loadModel, shape } from "./models.js?v=7";
-import { createPaint } from "./paint.js?v=7";
-import { about, axes, between, dot, mixed, plus, spun, after, times, turned } from "./space.js?v=1";
+import { createPaint } from "./paint.js?v=8";
+import { about, axes, between, cross, dot, mixed, plus, spun, after, times, turned } from "./space.js?v=1";
 import { AHEAD, createView } from "./view.js?v=2";
 
 const WIDE = 170, TALLEST = Math.max(...THINGS.filter(([name]) => !MADE[name].lies).map(([, long]) => long)) / 100; // the floor is as many cm wide, where there is less room for it than that, and things are smaller. And how high the tallest of them stands, m
@@ -26,11 +26,12 @@ const CARELESS = 0.55, ASIDE = 0.42; // how often something lands wherever it fa
 const UPRIGHT = 0.7, TILTS = 0.35; // how often it comes down the way that it stands or lies best, and how far from that it may be turned, radians
 const LIFTED = 0.09, COMES = 12, THROWN = 7; // m that a thing in the hand is above what is under it, how soon it gets there, and m/s that it can be thrown with
 const ROLLS = { ball: 1.1, roller: 1.3 }, TURNS = 0.5, SLOWLY = 1.2, STOPS = 9; // how soon what is round stops rolling, and the others turning, in parts per second. And below so many radians per second it stops that soon
+const TIPPED = 0.6, FLOPS = [160, 6], LIMP = 12, TIPS = [0.4, 0.9]; // what is soft falls over when it leans further than that, as a sine. How soon, radians/s², and how fast, radians/s, and how soon it stops rolling, per second. And for how many seconds it tries that to one side, and until it gives up
 const HANGS = 0.42, PAST = 0.15; // m that clothes in the hand are above the floor, and that they can reach past the wall at the back, as nobody sees that
 const PLAY = 0.37; // how far back the ball comes down that the cat is going to play with (0 at the front, 1 at the wall)
 const TOYS = ["ball", "cap", "manta", "passport", "sony"], WEAKER = 0.35, LOW = 0.18; // what is light enough for her to play with, how much slower than a ball the others get, and how high it can lie, m
 const SQUARE = 0.05, HIGHER = 2; // m: how large the squares are in which she knows the floor, and from how high up it is looked at for that
-const STANDS = 0.1, WINDOW = 0.6; // m: what is that high stands there, and she can smell at it. And what is further to one side of her than that isn't seen in front of her
+const STANDS = 0.1, BESIDE = 0.6; // m: what is that high stands there, and she can smell at it. And how far she reaches to both sides at most
 const PUSHES = 0.05, MANY = 1; // m/s. What is slower than that doesn't move clothes that lie there. And how many clothes can move at the same time without less work on each. On a phone that is only the one in the hand
 const RARELY = 4; // steps. A phone works out its clothes once for each picture, when it is too slow to do that more often, but no less often than that. So it doesn't fall further and further behind
 const BEATS = 12, GOT = 0.004, GIVESUP = 0.4; // steps: how often it is looked who lies on whom, and how high the clothes are that still move. And m that something that lies on them can be off before it is moved. And seconds that something tries to get out of them, before it is under them
@@ -279,6 +280,17 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		body.setAngvel({ x: 0, y: 0, z: body.angvel().z }, false);
 	}
 
+	// What is soft can't stand on its edge, or roll on that. It falls over to the side that it is going to, or to the other one when something is in its way there.
+	function flop(thing) {
+		const { body, turn } = thing, up = turned(turn, [0, 1, 0]), much = Math.hypot(up[0], up[2]);
+		if (much < TIPPED) thing.tips = 0;
+		if (much < TIPPED || thing.tips > TIPS[1] || !engine.touches(body)) return;
+		const spin = list(body.angvel()), isStuck = (thing.tips += STEP) > TIPS[0];
+		if (!isStuck) thing.side = up[1] + cross(spin, up)[1] * 0.1 < 0 ? -1 : 1;
+		const to = times(cross(up, [0, isStuck ? -thing.side : thing.side, 0]), 1 / much), more = clamp(FLOPS[1] - dot(spin, to), 0, FLOPS[0] * STEP), [x, y, z] = plus(plus(spin, up, -dot(spin, up) * LIMP * STEP), to, more);
+		body.setAngvel({ x, y, z }, true);
+	}
+
 	// --- The hand. What it holds is where the pointer is, in front of what can be seen there: over the floor, along the wall, and on top of other things.
 	// It gets there little by little, but never into the wall or the floor. below and behind: how far it reaches there from the hand. above: how far it stays away from the floor, and free: how far away the next thing is
 	function carried(way, { below, behind, above, free }) {
@@ -320,6 +332,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 			const isHeld = hand?.thing === thing;
 			if (!isHeld && isPlaying(thing)) keepBy(thing);
 			if (!isHeld && ROLLS[thing.name]) { const { x, y, z } = thing.body.angvel(); thing.body.setAngularDamping(Math.hypot(x, y, z) < SLOWLY ? STOPS : ROLLS[thing.name]); }
+			if (isHeld) thing.tips = 0; else if (MADE[thing.name].flops) flop(thing);
 			const beds = bedsOf(thing);
 			thing.isLost = beds.length > 0 && stop(thing.body, thing.like, beds, FALLS, STEP, thing.isLost);
 			thing.lost = thing.isLost ? thing.lost + STEP : 0;
@@ -344,12 +357,13 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	const shines = () => (motionOk ? glow() : { much: 0, x: 0, y: 0 }); // the light of the tears, which goes again by itself
 	const isStill = () => lamp === (things.length ? 1 : 0) && !shines().much && !hand && things.every(rests);
 
-	// Does it cover the cat? It has to be in front of her and not far to one side, and not all of it lower in the picture than her paws. low and high: between which places it is. Of her toy all is in front of her (2).
-	function covers(thing, low, high) {
-		const { x, z, slope } = cat, near = z + Math.abs(slope) * WINDOW;
-		if (low[0] > x + WINDOW || high[0] < x - WINDOW || (high[2] < z - Math.abs(slope) * WINDOW && thing !== toy?.thing)) return 0;
-		if (thing === toy?.thing) return 2;
-		return Math.min(...reaches(thing).map((one) => view.sees(one)[1])) < view.sees([x, 0, near])[1] ? 1 : 0;
+	// What of a thing is in front of the cat? low and high: between which places it is. ahead: 0 is nothing of it that can be seen in her window, 1 is some of it, and 2 is all of it, as of her toy.
+	// hides: it reaches higher in the picture than her paws, so that it can hide some of her. Where she is on her way to the sides makes no difference, as it isn't drawn again when she only goes there.
+	function inFront(thing, low, high) {
+		const { x, z, slope, foot } = cat, isToy = thing === toy?.thing;
+		if (!isToy && high[2] < z + Math.min((low[0] - x) * slope, (high[0] - x) * slope)) return { ahead: 0 };
+		const top = Math.min(...reaches(thing).map((one) => view.sees(one)[1]));
+		return top > foot ? { ahead: 0 } : { ahead: isToy ? 2 : 1, hides: isToy || top < view.sees([x, 0, z + Math.abs(slope) * BESIDE])[1] };
 	}
 
 	// part: how much of the next step is over already
@@ -366,13 +380,13 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 			const seen = { shade: door ? clamp(door.gone / door.lasts, 0, 1) : 1, lit: 0.08 * (1 - smooth(age / 0.7)), door: door && edge(door) };
 			if (garment) {
 				const moved = garment.show(view, part, door), [low, high] = garment.edges(), middle = plus(times(low, 0.5), high, 0.5);
-				return { ...seen, moved, net: garment.net, came: thing.came, place: null, turn: null, gives: [garment.net.light, garment.net.light], far: 0.2 * clamp(-middle[2] / view.deep, 0, 1), away: view.depth(middle), covers: cat && covers(thing, low, high) };
+				return { ...seen, moved, net: garment.net, came: thing.came, place: null, turn: null, gives: [garment.net.light, garment.net.light], far: 0.2 * clamp(-middle[2] / view.deep, 0, 1), away: view.depth(middle), ...(cat && inFront(thing, low, high)) };
 			}
 			const now = was ? plus(was, plus(at, was, -1), part) : at, how = axes(was ? mixed(wasTurned, turn, part) : turn);
 			if (flip) for (const k of [0, 1, 2]) how[k] *= -1;
 			const moved = thing.drawn ? off(now, how, thing.drawn, model.far) : 0; // since the last picture
 			thing.drawn = { at: now, turned: how };
-			return { ...seen, moved, net: models[name].net, turn: how, place: [...how.map((one) => one * model.reach), ...now], gives: [model.key, model.key * model.rim], far: 0.2 * clamp(-now[2] / view.deep, 0, 1), away: view.depth(now), covers: cat && covers(thing, now.map((v) => v - model.far), now.map((v) => v + model.far)) };
+			return { ...seen, moved, net: models[name].net, turn: how, place: [...how.map((one) => one * model.reach), ...now], gives: [model.key, model.key * model.rim], far: 0.2 * clamp(-now[2] / view.deep, 0, 1), away: view.depth(now), ...(cat && inFront(thing, now.map((v) => v - model.far), now.map((v) => v + model.far))) };
 		}).sort((a, b) => b.away - a.away);
 		const how = { view, some: all, isHalf: isPhone && raf > 0, spots, glow: shine.much > 0.01 ? [...view.onWall([shine.x, shine.y], -view.deep + 0.1), shine.much * 1.5] : [0, 0, 0, 0] };
 		if (cat) { // first what is in front of her
@@ -430,7 +444,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 				if (busy > 1 && isCloth(which)) break;
 				const [name, , jumps, flip = false, air = 0] = THINGS[which], model = models[name]?.model, garment = garments.has(name) ? garments.make(name) : null;
 				if (!model && !garment) continue; // it isn't there yet
-				const thing = { which, name, flip, jumps, air: air + SLOWS, model, garment, at: [0, 0, 0], turn: [0, 0, 0, 1], was: null, wasTurned: null, speed: [0, 0, 0], spin: [0, 0, 0], age: 0, door: null, body: null, came: 0, over: new Set(), stood: [], bed: null, isLost: false, lost: 0, meets: "", like: model && { feet: flip ? model.feet.map((one, k) => (k % 3 ? one : -one)) : model.feet, ball: model.round === "ball" ? model.size[0] / 2 : 0, rolls: ROLLS[name] ? model.size[0] / 2 : 0, grips: MADE[name].grips, kind: kindOf(MADE[name].kg) } };
+				const thing = { which, name, flip, jumps, air: air + SLOWS, model, garment, at: [0, 0, 0], turn: [0, 0, 0, 1], was: null, wasTurned: null, speed: [0, 0, 0], spin: [0, 0, 0], age: 0, door: null, body: null, came: 0, over: new Set(), stood: [], bed: null, isLost: false, lost: 0, tips: 0, side: 1, meets: "", like: model && { feet: flip ? model.feet.map((one, k) => (k % 3 ? one : -one)) : model.feet, ball: model.round === "ball" ? model.size[0] / 2 : 0, rolls: ROLLS[name] ? model.size[0] / 2 : 0, grips: MADE[name].grips, kind: kindOf(MADE[name].kg) } };
 				const comes = (its) => come({ ...its, air: thing.air }, { door, hand: way, view, goal: (x, back) => goal(thing, x, back) });
 				const wears = (off) => { garment.starts(Math.floor(Math.random() * 2), some(-0.5, 0.5), off); return comes({ few: garment.few, low: garment.low(), size: garment.size }); };
 				const how = garment ? wears(0) ?? wears(Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2) : comes({ outline: corners(thing), size: model.size, lands: () => lands(thing), isRound: name === "ball" }); // where a garment hangs down too far to get out, it comes on its side
@@ -529,8 +543,8 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 			}
 			return { size: SQUARE * 10, left: left * 10, columns, rows, high, cloth, things: stands };
 		},
-		// She is there now. What is in front of this upright plane is drawn once more, over her (cat-front.js). It goes through x and z, and comes nearer by so much to the right (slope). null: she isn't there any more
-		before(front, { x = 0, z = 0, slope = 0 } = {}) { cat = front && { front, x: x / 10, z: z / 10, slope }; if (cat && view && !raf) draw(); },
+		// She is there now. What is in front of this upright plane is drawn once more, over her (cat-front.js). It goes through x and z, and comes nearer by so much to the right (slope). foot: how far down her window goes, px. null: she isn't there any more
+		before(front, { x = 0, z = 0, slope = 0, foot = Infinity } = {}) { cat = front && { front, x: x / 10, z: z / 10, slope, foot }; if (cat && view && !raf) draw(); },
 		wake, // when a tear opens
 		// for the tests: what follows
 		clear() { for (const one of clothes()) lift(one); for (const { body, garment } of things) { if (body) engine.remove(body); if (garment) paint.forget(garment.net); } things = []; toy = null; row = THINGS.map((_, k) => k); },

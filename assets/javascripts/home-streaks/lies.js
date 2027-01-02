@@ -70,7 +70,7 @@ export function createLies({ stage, loaded }) {
 			return {
 				// how: what stage.picture() takes. dark: how much of its shadow there is
 				draw(how, dark) {
-					stage.picture(part(pose, "shade"), on(sw, sh, [ux, uy], big * 2), { much: dark * smooth((fell - 0.3) / 0.6) });
+					stage.picture(part(pose, "shade"), on(sw, sh, [ux, uy], big * 2), { much: dark * smooth((fell - 0.3) / 0.6), isShade: true });
 					if (fell === 1) return stage.picture(part(pose, "at"), lies, how);
 					stage.picture(front, mixed(upright, after(lies, pose.onto), over), { ...how, next: { one: part(pose, "at"), onto: pose.onto, part: smooth((fell - 0.25) / 0.55) } });
 				},
