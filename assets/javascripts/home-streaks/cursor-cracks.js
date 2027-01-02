@@ -124,7 +124,7 @@ export function createCracks({ shakes, ...how }) {
 		while (behind.length && behind[0].open < 0.01 && (behind[1]?.open ?? 0) < 0.01) behind.shift();
 		if (!old.length && !ahead && !behind.length && shaken === null && (still > 0.3 || !here)) return null;
 
-		const pieces = [], open = [], trembles = 1 + 0.35 * (shaken || 0);
+		const pieces = [], open = [], trembles = 1 + 0.24 * (shaken || 0);
 		let [left, top, right, low] = [tip[0], tip[1], tip[0], tip[1]];
 		const lay = (points) => {
 			for (let i = points.length - 1; i > 0 && pieces.length < MOST * 4; i--) {

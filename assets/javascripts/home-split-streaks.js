@@ -125,7 +125,7 @@ function enter(panel, canvas) {
 		if (arrow) return at ? arrow.move(at) : arrow.leave();
 		if (!at || asked || isLearned) return;
 		asked = true;
-		import("./home-streaks/cursor.js?v=4").then(({ createCursor }) => createCursor({ panel, surface: canvas, words: WORDS, colors })).then((made) => {
+		import("./home-streaks/cursor.js?v=5").then(({ createCursor }) => createCursor({ panel, surface: canvas, words: WORDS, colors })).then((made) => {
 			arrow = window.__arrow = made;
 			if (isLearned) arrow?.fade();
 			else if (spot && !pulling) arrow?.move(spot);

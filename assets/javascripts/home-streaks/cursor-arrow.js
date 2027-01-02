@@ -17,7 +17,7 @@ const MIDDLE = [4.4, 9.2]; // of it: around that its colors lie
 const MAP = { left: -16, top: -16, wide: 48, high: 52, dots: 4 }; // of how far each place is from its line, and from its fill
 const APART = 0.9; // px from the arrow to its light
 const RESTS = [3.9, 0.82, 1.1], DRAWN = [6.6, 0.9, 1.25]; // how wide that is, px, how strong, and how long it stays so on its way out: as a rule, and while the hand tears
-const TREMBLES = 1.75, TURNS = 0.06, SWELLS = 0.9; // px that its tail is shaken aside, radians around its tip, and px that its light gets wider and narrower
+const TREMBLES = 1.2, TURNS = 0.04, SWELLS = 0.6; // px that its tail is shaken aside, radians around its tip, and px that its light gets wider and narrower
 const CALM = 0.3; // how much of all this there is while the pointer is on words, as somebody is reading then
 const TIRES = 30; // seconds without a move, and it rests until the next one
 const FADES = 0.4, GONE = 0.012; // how fast all of it dies down for good, seconds, and when there is so little left that the pointer of the system looks the same
