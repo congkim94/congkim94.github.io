@@ -2,7 +2,7 @@
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done, and
 // the cat comes to play with what falls out of that. Later she comes when nothing has fallen for a while, and plays among all that lies there.
 import { mountStreaks, parts } from "./home-streaks/scene.js?v=18";
-import { createCat } from "./home-streaks/cat.js?v=20";
+import { createCat } from "./home-streaks/cat.js?v=21";
 
 // On a computer the things are solid: they lean on each other, and lie on top of each other. That takes more than a phone should have to load and to
 // work out, so that has pictures of them. So does a computer that can't do it. Both do the same for the panel.

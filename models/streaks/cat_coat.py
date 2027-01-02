@@ -1,6 +1,6 @@
 """The cat's coat: python cat_coat.py <a photo of her face> <folder with shape.npz and fur.npy>. Writes cat-coat.webp there.
 What grows where, and in which color, was measured from photos of Cong's cat, which are not in here. Her face has her own fur from
-the photo. Each hair of the rest, and the lids, the nose, the mouth, the dots of the whiskers and the ears are as the maker of the
+the photo. Each hair of the rest, and the lower lids, the nose, the mouth, the dots of the whiskers and the ears are as the maker of the
 model drew them (README.md), in her colors."""
 import sys, os, numpy as np
 from PIL import Image
@@ -55,9 +55,15 @@ skin *= 1 + (muzzle * sm(x, 3.7, 3.95))[..., None] * rgb(.07, .015, -.05); skin 
 nose = np.clip(soft(sm(x, 3.98, 4.04) * np.exp(-((az / .125) ** 6 + ((y - 3.6) / .095) ** 6)) * sm(1 - fur[..., 2] / np.maximum(fur[..., 0], .01), .42, .66) * sm(-light, -.42, -.3), 1.6), 0, 1); pink = np.exp(-((z / .05) ** 2 + ((y - 3.595) / .045) ** 2))[..., None]; skin = over(skin, np.clip(light / .17, .12, 1.6)[..., None] * (hx('#54403f') * (1 - pink) + hx('#a0706a') * pink), nose)
 # Her ears: bare skin and long hairs in front, short dark fur behind.
 bare = ear * sm(light, .12, .3) * sm(pale, .38, .58) * sm(nrm[..., 0], -.15, .2); skin = over(skin * (1 - (ear * (1 - bare))[..., None] * rgb(.38, .4, .38)), light[..., None] * .34 * (1 + (fur / light[..., None] - 1) * .34) * rgb(1.03, .96, 1), bare)
-# Her eyes. The page draws what lies between the lids (cat-draw.js), and this is for when they are too small to see.
-eye = np.zeros((N, N), np.float32)
+# Her eyes. The page draws them (cat-draw.js), so those of the model go. Fur comes down to the edge of her upper lids, and lies on them, too, for when they are shut. Above their
+# corners at the nose the model is dark, like an angry brow, so it is lighter there.
+def both(a, b, r): h = np.clip(.5 + .5 * (b - a) / r, 0, 1); return b + (a - b) * h - r * h * (1 - h)
+opening = lambda a, b: both(1.35 - np.hypot(a - .06, b + .52), -both(np.hypot(a, b) - .98, -both(b + 1, -.25 - a, .1), .18), .12) # as in cat-draw.js, and so are the numbers of the next lines
+v, u = np.mgrid[0:N, 0:N].astype(np.float32); dot = N * .0196; up = np.array([-.0436 * .9901, 1 - .0436 ** 2, -.0436 * .1339]); up /= np.linalg.norm(up) # dot: so many dots of the picture are as wide as 1 in there
 for k in (1, -1):
-    zone = ((z - k * .2875) / .175) ** 2 + ((y - 3.889) / .15) ** 2 < 1; iris, _ = label(binary_opening(zone & (x > 3.5) & on & (s[..., 1] > s[..., 0] * .9) & (s[..., 2] < s[..., 1] * .95) & (light > .08), iterations=2)); eye += binary_fill_holes(binary_dilation(iris == np.argmax(np.bincount(iris.ravel())[1:]) + 1, iterations=4))
-skin = over(skin, fur * rgb(.72, .88, .66), np.clip(gaussian_filter(eye, 1.3), 0, 1))
+    a, b, c = .71 * x - 2.6457, .71 * y + .108 - 2.8612, .71 * k * z - .2013; p, q = (-.134 * a + .991 * c) / .0746, (a * up[0] + b * up[1] + c * up[2]) / .0746
+    near = (np.hypot(p, q) < 2.4) & (x > 3.2) & (np.sign(z) == k); e = -opening(p, q); g = np.stack([-opening(p + .02, q) - e, -opening(p, q + .02) - e], 2); g /= np.maximum(np.linalg.norm(g, axis=2, keepdims=True), 1e-6); shut = near & (e < 0)
+    far = .3 * np.clip(1 - e / .7, 0, 1) * sm(q, 0, .5) * near * ~shut; over_ = np.where(shut, 1.96 - 2 * q, 0) * sm(q, -.85, -.7); some = (far > 0) | (over_ > 0) # from a little further out, and on the lid from above it, upside down
+    skin[some] = np.stack([map_coordinates(skin[..., i], [(v - (g[..., 1] * far + over_) * dot)[some], (u - k * g[..., 0] * far * dot)[some]], order=1, mode='nearest') for i in range(3)], 1)
+    skin *= (1 + .9 * np.exp(-((p + .95) / .5) ** 2 - ((q - 1.15) / .42) ** 2) * near)[..., None]
 img = Image.fromarray((np.clip(srgb(np.clip(skin, 0, 1)), 0, 1) * 255).round().astype(np.uint8)).resize((SIZE, SIZE), Image.LANCZOS); img.save(f'{OUT}/cat-coat.webp', quality=82, method=6); img.save(f'{OUT}/coat.png'); print('covered', on.mean().round(2), 'mean', np.asarray(img).mean((0, 1)).round(), os.path.getsize(f'{OUT}/cat-coat.webp'), 'bytes')
