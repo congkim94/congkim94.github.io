@@ -16,7 +16,7 @@ async function makeThings(how) {
 			if (solids) { await solids.load(); return solids; }
 		} catch { solids?.end(); }
 	}
-	return (await import("./home-streaks/things.js?v=38")).createThings(how);
+	return (await import("./home-streaks/things.js?v=39")).createThings(how);
 }
 
 const SOON = 800, LATER = 5000; // ms after the ball of the hint until the cat comes, and after the last thing that fell

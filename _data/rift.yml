@@ -11,9 +11,9 @@ parts:
   - /assets/javascripts/home-streaks/words.js?v=7
   - /assets/javascripts/home-streaks/dots.js?v=1
   - /assets/javascripts/home-streaks/cat.js?v=22
-  - /assets/javascripts/home-streaks/cat-body.js?v=5
+  - /assets/javascripts/home-streaks/cat-body.js?v=6
   - /assets/javascripts/home-streaks/cat-mind.js?v=8
-  - /assets/javascripts/home-streaks/cat-draw.js?v=8
+  - /assets/javascripts/home-streaks/cat-draw.js?v=9
   - /assets/javascripts/home-streaks/cat-ways.js?v=2
   - /assets/javascripts/home-streaks/cat-front.js?v=2
   - /assets/javascripts/home-streaks/made.js?v=3
@@ -35,7 +35,7 @@ solid:
   - /assets/javascripts/home-streaks/solid/weave.js?v=6
   - /assets/javascripts/vendor/rapier3d.js?v=1
 pictures:
-  - /assets/javascripts/home-streaks/things.js?v=38
+  - /assets/javascripts/home-streaks/things.js?v=39
   - /assets/javascripts/home-streaks/arrive.js?v=11
   - /assets/javascripts/home-streaks/lies.js?v=9
   - /assets/javascripts/home-streaks/lying.js?v=5

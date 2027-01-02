@@ -252,11 +252,11 @@ export function createDrawing({ canvas, file, coat, width, height, below, down }
 	picture(1, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, spots), true);
 
 	const view = new Float32Array(16), headAt = new Float32Array(12);
-	// She is seen from the side, from above, and from not too far, so that what is near is larger. x and z: where she is, and big: how large she is there.
-	function look(x, z, big) {
+	// She is seen from the side, from above, and from not too far, so that what is near is larger. x, y and z: where she is, and big: how large she is there.
+	function look(x, y, z, big) {
 		const far = 26, c = Math.cos(down), s = Math.sin(down), w = (2 * big) / width, h = (2 * big) / height, mid = 1 - (2 * below) / height;
-		// (x and z - its middle, y) -> turned by `down` -> projected
-		const row = (a, b, d, e) => [a, b, d, e], X = row(w, 0, 0, -x * w), Y = row(0, h * c, -h * s, h * s * z - mid), Z = row(0, s, c, -c * z), W = row(0, -s / far, -c / far, 1 + (c * z) / far);
+		// (x, y and z - its middle) -> turned by `down` -> projected
+		const row = (a, b, d, e) => [a, b, d, e], X = row(w, 0, 0, -x * w), Y = row(0, h * c, -h * s, h * (s * z - c * y) - mid), Z = row(0, s, c, -c * z - s * y), W = row(0, -s / far, -c / far, 1 + (c * z + s * y) / far);
 		const D = Z.map((one) => -one / 9);
 		for (let k = 0; k < 4; k++) { view[k * 4] = X[k]; view[k * 4 + 1] = Y[k]; view[k * 4 + 2] = D[k]; view[k * 4 + 3] = W[k]; }
 	}
@@ -264,9 +264,9 @@ export function createDrawing({ canvas, file, coat, width, height, below, down }
 	return {
 		bones, gl, ready,
 		resize(dots) { canvas.width = Math.round(width * dots); canvas.height = Math.round(height * dots); },
-		// x and z: what is in the middle, and big: how large that is. more: how her fur, her eyes and her lids are, and where her paws stand.
-		draw(matrices, { x, z = 0, big = 1, fur: up = 0, pupil = 0.4, lids = 0, gaze: [turn, lift] = [0, 0], feet = [], dark = 1 }) {
-			look(x, z, big);
+		// x, y and z: what is in the middle, and big: how large that is. y is how high what she stands on is. more: how her fur, her eyes and her lids are, and where her paws stand.
+		draw(matrices, { x, y = 0, z = 0, big = 1, fur: up = 0, pupil = 0.4, lids = 0, gaze: [turn, lift] = [0, 0], feet = [], dark = 1 }) {
+			look(x, y, z, big);
 			gl.viewport(0, 0, canvas.width, canvas.height);
 			gl.clearColor(0, 0, 0, 0);
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);

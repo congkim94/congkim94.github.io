@@ -74,6 +74,9 @@ export const HELD = {
 	sniff: { hip: 1.96, top: 1.85, round: 7, head: 0.9, fore: 0.18, hind: 0.1, track: 0.6, heel: 0, tail: [2, 0, 0, 2, 5, 7, 8, 7, 5] },
 	dig: { hip: 2.05, top: 1.7, round: 4, head: 1.55, fore: 0.3, hind: 0.1, track: 0.7, heel: 0, tail: [14, 4, 4, 4, 5, 6, 6, 5, 4] },
 	stretch: { hip: 2.25, top: 1.15, round: -8, head: 1.75, fore: 1, hind: 0, track: 0.8, heel: 0, tail: [40, 12, 10, 8, 4, 0, -4, -6, -8] },
+	gather: { hip: 1.56, top: 1.95, round: 14, head: 2.85, fore: 0.02, hind: 0.78, track: 0.8, heel: 0.25, tail: [8, 2, 0, 2, 4, 6, 7, 6, 5] },
+	rear: { hip: 1.5, top: 3, round: 8, head: 4, fore: 0, hind: 0.78, track: 0.8, heel: 0.1, tail: [-16, 2, 3, 4, 5, 5, 4, 3, 2] },
+	peer: { hip: 2.08, top: 1.5, round: 9, head: 1.35, fore: 0.05, hind: 0.5, track: 0.7, heel: 0, tail: [4, 0, 0, 2, 5, 7, 8, 7, 5] },
 	arch: { hip: 2.42, top: 2.42, round: 30, head: 2.5, fore: -0.3, hind: 0.42, track: 1, heel: 0, tail: [92, 12, 8, 6, 8, 6, 2, -4, -10] },
 };
 
@@ -107,6 +110,8 @@ export function createBody(bones, ground = () => 0) {
 		phase: 0, gallops: new Spring(), pairs: new Spring(0.25), moves: new Spring(), clocked: false, breath: 0, full: 0, time: 0, air: null, pitch: 0, y: 0, bob: new Spring(1),
 		tail: TAIL.map(() => ({ up: 0, upV: 0, turn: 0, turnV: 0 })), tailHeld: HELD.stand.tail.map((one) => new Spring(one * RAD)), tailTurn: new Spring(), was: null,
 		knees: new Spring(KNEES), rises: { hip: new Spring(), top: new Spring() }, // how high the ground is that its hips and its chest are over
+		lift: new Spring(), // and about how high all of it is, for the window that it is drawn in. That never jumps
+		within: null, // where its paws may come down when it is up on something: from where to where along x, and how far to both sides of its line
 	};
 	const spot = {}; // where things are now: head, nose, eyes and paws
 	const matrices = new Float32Array(bones.length * 12);
@@ -250,6 +255,7 @@ export function createBody(bones, ground = () => 0) {
 		const { isFore, side } = leg, [bx, bz] = bent(yaw, front)[isFore ? "chest" : "hips"], way = isFore ? front : yaw;
 		const along = leg.ball[0] - rest(isFore ? "chest" : "pelvis")[0] + (isFore ? body.fore.x : body.hind.x) + ahead, across = side * mix(Math.abs(leg.ball[2]) * body.track.x, HAUNCH, isFore ? 0 : body.apart);
 		const at = [x + bx + Math.cos(way) * along - Math.sin(way) * across, leg.ball[1], z + bz + Math.sin(way) * along + Math.cos(way) * across];
+		if (body.within) { const [from, to, wide] = body.within; at[0] = clamp(at[0], from, to); at[2] = clamp(at[2], -wide, wide); }
 		at[1] += ground(at[0], at[2]);
 		return at;
 	}
@@ -258,6 +264,7 @@ export function createBody(bones, ground = () => 0) {
 		const { points } = leg;
 		Object.assign(leg, { down: false, from: [...(points.at(-1) || leg.ballAt)], s: 0, lasts, lift: high, rolls: leg.rolled, stood: 0, goal: null, drifts: [0, 0, 0], aims, faces });
 	}
+	// It is down, right where it is now.
 	function land(leg) {
 		const [x, , z] = leg.ballAt, high = ground(x, z);
 		Object.assign(leg, { down: true, s: 0, stood: 0, high, toeAt: toeOf(leg, [x, leg.ball[1] + high, z], 0, leg.yaw), rolled: 0, folds: 0 });
@@ -402,20 +409,23 @@ export function createBody(bones, ground = () => 0) {
 		}
 		body.fore.to(held.fore, quick, dt); body.hind.to(held.hind, quick, dt); body.track.to(held.track, quick, dt); body.heel.to(held.heel, quick, dt); body.spread.to(held.spread || 0, quick, dt); body.apart = held.spread || 0;
 		body.knees.to(held.knees ?? KNEES, quick, dt);
-		rise(9, dt);
+		rise(9, dt, want.rises);
 		body.lean.to(want.lean || 0, want.leans || 12, dt); body.sway.to(want.sway || 0, 16, dt); body.roll.to(want.roll || 0, 14, dt);
 		body.fur.to(want.fur || 0, 12, dt); body.pupil.to(want.pupil ?? 0.35, 6, dt); body.ears.to(want.ears || 0, 14, dt);
 		walk(dt, stands);
 		tail(dt, held, want);
 		return pose(dt, want);
 	}
-	// The ground that its hips and its chest are over: what is right under them, and where the paws of that end stand, or are going to. quick: null is at once
-	function rise(quick, dt) {
+	// The ground that its hips and its chest are over: what is right under them (when it sits up they are much nearer to its middle than when it stands), and where the paws of that end stand, or are going to. quick: null is at once.
+	// to: or that is known already, when it jumps
+	function rise(quick, dt, to) {
 		const ends = bent(body.yaw.x, body.front.x);
-		for (const [name, end, its] of [["hip", ends.hips, legs.slice(0, 2)], ["top", ends.chest, legs.slice(2)]]) {
-			const high = (ground(body.x + end[0], body.z + end[1]) + its.reduce((sum, { points, ballAt, down, free, goal }) => { const [x, , z] = !down && !free && goal ? goal.map((one) => one.x) : points.at(-1) || ballAt; return sum + ground(x, z); }, 0)) / 3;
+		for (const [name, end, now, its] of [["hip", ends.hips, spot.hips, legs.slice(0, 2)], ["top", ends.chest, spot.chest, legs.slice(2)]]) {
+			const [hereX, , hereZ] = (quick && now) || [body.x + end[0], 0, body.z + end[1]], high = to ?? (ground(hereX, hereZ) + its.reduce((sum, { points, ballAt, down, free, goal }) => { const [x, , z] = !down && !free && goal ? goal.map((one) => one.x) : points.at(-1) || ballAt; return sum + ground(x, z); }, 0)) / 3;
 			if (quick) body.rises[name].to(high, quick, dt); else body.rises[name].set(high);
 		}
+		const all = to ?? (body.rises.hip.x + body.rises.top.x) / 2;
+		if (quick) body.lift.to(all, quick, dt); else body.lift.set(all);
 	}
 	// The first stride begins with the leg that stands furthest back.
 	function startStride() {
@@ -548,8 +558,9 @@ export function createBody(bones, ground = () => 0) {
 		body.pitch += air.turns * dt;
 		body.round.to(want.bent ?? body.round.x, 16, dt);
 	}
-	// Down again. The springs take over how fast its hips and its shoulders came down, so it sinks in and comes up.
-	function alight() {
+	// Down again. The springs take over how fast its hips and its shoulders came down, so it sinks in and comes up. high: how high the ground is that it lands on, if that isn't under all of it yet
+	function alight(high = null) {
+		if (high !== null) { body.rises.hip.set(high); body.rises.top.set(high); }
 		const { air, heights, rises } = body, ahead = legs[FORE_L].pivot[0] - legs[HIND_L].pivot[0];
 		body.hip.set(heights.hip - rises.hip.x, clamp(air.vy - (air.turns * ahead) / 2, -20, 0)); body.top.set(heights.top - rises.top.x, clamp(air.vy + (air.turns * ahead) / 2, -20, 0));
 		body.speed = air.vx * Math.cos(body.yaw.x) * 0.9;
@@ -558,13 +569,14 @@ export function createBody(bones, ground = () => 0) {
 
 	// Puts it somewhere at once, standing.
 	function stand(x, yaw, held = HELD.stand, z = 0) {
-		Object.assign(body, { x, z, speed: 0, air: null, clocked: false, gait: "walk" });
+		Object.assign(body, { x, z, speed: 0, air: null, within: null, clocked: false, gait: "walk" });
 		for (const [name, value] of Object.entries({ yaw, front: yaw, hip: held.hip, top: held.top, round: held.round * RAD, headY: held.head, fore: held.fore, hind: held.hind, track: held.track, heel: held.heel, spread: held.spread || 0, knees: held.knees ?? KNEES, gazeYaw: yaw, gazePitch: 0 })) body[name].set(value);
 		Object.assign(body, { gaze: null, apart: held.spread || 0 });
 		held.tail.forEach((one, k) => body.tailHeld[k].set(one * RAD));
 		let up = 0;
 		body.tail.forEach((part, k) => { up -= held.tail[k] * RAD; Object.assign(part, { up, upV: 0, turn: yaw, turnV: 0 }); });
 		for (const leg of legs) { leg.free = null; leg.yaw = yaw; leg.points = []; leg.ballAt = home(leg, x, z); land(leg); }
+		spot.hips = spot.chest = null;
 		rise(null);
 		body.headY.set(held.head + body.rises.top.x);
 	}
@@ -579,5 +591,5 @@ export function createBody(bones, ground = () => 0) {
 		for (const name of ["headAt", "chest", "hips", "nose"]) if (spot[name]) spot[name][2] += by;
 	}
 
-	return { body, legs, spot, matrices, ground, move, stand, shift, leap, alight, lift, place, home, bent, at };
+	return { body, legs, spot, matrices, ground, move, stand, shift, leap, alight, lift, land, place, home, bent, at };
 }

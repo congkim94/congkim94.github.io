@@ -689,7 +689,7 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 		// --- For the cat: the same as in solids.js
 		room: () => room,
 		year: () => room.ledge,
-		floor: (z) => { const back = -z / deep(); return { y: floor.line(back), near: floor.near(back) }; },
+		floor: (z, high = 0) => { const back = -z / deep(), near = floor.near(back); return { y: floor.line(back) - high * 10 * CM * room.scale * near * RISES, near }; },
 		deep,
 		isStill: () => !raf,
 		stirs: () => stirs,
