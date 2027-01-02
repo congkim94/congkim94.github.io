@@ -1,7 +1,7 @@
 // The cracks under the cursor (cursor.js). The surface is brittle: where the pointer goes a fine crack runs ahead of it, holds, and runs on, and behind it
 // the surface closes again. What has cracked stays where it is: only the end of it goes on. When the hand turns, a new one starts. Where the hand rests, short
 // ones run out from the tip to all sides, one after the other, and close again.
-import { clamp, createSurface, mix, smooth, towards } from "./cursor-surface.js?v=1";
+import { clamp, createSurface, mix, smooth, towards } from "./cursor-surface.js?v=2";
 
 const MOST = 72, GROUP = 8; // pieces that are drawn at once, and how many of them lie together, so that each dot only has to look at those near it
 const PIECE = 3.7; // px, each of them

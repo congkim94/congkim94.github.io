@@ -9,11 +9,11 @@
   panel: plain
   control: none
   wears: pearl
-  script: /assets/javascripts/home-split-streaks.js?v=63
+  script: /assets/javascripts/home-split-streaks.js?v=64
   parts:
-    - /assets/javascripts/home-streaks/scene.js?v=19
-    - /assets/javascripts/home-streaks/pull.js?v=13
-    - /assets/javascripts/home-streaks/opening.js?v=3
+    - /assets/javascripts/home-streaks/scene.js?v=20
+    - /assets/javascripts/home-streaks/pull.js?v=14
+    - /assets/javascripts/home-streaks/opening.js?v=4
     - /assets/javascripts/home-streaks/ragged.js?v=2
     - /assets/javascripts/home-streaks/words.js?v=6
     - /assets/javascripts/home-streaks/dots.js?v=1
@@ -56,7 +56,7 @@
   control: themes
   script: /assets/javascripts/home-split-flame.js?v=6
   parts:
-    - /assets/javascripts/home-flame/scene.js?v=19
+    - /assets/javascripts/home-flame/scene.js?v=20
     - /assets/javascripts/home-flame/flame.js?v=4
 - id: rings
   name: Light veil

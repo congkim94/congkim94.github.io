@@ -1,7 +1,7 @@
 // Rift: the panel is plain, until someone presses it and tears it open. In the colors of the page's theme (_themes.scss).
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done, and
 // the cat comes to play with what falls out of that. Later she comes when nothing has fallen for a while, and plays among all that lies there.
-import { mountStreaks, parts } from "./home-streaks/scene.js?v=19";
+import { mountStreaks, parts } from "./home-streaks/scene.js?v=20";
 import { createCat } from "./home-streaks/cat.js?v=21";
 
 // On a computer the things are solid: they lean on each other, and lie on top of each other. That takes more than a phone should have to load and to
@@ -18,6 +18,7 @@ async function makeThings(how) {
 	return (await import("./home-streaks/things.js?v=37")).createThings(how);
 }
 
+let isLearned = false; // whether somebody has torn it by hand, also before another experience was on
 const SOON = 800, LATER = 5000; // ms after the ball of the hint until the cat comes, and after the last thing that fell
 
 // signal: ends it, when another experience takes its place (experiences.js).
@@ -121,16 +122,18 @@ export function enter({ panel, canvas, signal }) {
 	signal?.addEventListener("abort", () => { known = true; clearTimeout(waiting); cancelAnimationFrame(drawing); waiting = 0; cursor(""); });
 	hintSoon();
 
-	// Over the surface a mouse gets an arrow that shows what can be done there (cursor.js). It is loaded when one is moved there first.
-	let arrow = null, asked = false, spot = null; // spot: where the mouse is over the surface, or null
+	// Over the surface a mouse gets an arrow that shows what can be done there (cursor.js), until the first tear. It is loaded when one is moved there first.
+	const LEARNS = 60; // px. Who has torn it this far knows
+	let arrow = null, asked = false, spot = null, drawn = 0; // spot: where the mouse is over the surface, or null. drawn: how far the hand has torn it now, px
 	const point = (at) => {
 		spot = at;
 		if (arrow) return at ? arrow.move(at) : arrow.leave();
-		if (!at || asked) return;
+		if (!at || asked || isLearned) return;
 		asked = true;
-		import("./home-streaks/cursor.js?v=1").then(({ createCursor }) => createCursor({ panel, surface: canvas, words: WORDS, colors, signal })).then((made) => {
+		import("./home-streaks/cursor.js?v=2").then(({ createCursor }) => createCursor({ panel, surface: canvas, words: WORDS, colors, signal })).then((made) => {
 			arrow = window.__arrow = made;
-			if (spot && !pulling) arrow?.move(spot);
+			if (isLearned) arrow?.fade();
+			else if (spot && !pulling) arrow?.move(spot);
 		}).catch(() => {}); // without it the pointer of the system stays
 	};
 
@@ -139,6 +142,7 @@ export function enter({ panel, canvas, signal }) {
 	const cursor = (name) => { panel.classList.toggle("is-carrying", name === "carrying"); panel.classList.toggle("is-over", name === "over"); };
 	const press = (event, isFinger = false) => {
 		stopHint();
+		drawn = 0;
 		pulling = true;
 		held = place(event);
 		carrying = Boolean(things?.take(held, isFinger));
@@ -146,7 +150,14 @@ export function enter({ panel, canvas, signal }) {
 		if (carrying) { cursor("carrying"); cat.wake(); }
 		else tear(held, isFinger ? undefined : arrow?.press(held));
 	};
-	const pull = (event) => { held = place(event); if (carrying) things.carry(held); else { tearOn(held); arrow?.drag(held); } };
+	const pull = (event) => {
+		const from = held;
+		held = place(event);
+		if (carrying) return things.carry(held);
+		drawn += Math.hypot(held[0] - from[0], held[1] - from[1]);
+		tearOn(held);
+		arrow?.drag(held);
+	};
 	const release = (stays) => {
 		if (!pulling) return;
 		if (carrying) {
@@ -157,7 +168,9 @@ export function enter({ panel, canvas, signal }) {
 		}
 		pulling = false;
 		streaks.release(stays);
-		arrow?.release();
+		isLearned ||= drawn > LEARNS && stays !== 0;
+		if (isLearned) arrow?.fade();
+		else arrow?.release();
 		if (held.some((one, k) => one < 0 || one > [panel.clientWidth, panel.clientHeight][k])) point(null); // it was let go outside
 		if (stays === 0) hintSoon();
 		else known = true;

@@ -1,7 +1,7 @@
 // Draws the panel of the home page as a plain surface with light behind it. Where it is pulled it tears
 // (pull.js), and the light comes out. Nothing is drawn while it is whole.
-import { createPull, MOST, POINTS, ROWS, STAYS } from "./pull.js?v=13";
-import { BEAM, BEAMS, BESIDE, CLOSE, OPENINGS, PUSH, SQUARES, inShader, parts, reaches } from "./opening.js?v=3";
+import { createPull, MOST, POINTS, ROWS, STAYS } from "./pull.js?v=14";
+import { BEAM, BEAMS, BESIDE, CLOSE, OPENINGS, PUSH, SQUARES, inShader, parts, reaches } from "./opening.js?v=4";
 import { CHANCE, NOISES } from "./ragged.js?v=2";
 import { createWords } from "./words.js?v=6";
 import { cover } from "./dots.js?v=1";
