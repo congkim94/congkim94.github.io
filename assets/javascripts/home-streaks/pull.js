@@ -107,9 +107,10 @@ export function createPull() {
 	}
 
 	return {
-		press(at) {
+		// way: how the slit lies that it opens at first, when it goes on from a crack (cursor-cracks.js)
+		press(at, way = [0.96, -0.28]) {
 			hand = [...at];
-			const turn = [0.96, -0.28];
+			const turn = [...way];
 			tears = [{
 				pressed: [...at], turn, running: false, tip: null, tipSpeed: [0, 0], held: true, stays: 0, gone: 0, tail: 0,
 				points: [-1, 0, 1].map((i) => point([at[0] + turn[0] * i * SLIT, at[1] + turn[1] * i * SLIT], (i + 1) * SLIT)),

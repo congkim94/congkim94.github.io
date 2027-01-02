@@ -72,6 +72,24 @@ body.home-split {
 		}
 	}
 
+	// The cursor over the surface (home-streaks/cursor.js): cracks in that, under the words, and an arrow over all. That isn't cut off at the edge of the panel.
+	.home-split__cracks,
+	.home-split__arrow {
+		position: absolute;
+		z-index: 0;
+		top: 0;
+		left: 0;
+		display: block;
+		pointer-events: none;
+	}
+
+	.home-split__arrow {
+		position: fixed;
+		z-index: 9;
+		visibility: hidden;
+		will-change: transform;
+	}
+
 	// What falls out of a tear (home-streaks/things.js). It passes in front of the words.
 	.home-split__things {
 		position: absolute;
