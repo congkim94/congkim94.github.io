@@ -1,9 +1,0 @@
-# The themes of the home page and the case studies that open on it, in the order of the switch. The first
-# is what a visitor starts with. Their colors are in _sass/_components/_themes.scss.
-- pearl
-- linen
-- harbor
-- hearth
-- ember
-- cocoa
-- pumice

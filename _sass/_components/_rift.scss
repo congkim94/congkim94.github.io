@@ -1,0 +1,129 @@
+// Rift, the panel of the home page (home-split-streaks.js). There is nothing to see until it is torn open. The colors
+// are in _pearl.scss.
+body.home-split {
+	.home-split__panel {
+		--day-ink: var(--flame-ink);
+		border: 0;
+		background: var(--flame-room);
+		cursor: default; // over the words too: they tear like the rest
+
+		// Over a thing that can be picked up, and with it in the hand.
+		&.is-over {
+			cursor: grab;
+		}
+
+		&.is-carrying,
+		&.is-carrying * {
+			cursor: grabbing;
+		}
+
+		// While they are torn the letters are in the picture (home-streaks/scene.js), and these only keep their place.
+		&.is-torn {
+			.home-split__name a,
+			.home-split__copy p,
+			.home-split__year {
+				-webkit-text-fill-color: transparent;
+			}
+
+			.home-split__contact-icon {
+				clip-path: inset(50%);
+			}
+		}
+
+		@media (pointer: coarse) {
+			-webkit-touch-callout: none;
+			user-select: none; // a finger that is held would select the words
+		}
+	}
+
+	// On a phone the panel fills the screen but for the first project, which shows 68px of its card
+	// under it. What the words leave is for the things, about 420px at the most and 185px at the least.
+	@include phone {
+		.home-split__panel {
+			min-height: #{"min(100vh - 112px, 740px)"};
+			min-height: #{"min(100svh - 112px, 740px)"};
+		}
+
+		.home-split__copy {
+			margin-top: 0;
+		}
+
+		.home-split__foot {
+			height: 138px;
+		}
+	}
+
+	// The cursor over the surface (home-streaks/cursor.js): cracks in that, under the words, and an arrow over all. That isn't cut off at the edge of the panel.
+	.home-split__cracks,
+	.home-split__arrow {
+		position: absolute;
+		z-index: 0;
+		top: 0;
+		left: 0;
+		display: block;
+		pointer-events: none;
+	}
+
+	.home-split__arrow {
+		position: fixed;
+		z-index: 9;
+		visibility: hidden;
+		will-change: transform;
+	}
+
+	// What falls out of a tear (home-streaks/things.js). It passes in front of the words.
+	.home-split__things {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+	}
+
+	// The cat (home-streaks/cat.js). She walks among the things, over those that are further back. What is in front of her is
+	// drawn once more, in a window over her that goes where she goes (home-streaks/cat-front.js). Only the year is over all of it.
+	.home-split__cat {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		overflow: hidden;
+		pointer-events: none;
+
+		canvas {
+			display: block;
+			max-width: none;
+			will-change: transform;
+		}
+	}
+
+	.home-split__before {
+		position: absolute;
+		top: 0;
+		left: 0;
+		overflow: hidden;
+		will-change: transform;
+
+		canvas {
+			position: absolute;
+		}
+	}
+
+	.home-split__year {
+		z-index: 3;
+	}
+
+	// A contrast mode puts the visitor's own colors on the page in place of the theme's. A picture under
+	// the words would stay as it is.
+	@media (forced-colors: active) {
+		.home-split__panel {
+			background: none;
+		}
+
+		.home-split__shader,
+		.home-split__things,
+		.home-split__cat {
+			display: none;
+		}
+	}
+}

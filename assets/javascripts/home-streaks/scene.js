@@ -3,13 +3,13 @@
 import { createPull, MOST, POINTS, ROWS, STAYS } from "./pull.js?v=14";
 import { BEAM, BEAMS, BESIDE, CLOSE, OPENINGS, PUSH, SQUARES, inShader, parts, reaches } from "./opening.js?v=4";
 import { CHANCE, NOISES } from "./ragged.js?v=2";
-import { createWords } from "./words.js?v=6";
+import { createWords } from "./words.js?v=7";
 import { cover } from "./dots.js?v=1";
 
 export { parts };
 
 // The light is a little out of focus, so it is drawn with fewer dots than the screen has, and with fewer
-// still if that is too much. The grain lies over it in the dots of the screen, as in home-flame/scene.js.
+// still if that is too much. The grain lies over it in the dots of the screen.
 const DOTS = [1.5, 1], BEAM_DOTS = 0.5; // and its beams with half as many again
 export const FINEST = 3, COARSE = 0.26;
 const GRAIN = [0.062, 0.092], ON_PHONE = 0.8;
