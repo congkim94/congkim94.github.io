@@ -12,11 +12,11 @@ async function makeThings(how) {
 	if (document.documentElement.dataset.things !== "pictures") {
 		let solids = null;
 		try {
-			solids = (await import("./home-streaks/solid/solids.js?v=12")).createSolids({ ...how, isPhone });
+			solids = (await import("./home-streaks/solid/solids.js?v=13")).createSolids({ ...how, isPhone });
 			if (solids) { await solids.load(); return solids; }
 		} catch { solids?.end(); }
 	}
-	return (await import("./home-streaks/things.js?v=37")).createThings(how);
+	return (await import("./home-streaks/things.js?v=38")).createThings(how);
 }
 
 const SOON = 800, LATER = 5000; // ms after the ball of the hint until the cat comes, and after the last thing that fell
@@ -160,33 +160,37 @@ export function enter({ panel, canvas, signal }) {
 	window.addEventListener("pointerup", (event) => { if (event.pointerType !== "touch") release(); }, { signal });
 	window.addEventListener("pointercancel", (event) => { if (event.pointerType !== "touch") undo(); }, { signal });
 
-	// A finger can also be there to scroll. It tears or carries when it goes across, or when it was held for a moment first. Until then a thing that lies under it stays as it is.
-	const HELD = 170, MOVED = 7; // ms and px
-	let start = null, grips = false, holding = 0;
-	const grip = () => { grips = true; if (!pulling) press(start, true); };
+	// A finger can also be there to scroll. It tears or carries when it goes across, or when it was held for a moment first. On a thing that is a very short
+	// moment, so that only a flick scrolls from there. Until it is clear what the finger wants, a thing that lies under it stays as it is.
+	const HELD = 170, TAKES = 65, LATE = 45, MOVED = 7; // ms, the same on a thing, how late a move can come when the page is busy, ms, and px
+	let start = null, stays = false, holding = 0; // stays: it is clear that the page doesn't scroll
+	const take = () => { clearTimeout(holding); if (!pulling) press(start, true); };
 	const leave = () => { clearTimeout(holding); start = null; };
 	panel.addEventListener("touchstart", ({ touches, target, timeStamp }) => {
 		leave();
 		if (touches.length > 1 || isTaken(target)) return undo();
-		const { clientX, clientY } = touches[0];
+		const { clientX, clientY } = touches[0], lies = Boolean(things?.isLying(place(touches[0])));
 		start = { clientX, clientY, when: timeStamp };
-		grips = false;
-		if (things?.isLying(place(start))) holding = setTimeout(grip, HELD);
-		else press(start, true);
+		stays = false;
+		if (lies) holding = setTimeout(take, TAKES + LATE);
+		else take();
+		start.takes = lies || carrying ? TAKES : HELD;
 	}, { passive: true, signal });
 	panel.addEventListener("touchmove", (event) => {
 		if (!start) return;
 		const finger = event.touches[0];
-		if (!grips) {
+		if (!stays && event.timeStamp - start.when < start.takes) { // by its own time
 			const across = Math.abs(finger.clientX - start.clientX), down = Math.abs(finger.clientY - start.clientY);
 			if (Math.hypot(across, down) < MOVED) return;
-			if (down > across && event.timeStamp - start.when < HELD) { leave(); return undo(); }
-			clearTimeout(holding);
-			grip();
+			if (down > across) { leave(); return undo(); }
 		}
-		if (event.cancelable) event.preventDefault();
+		if (!event.cancelable) { leave(); return undo(); } // the page scrolls already, and it never does both
+		event.preventDefault();
+		stays = true;
+		take();
 		pull(finger);
 	}, { passive: false, signal });
 	panel.addEventListener("touchend", () => { leave(); release(); }, { signal });
 	panel.addEventListener("touchcancel", () => { leave(); undo(); }, { signal });
+	signal?.addEventListener("abort", leave);
 }

@@ -9,7 +9,7 @@ import { SLOWS, edge } from "../through.js?v=7";
 import { IN, above, isSame, kindOf, stop } from "./beds.js?v=2";
 import { anyWay, come, falling } from "./comes.js?v=6";
 import { FALLS, STEP, createEngine, loadEngine } from "./engine.js?v=5";
-import { createGarments } from "./garments.js?v=11";
+import { createGarments } from "./garments.js?v=12";
 import { loadModel, shape } from "./models.js?v=7";
 import { createPaint } from "./paint.js?v=9";
 import { about, axes, between, cross, dot, mixed, plus, spun, after, times, turned } from "./space.js?v=1";
@@ -38,7 +38,7 @@ const BEATS = 12, GOT = 0.004, GIVESUP = 0.4; // steps: how often it is looked w
 const CALM = 0.02, TREMBLES = [[0.006, 0.8], [0.02, 2.4]]; // m/s: what is slower than that wasn't pushed. And m and seconds: what hasn't got further than that for so long lies still. A shoe may rock on soft clothes for ever, and that goes further
 const DROPS = 0.3, CLEAR = 0.02; // m/s and m: what falls that fast, so high over clothes that have come down, but still move, comes down on them
 const MOST = 3.2e6, FEWER = 0.8, SLOW = 1 / 38; // dots in all. And how many of them are left when the pictures take longer than that, seconds
-const REACH = 9; // px around a thing that still count as on it, for a finger
+const REACH = 14, AROUND = Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]); // px around a thing that still count as on it, for a finger, and where it is looked for there
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high), smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); }, some = (low, high) => low + (high - low) * Math.random();
 const WARM = [1, 0.98, 0.95], list = ({ x, y, z }) => [x, y, z];
@@ -481,7 +481,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		// Is there a thing at this point? The one in front counts.
 		find(at, near = 0) {
 			if (!engine) return null;
-			for (const [x, y] of near ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] : [[0, 0]]) {
+			for (const [x, y] of near ? AROUND : [[0, 0]]) {
 				const way = view.way([at[0] + x * near, at[1] + y * near]), hit = engine.first(view.eye, way), all = hit ? [{ thing: hit.owner, far: hit.far }] : [];
 				for (const thing of clothes()) { const far = thing.door ? null : thing.garment.first(view.eye, way); if (far) all.push({ thing, far }); }
 				const found = all.sort((a, b) => a.far - b.far)[0];
@@ -489,11 +489,13 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 			}
 			return null;
 		},
+		// The one that a finger means, which covers what it points at: the one right under it, or else one that is near.
+		findFor(at, isFinger) { return this.find(at) || (isFinger ? this.find(at, REACH / 2) || this.find(at, REACH) : null); },
 		// Does something lie still there, for a finger? It may only come by.
-		isLying(at) { const found = this.find(at) || this.find(at, REACH); return Boolean(found) && rests(found.thing); },
+		isLying(at) { const found = this.findFor(at, true); return Boolean(found) && rests(found.thing); },
 		// Takes the thing at this point into the hand. False when there is none.
 		take(at, isFinger = false) {
-			const found = this.find(at) || (isFinger ? this.find(at, REACH) : null);
+			const found = this.findFor(at, isFinger);
 			if (!found) return false;
 			const { thing, far, place } = found;
 			hand = { thing, hold: null, far, to: at };

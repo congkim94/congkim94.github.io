@@ -26,7 +26,7 @@ const HANGS = {
 	shirt: { cells: [13, 18], flat: 0.84, limp: 0.7, core: [(u, v) => v > 0.2 && u > 0.2 && u < 0.8, 0.7], firm: (u, v) => (u < 0.16 || u > 0.84 ? 0.05 : 0.26 - 0.14 * v) },
 };
 const PULL = 19, HARDEST = 2600, STRONG = 90; // how fast the hand draws a thing to it, per second and px/s at most, and how hard, in times its weight
-const REACH = 9; // px around a thing that still count as on it, for a finger
+const REACH = 14; // px around a thing that still count as on it, for a finger
 const SPRING = 520, CALMS = 19;
 const SMALLEST = 0.42; // of their size, where there is little room
 const FALLS = 1900, STEP = 1 / 120, TIMES = 8; // px/s² when things have their full size, seconds, and how often each touch is looked at in a step
@@ -648,11 +648,13 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 			}
 			return null;
 		},
+		// The one that a finger means, which covers what it points at: the one right under it, or else one that is near.
+		findFor(at, isFinger) { return this.find(at) || (isFinger ? this.find(at, REACH / 2) || this.find(at, REACH) : null); },
 		// Does something lie still there, for a finger? It may only come by.
-		isLying(at) { const thing = this.find(at) || this.find(at, REACH); return Boolean(thing?.rests); },
+		isLying(at) { return Boolean(this.findFor(at, true)?.rests); },
 		// Takes the thing at this point into the hand. False when there is none.
 		take(at, isFinger = false) {
-			const thing = this.find(at) || (isFinger ? this.find(at, REACH) : null);
+			const thing = this.findFor(at, isFinger);
 			if (!thing) return false;
 			const { garment } = thing, big = floor.near(thing.back);
 			rouse(beside(thing));
