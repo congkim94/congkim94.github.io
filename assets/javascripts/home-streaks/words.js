@@ -2,8 +2,8 @@
 // edge around each letter, so the light can keep to what lets them be read there.
 const EDGE = 11, FULL = 2; // px around each letter: as far as the soft edge goes, and where it is full
 
-// canvas: where they are drawn, over the panel. blocks: what is torn. icons: those of it that are pictures. still: what stays as it is, but has to be seen as well.
-export function createWords({ panel, canvas, blocks, icons, still }) {
+// canvas: where they are drawn, over the panel. blocks: what is torn. icons: those of it that are pictures.
+export function createWords({ panel, canvas, blocks, icons }) {
 	const [soft, sharp] = [0, 1].map(() => document.createElement("canvas").getContext("2d", { willReadFrequently: true })); // they go on to the graphics chip
 	const find = (selector) => [...panel.querySelectorAll(selector)];
 	const box = (one, edge) => { const { left, top, width, height } = one.getBoundingClientRect(); return { x: left - edge.left, y: top - edge.top, width, height }; };
@@ -74,7 +74,7 @@ export function createWords({ panel, canvas, blocks, icons, still }) {
 		// The soft edges, one dot to a px, in red.
 		edges() {
 			const { width, height } = canvas.getBoundingClientRect(), edge = start(soft, Math.ceil(width), Math.ceil(height));
-			const all = lines(edge), boxes = find(still ? `${icons}, ${still}` : icons).map((one) => box(one, edge));
+			const all = lines(edge), boxes = find(icons).map((one) => box(one, edge));
 			soft.lineJoin = "round";
 			// From far to near and faint to full, for all of them at once: where they meet, the nearest counts.
 			for (let wide = EDGE; wide >= FULL; wide -= 1) {
@@ -106,7 +106,7 @@ export function createWords({ panel, canvas, blocks, icons, still }) {
 		isSet: () => document.body.classList.contains("is-landed"),
 		// What their pictures go by: where they are, and their color. Nothing while one of the links is lit up, as that doesn't last.
 		state() {
-			const edge = canvas.getBoundingClientRect(), all = find(still ? `${blocks}, ${still}` : blocks);
+			const edge = canvas.getBoundingClientRect(), all = find(blocks);
 			if (all.some((one) => one.matches(":hover, :focus-visible"))) return "";
 			return JSON.stringify([all.map((one) => [...Object.values(box(one, edge)), getComputedStyle(one).color]), [...pictures.values()].map((one) => one.complete)]);
 		},

@@ -4,7 +4,7 @@
 //
 // The arrow is drawn here, and the one of the system is hidden meanwhile, so that all parts of it move together. Its tip stays exactly where the pointer
 // is, whatever the rest of it does.
-import { clamp, mix, motionOk, towards } from "./cursor-surface.js?v=2";
+import { clamp, mix, motionOk, towards } from "./cursor-surface.js?v=3";
 import { createPrograms } from "./gl.js?v=1";
 
 const ROOM = 64; // px from the pointer to each side of the canvas

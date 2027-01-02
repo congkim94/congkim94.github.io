@@ -215,10 +215,6 @@
 	var IDLE_MS = 10 * 60 * 1000;
 	var lastUsed = Date.now();
 
-	// On a page with several experiences the day steps back while one is on that has colors of its own.
-	var shares = Boolean(document.documentElement.dataset.experience);
-	var resting = shares && Boolean(document.documentElement.dataset.theme);
-
 	function stop(hour, theme, label, colors) {
 		return { h: hour, theme: theme, label: label, colors: colors };
 	}
@@ -495,8 +491,8 @@
 		var colors = theme.colors;
 		root.style.setProperty("--day-page", colors.page);
 		// There the stylesheet takes it from --day-page, along with everything else.
-		if (!shares) root.style.backgroundColor = colors.page;
-		if (!shares && document.body) document.body.style.backgroundColor = colors.page;
+		root.style.backgroundColor = colors.page;
+		if (document.body) document.body.style.backgroundColor = colors.page;
 		root.style.setProperty("--day-sky", colors.sky);
 		root.style.setProperty("--day-ink", colors.ink);
 		root.style.setProperty("--day-muted", colors.muted);
@@ -732,7 +728,6 @@
 		minutes = wrap(totalMinutes);
 		var theme = sample(minutes);
 		syncControls(theme);
-		if (resting) return;
 		// A hidden page draws no frames, so a fade would never finish there.
 		if (document.hidden || !shownTheme || shownTheme === theme.theme || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			tween += 1;
@@ -757,7 +752,6 @@
 	}
 
 	function tick() {
-		if (resting) return;
 		followIfIdle();
 		if (!followingClock) {
 			syncNowMark();
@@ -772,7 +766,7 @@
 	// Phones freeze a page in the background, timers and fades included. Coming back
 	// goes straight to the right theme, and drops any fade that was cut off.
 	function catchUp() {
-		if (document.hidden || resting) return;
+		if (document.hidden) return;
 		followIfIdle();
 		if (!followingClock) {
 			syncNowMark();
@@ -802,26 +796,6 @@
 	["pointerdown", "pointermove", "keydown", "scroll"].forEach(function (type) {
 		window.addEventListener(type, used, { passive: true, capture: true });
 	});
-
-	// Takes its colors off the page, or puts them back on for the time it is now.
-	window.ovalDayRest = function (yes) {
-		if (yes === resting) return;
-		resting = yes;
-		tween += 1;
-		cancelAnimationFrame(anim);
-		anim = 0;
-		if (!yes) {
-			shownTheme = null; // nothing to blend from
-			followingClock = true;
-			refreshSun();
-			apply(nowMinutes(), false);
-			return;
-		}
-		var root = document.documentElement;
-		DAY_PARTS.forEach(function (part) { root.style.removeProperty("--day-" + part); });
-		root.style.colorScheme = "";
-		delete root.dataset.timeOfDay;
-	};
 
 	window.ovalDayMount = function () {
 		var scrub = document.querySelector("[data-day-scrub]");
