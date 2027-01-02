@@ -1,16 +1,16 @@
-# Nordicdots Model 99 G2, silver gloss. One unit is 100 mm: 685 mm long, a beam of 23 mm, 16 by 20 strings.
+# Nordicdots Model 99 G2, silver gloss, or black gloss for racket_black.py. One unit is 100 mm: 685 mm long, a beam of 23 mm, 16 by 20 strings.
 from kit import *
-start()
-silver=mat('silver','#c6d0e4',.2,.5,coat=1); black=mat('black','#141416',.35,coat=.4); grip=mat('grip','#17171c',.7,bump=(70,.5)); st=mat('string','#47484c',.3); ink=mat('ink','#0d0e10',.45); wh=mat('white','#fbfbf8',.4)
+start(); IS_BLACK=globals().get('IS_BLACK',False)
+frame=mat('black gloss','#07070a',.1,coat=1) if IS_BLACK else mat('silver','#c6d0e4',.2,.5,coat=1); black=mat('black','#141416',.35,coat=.4); grip=mat('grip','#17171c',.7,bump=(70,.5)); st=mat('string','#47484c',.3); ink=mat('ink','#0d0e10',.45); print_=mat('print','#e6e8ec',.35) if IS_BLACK else ink; wh=mat('white','#fbfbf8',.4)
 CY,A,B=5.17,1.235,1.625 # the middle of the head, and half its size, to the middle of the frame
 def egg(t,k=0): return ((A+k)*math.cos(t)*(1+.03*math.sin(t)),CY+(B+k)*math.sin(t))
 ring=lambda a,b,k=0,n=90:[egg(math.radians(a+(b-a)*i/n),k) for i in range(n+1)]
-sweep('hoop',[egg(2*math.pi*i/200) for i in range(200)],lambda t:oval(.056,.115,24,2.7),silver,True)
+sweep('hoop',[egg(2*math.pi*i/200) for i in range(200)],lambda t:oval(.056,.115,24,2.7),frame,True)
 # the arms go on where the head leaves off, and meet above the grip
 for s in(1,-1):
     a=[egg(math.radians(q)) for q in(-14,-22,-30,-37)]
     way=spline([(s*x,y) for x,y in a]+[(s*x,y) for x,y in((.755,3.79),(.485,3.3),(.28,2.85),(.175,2.5),(.118,2.22),(.09,1.96))],10)
-    sweep('arm',way,lambda t:oval(.056+.026*t**1.5,.115+.022*t,24,2.7),silver)
+    sweep('arm',way,lambda t:oval(.056+.026*t**1.5,.115+.022*t,24,2.7),frame)
 # the guard over the top, the slot for the strings along the sides, and the piece under the head
 sweep('guard',ring(24,156,.056),lambda t:oval(.032*min(1,8*t,8*(1-t))+.004,.082,16,3),black)
 for a,b in((-40,27),(153,220)): sweep('slot',ring(a,b,.05),lambda t:oval(.014,.034,12,3),black)
@@ -45,14 +45,16 @@ for i in range(11):
 F='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 def inside(s,size,a0,step,k=-.0585):
     for i,ch in enumerate(s):
-        a=math.radians(a0-i*step); x,y=egg(a,k); u,v=egg(a-.01,k); o=text(ch,size,ink,(x,y,0),font=F,d=.0015)
+        a=math.radians(a0-i*step); x,y=egg(a,k); u,v=egg(a-.01,k); o=text(ch,size,print_,(x,y,0),font=F,d=.0015)
         ax=Vector((u-x,v-y,0)).normalized(); up=Vector((0,0,1)); o.rotation_euler=Matrix((ax,up,ax.cross(up))).transposed().to_euler()
 inside('nordicdots',.27,39,5.1)
-def on(s,size,x,y,ang): text(s,size,ink,(x,y,.146),(0,0,math.radians(ang)),F,.002,1.02)
+def on(s,size,x,y,ang,z=.146): text(s,size,print_,(x,y,z),(0,0,math.radians(ang)),F,.002,1.02)
 n_=10; path=[(-.60,3.37),(-.27,2.56)]
 word='nordicdots'
 arm=spline([(-.755,3.79),(-.485,3.3),(-.28,2.85),(-.175,2.5)],30)
 for i,ch in enumerate(word):
     y=3.4-i*.082; x=min(arm,key=lambda p:abs(p[1]-y)); j=arm.index(x); nx=arm[min(j+3,len(arm)-1)]; on(ch,.14,x[0],x[1],math.degrees(math.atan2(nx[1]-x[1],nx[0]-x[0])))
 on('99',.115,-.115,2.2,0)
-group((-8,36,0)); shoot('racket',1.55,rim=1.6)
+if IS_BLACK: # small, down the left side of the head
+    for i,ch in enumerate('model 99'): a=math.radians(203+i*2.7); (x,y),(u,v)=egg(a),egg(a+.01); on(ch,.095,x,y,math.degrees(math.atan2(v-y,u-x)),.1165)
+group((-8,36,0)); shoot('racket_black' if IS_BLACK else 'racket',1.55,rim=1.6)

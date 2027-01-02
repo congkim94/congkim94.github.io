@@ -24,3 +24,6 @@ node_modules/
 
 # Impeccable live-session state
 .impeccable/live/
+
+# Python
+__pycache__/

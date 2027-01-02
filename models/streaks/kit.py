@@ -1,6 +1,11 @@
 import bpy, bmesh, math, sys, os
 from mathutils import Vector, Matrix
 OUT=os.environ.get("OUT","/tmp/out"); PX=int(os.environ.get("PX","420")); SPP=int(os.environ.get("SPP","40"))
+# "20,140": instead of its front view, the thing as it lies on the floor, turned by so many degrees (clockwise, as on the page)
+LIE=[float(a) for a in os.environ.get("LIE","").split(",") if a]
+FLIP=bool(os.environ.get("FLIP")); LIGHT=float(os.environ.get("LIGHT","1")) # the other shoe of a pair, and how much light there is
+TILT=.55 # how much the floor of the page is foreshortened, see floor.js
+QUICK=bool(os.environ.get("QUICK")) # only the thing itself, without its shadow, for what is seen for a moment
 def start():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.device='CPU'
@@ -108,6 +113,8 @@ def bounds():
     return lo,hi
 def shoot(name,key=1,pad=1.03,rim=1):
     """seen from +z; key light above left, a warm rim from behind"""
+    if LIE: return lie(name,key,rim)
+    if os.environ.get("FLAT"): return flatly(name)
     lo,hi=bounds(); c=(lo+hi)/2; w,h=(hi.x-lo.x)*pad,(hi.y-lo.y)*pad; R=max(w,h)
     s=bpy.context.scene; cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); bpy.context.collection.objects.link(co); s.camera=co
     cam.type='ORTHO'; cam.ortho_scale=R; co.location=(c.x,c.y,hi.z+R*3); cam.clip_end=R*20
@@ -118,6 +125,66 @@ def shoot(name,key=1,pad=1.03,rim=1):
     area((-.9,1.3,1.5),(1.3,.9),42,(1,.975,.94)); area((1.5,.1,.7),(.35,1.6),16*rim,(1,.95,.89)); area((-1.6,-.5,.5),(.3,1.4),7*rim,(.95,.96,1)); area((.2,1.5,-.7),(1.5,.4),18*rim,(1,.92,.83))
     s.render.filepath=f"{OUT}/{name}.png"; bpy.ops.render.render(write_still=True); print("DONE",name,s.render.resolution_x,s.render.resolution_y,"size",round(w,3),round(h,3))
 
+def flatly(name,wide=4):
+    """its colors without light, and how far each place stands out, both seen from right in front: so many units wide, with 0 in the middle"""
+    bpy.data.objects['root'].rotation_euler=(0,0,0); s=bpy.context.scene; cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); bpy.context.collection.objects.link(co); s.camera=co; cam.type='ORTHO'; cam.ortho_scale=wide; co.location=(0,0,9)
+    s.render.resolution_x=s.render.resolution_y=PX; s.view_settings.view_transform='Standard'; s.view_settings.look='None'; s.world.node_tree.nodes['Background'].inputs[0].default_value=(1,1,1,1); s.world.node_tree.nodes['Background'].inputs[1].default_value=1
+    s.render.filepath=f"{OUT}/{name}_flat.png"; bpy.ops.render.render(write_still=True)
+    m=bpy.data.materials.new('high'); m.use_nodes=True; n=m.node_tree; n.nodes.clear(); g=n.nodes.new('ShaderNodeNewGeometry'); x=n.nodes.new('ShaderNodeSeparateXYZ'); r=n.nodes.new('ShaderNodeMapRange'); r.inputs[1].default_value=-.6; r.inputs[2].default_value=.7; e=n.nodes.new('ShaderNodeEmission'); o=n.nodes.new('ShaderNodeOutputMaterial')
+    n.links.new(g.outputs['Position'],x.inputs[0]); n.links.new(x.outputs[2],r.inputs[0]); n.links.new(r.outputs[0],e.inputs[0]); n.links.new(e.outputs[0],o.inputs[0]); bpy.context.view_layer.material_override=m; s.view_settings.view_transform='Raw'; s.cycles.use_denoising=False; s.cycles.samples=8; s.render.image_settings.color_depth='16'
+    s.render.filepath=f"{OUT}/{name}_high.png"; bpy.ops.render.render(write_still=True); print("DONE flat",name)
+def points():
+    """every corner of what there is"""
+    bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get(); all_=[]
+    for o in bpy.context.scene.objects:
+        if o.type in('MESH','CURVE','FONT') and not o.hide_render:
+            e=o.evaluated_get(dg); me=e.to_mesh(); all_+=[tuple(o.matrix_world@v.co) for v in me.vertices]; e.to_mesh_clear()
+    return all_
+def rests(p,most=40):
+    """how it has to be turned so that it lies firmly on its back: the side of its hull that is under its middle"""
+    import numpy as np
+    from scipy.spatial import ConvexHull
+    p=np.array(p); h=ConvexHull(p); mid=(p.min(0)+p.max(0))/2; best=None
+    for n in {tuple(np.round(e[:3],3)) for e in h.equations}:
+        n=np.array(n)/np.linalg.norm(n)
+        if -n[2]<math.cos(math.radians(most)): continue
+        d=(p@n).max(); on=p[(p@n)>d-.012]; u=np.cross(n,[0,1,0]); u/=np.linalg.norm(u); w=np.cross(n,u); q=np.c_[on@u,on@w]; m=np.array([mid@u,mid@w])
+        if len(q)<3: continue
+        try: inside=(ConvexHull(q).equations@np.r_[m,1]).max()
+        except Exception: continue
+        if inside<.03 and (best is None or -n[2]>best[0]): best=(-n[2],n)
+    return Vector(best[1]).rotation_difference(Vector((0,0,-1))) if best else Matrix().to_quaternion()
+def lie(name,key,rim):
+    """on the floor, seen from above the way the page sees it. Two pictures for each way it is turned: itself, and its shadow. PX is
+    the longer side of its front view, so that both have the same size"""
+    lo,hi=bounds(); R=max(hi.x-lo.x,hi.y-lo.y); root=bpy.data.objects['root']; root.rotation_mode='QUATERNION'; root.rotation_quaternion=(1,0,0,0); key*=LIGHT
+    if FLIP: root.scale.x*=-1; name+='-other'
+    q=rests(points()); root.rotation_quaternion=q
+    print("RESTS",name,[round(math.degrees(a),1) for a in q.to_euler()]); floor_shots(name,key,rim,R,root,q)
+def floor_shots(name,key,rim,R,root,q,mid=None):
+    # mid: what is in the middle of the picture, on the floor. Else the thing itself is
+    from PIL import Image; import numpy as np
+    s=bpy.context.scene; cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); bpy.context.collection.objects.link(co); s.camera=co; cam.type='ORTHO'
+    up=math.asin(TILT); wide=2.4 if QUICK else 1.9; size=wide*R; cam.ortho_scale=size; cam.clip_end=R*30; s.render.resolution_x=s.render.resolution_y=round(PX*wide/2)*2 # what still stands needs more room
+    def area(p,wide,power,col):
+        l=bpy.data.lights.new('l','AREA'); l.shape='RECTANGLE'; l.size=wide[0]*R; l.size_y=wide[1]*R; l.energy=power*R*R*key; l.color=col
+        o=bpy.data.objects.new('l',l); bpy.context.collection.objects.link(o); o.location=Vector(p)*R; o.rotation_euler=(-o.location).to_track_quat('-Z','Y').to_euler()
+    area((-1.0,-1.15,1.6),(1.1,.8),42,(1,.975,.94)); area((1.6,-.5,.6),(.35,1.6),13*rim,(1,.95,.89)); area((-1.7,.2,.5),(.3,1.4),6*rim,(.95,.96,1)); area((.4,1.5,1.0),(1.5,.4),7*rim,(1,.92,.83))
+    bpy.ops.mesh.primitive_plane_add(size=R*20); floor=bpy.context.object; floor.data.materials.append(mat('floor','#262626',.9)); floor.is_shadow_catcher=True
+    for turn in LIE:
+        floor.hide_render=True # it doesn't count as part of the thing
+        root.rotation_quaternion=Matrix.Rotation(math.radians(-turn),4,'Z').to_quaternion()@q; root.location=(0,0,0); lo,hi=bounds(); c=(lo+hi)/2; root.location=(-mid[0],-mid[1],0) if mid else (-c.x,-c.y,-lo.z)
+        co.location=(0,-math.cos(up)*R*9,math.sin(up)*R*9); co.rotation_euler=(math.pi/2-up,0,0); shots=[]
+        if QUICK:
+            floor.hide_render=True; s.cycles.samples=SPP; s.render.filepath=f"{OUT}/{name}_{turn:g}.png"; bpy.ops.render.render(write_still=True); print("DONE",name,turn); continue
+        for has in(True,False):
+            floor.hide_render=not has; s.cycles.samples=SPP if has else max(SPP//3,16); s.render.filepath=f"{OUT}/_{name}.png"; bpy.ops.render.render(write_still=True); shots.append(np.array(Image.open(s.render.filepath).convert('RGBA')).astype(float)/255)
+        both,own=shots; a=own[...,3:]; seen=np.where(a>.004,both[...,:3]*both[...,3:]/np.maximum(a,.004),0); shade=1-(1-both[...,3])/np.maximum(1-a[...,0],1e-3); shade[a[...,0]>.98]=np.nan
+        # what lies in the dark under it can't be seen. It is made as dark as what is next to it
+        from scipy import ndimage as nd
+        hid=np.isnan(shade)|(a[...,0]>.6); near=nd.distance_transform_edt(hid,return_distances=False,return_indices=True); shade=nd.gaussian_filter(np.clip((shade[tuple(near)]-.07)/.93,0,1),1.2) # without the last faint bit, which has no end
+        Image.fromarray((np.dstack([np.clip(seen,0,1),a])*255).round().astype('uint8')).save(f"{OUT}/{name}_{turn:g}.png"); Image.fromarray((np.dstack([shade*0,shade*0,shade*0,shade])*255).round().astype('uint8')).save(f"{OUT}/{name}_{turn:g}_shade.png")
+        print("DONE",name,turn)
 def sweep(name,pts,sec,m,closed=False,z=0):
     """a profile swept along a path in the xy plane. sec(t)->list of (across, z)"""
     n=len(pts);v=[];f=[]

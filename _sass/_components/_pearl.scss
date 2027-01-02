@@ -1,0 +1,69 @@
+// Pearl: the colors of the home page and the case studies that open on it. Rift draws with the flame colors, and reads
+// them from here (home-split-streaks.js). The password pages have the colors of home-day.js instead, which go by the time of day.
+
+// What things stand on: its color, the text on it, and the quieter text on it.
+$black: (#151514, #f4f1ea, #a8a39a); // under everything
+$charcoal: (#232323, #f4f1ea, #a8a39a); // the panel
+$graphite: (#2e2d2b, #f4f1ea, #bbb7ae); // the cards, a step from the panel, so that they belong together
+
+@mixin stand-on($ground) {
+	--day-page: #{nth($ground, 1)};
+	--day-sky: #{nth($ground, 1)};
+	--day-ink: #{nth($ground, 2)};
+	--day-muted: #{nth($ground, 3)};
+	--day-clock: #{nth($ground, 3)};
+	color-scheme: dark;
+}
+
+@mixin cards {
+	--day-tile: #{nth($graphite, 1)};
+	--day-on-tile: #{nth($graphite, 2)};
+	--day-on-tile-muted: #{nth($graphite, 3)};
+}
+
+html[data-theme="pearl"]:has(body.site-v2) {
+	@include stand-on($black);
+	@include cards;
+	--flame-room: #{nth($charcoal, 1)};
+	--flame-ink: #{nth($charcoal, 2)};
+	// The light behind the panel: its smoke, the haze over that, and then hotter and hotter.
+	--flame-smoke: #4b5664;
+	--flame-haze: #78787e;
+	--flame-hot: #aaa39b;
+	--flame-gold: #ded5c7;
+	--flame-white: #fffdf5;
+	--day-still: 0;
+}
+
+html[data-theme="pearl"] .case-window {
+	@include stand-on($black);
+	@include cards;
+	--day-paper: color-mix(in srgb, var(--flame-smoke) 18%, var(--day-page));
+	--day-paper-b: color-mix(in srgb, var(--flame-smoke) 62%, var(--day-page));
+	--day-paper-d: color-mix(in srgb, var(--flame-smoke) 8%, var(--day-page));
+	--day-warmth: color-mix(in srgb, var(--flame-hot) 72%, var(--day-page));
+	--day-highlight: color-mix(in srgb, var(--flame-gold) 88%, var(--day-page));
+
+	// On a phone a case study is a sheet over the page, with a veil between them. The page is as dark as the veil, so the sheet
+	// becomes as light as the panel, with what lies on it lighter still.
+	@include phone {
+		@include stand-on($charcoal);
+		--day-tile: color-mix(in srgb, var(--day-ink) 9%, var(--day-page));
+
+		&::before {
+			background: rgba(0, 0, 0, 0.74);
+		}
+	}
+}
+
+// Under everything else, so that no white shows where the page is pulled past its end. It takes this
+// much to outdo the plain white that pages without the home hero have (home-v2.scss).
+html[data-theme]:has(body.site-v2:not(.home-oval)),
+html[data-theme] body.site-v2:not(.home-oval) {
+	background-color: var(--day-page);
+}
+
+// On the tinted parts of the design system's map the muted text needs to be stronger.
+html[data-theme] body.site-v2 .ds :is(.ds-map__identity, .ds-map__library, .ds-map__pages) .type-body-sm {
+	color: color-mix(in srgb, var(--day-ink) 90%, var(--day-muted));
+}
