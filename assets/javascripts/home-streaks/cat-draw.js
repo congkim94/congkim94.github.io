@@ -51,51 +51,61 @@ void main() {
 	vWay = way; vLayer = s;
 	gl_Position = uView * vec4(at + mix(n, hair, 0.35 + 0.65 * s) * s * tall, 1.0);
 }`;
-// Her skin, and her eyes in it. Their lids and what is around them are in her coat. Here is what lies between the lids: in here 1 is
-// half the way from one corner of an eye to the other, x goes to the outer corner and y up.
+// Her skin, and her eyes in it, with their lids. What is around them is in her coat. In here 1 is as far as from the middle of an eye
+// to its edge, x goes to its outer corner and y up. How they look, and their shape, were measured from photos of Cong's cat.
 const FACE = `#version 300 es
 precision highp float;
 in vec2 vCoat; in vec3 vOut, vRest; in float vOpen, vLong;
-uniform highp sampler2D uCoat, uHairs; uniform vec4 uHead[3]; uniform vec3 uGaze; uniform float uPupil, uLids;
+uniform highp sampler2D uCoat, uHairs; uniform vec4 uHead[3]; uniform mat4 uView; uniform vec3 uGaze; uniform float uPupil, uLids;
 out vec4 color;
 const vec3 AT = vec3(2.6457, 2.8612, 0.2013); const float HALF = 0.0746; // dm
-const vec2 UP = vec2(0.0, -0.0195); // the way up there in the picture of her coat
 ${LIGHT}
-float upper(float x) { return 0.86 * pow(max(1.0 - x * x, 0.0), 0.55); }
-float lower(float x) { return -0.76 * pow(max(1.0 - x * x, 0.0), 0.62); }
-// What is at p. shine: where the light mirrors in it. lid: the fur of its upper lid.
-vec3 eye(vec2 p, vec2 looks, vec2 shine, vec3 fur, vec3 lid) {
-	float top = upper(p.x), low = lower(p.x), under = mix(top, low + 0.05, uLids) - p.y, over = p.y - low;
-	// a lid that closes takes the dark line along it down with it
-	vec3 around = mix(fur, lid, uLids * smoothstep(-0.15, 0.1, p.y) * (1.0 - smoothstep(0.2, 0.45, p.y - top)) * (1.0 - smoothstep(1.1, 1.45, abs(p.x))));
-	// the iris: darker under the upper lid and yellower at the lower one, with fine lines, and dark at its edge
-	vec2 q = (p - looks) / 0.98;
-	float r = length(q), a = atan(q.y, q.x + 1e-5), lines = sin(a * 37.0 + sin(a * 8.0) * 2.0) * 0.5 + sin(a * 19.0 + 1.7) * 0.5;
-	vec3 c = mix(vec3(0.6, 0.7, 0.3), vec3(0.3, 0.36, 0.16), smoothstep(-0.7, 0.75, p.y)) * (1.0 + lines * 0.07 * smoothstep(0.3, 0.6, r));
-	c = mix(c, vec3(0.1, 0.11, 0.05), smoothstep(0.84, 1.03, r));
-	// the pupil: large and nearly round, as in a dim room, and a little wider still when she plays
-	c = mix(vec3(0.02, 0.018, 0.022), c, smoothstep(0.86, 1.12, length((q - vec2(0.0, 0.04)) / mix(vec2(0.53, 0.68), vec2(0.62, 0.7), uPupil))));
+float both(float a, float b, float round_) { float h = clamp(0.5 + 0.5 * (b - a) / round_, 0.0, 1.0); return mix(b, a, h) - round_ * h * (1.0 - h); }
+// How far inside of the opening between her lids a place is. Her eye is round, the upper lid lies over the top of it as an arch, and at the nose there is a dark corner.
+float opening(vec2 p) {
+	float ball = 0.98 - length(p), corner = both(p.y + 1.0, -0.25 - p.x, 0.1);
+	return both(1.35 - length(p - vec2(0.06, -0.52)), -both(-ball, -corner, 0.18), 0.12);
+}
+// How far inside of her lids a place is, as they close. The upper one comes down as an arch, the lower one meets it at last, and they leave a line that hangs a little.
+float between(vec2 p) {
+	float u = (p.x + 0.125) / 1.13, line = 0.4 * p.x - 0.78 + 0.38 * u * u, top = min(-0.52 + sqrt(max(1.8225 - (p.x - 0.06) * (p.x - 0.06), 0.0)), p.x < 0.0 ? 9.0 : sqrt(max(0.96 - p.x * p.x, 0.0)));
+	return min(mix(top, mix(-0.78, line, uLids * uLids) + 0.02, uLids) - p.y, p.y - line + 1.02 - uLids);
+}
+// What is at p. shine: where the light mirrors in it. fine: how large a dot of the screen is there.
+vec3 eye(vec2 p, vec2 looks, vec2 shine, float fine, vec3 fur) {
+	float open = opening(p), lid = uLids > 0.0 ? between(p) : 9.0, inside = min(open, lid);
+	vec3 dark = vec3(0.02, 0.017, 0.017);
+	// around it: a thin dark line, and then the fur, which is on her lid, too
+	if (inside < 0.0) return mix(dark, fur * (open > 0.0 ? mix(0.55, 1.04, smoothstep(0.0, 0.3, -inside)) : 1.0), smoothstep(-0.01, 0.08, -inside));
+	// the iris: like mint at the pupil and yellower further out, brightest at the bottom
+	vec2 q = (p - looks) / 0.96, eyed = (q - vec2(0.0, 0.07)) / mix(vec2(0.47, 0.66), vec2(0.62, 0.76), uPupil);
+	float r = length(q), hole = length(eyed), a = atan(q.y, q.x + 1e-5), lines = sin(a * 23.0 + sin(a * 5.0) * 3.0) * sin(a * 11.0 + r * 5.0);
+	vec3 c = mix(vec3(0.38, 0.53, 0.28), vec3(0.62, 0.66, 0.3), smoothstep(1.0, 1.75, hole)) * mix(1.0, 0.6, smoothstep(-0.7, 0.8, p.y)) * (1.0 + lines * 0.03);
+	c *= mix(0.75, 1.0, smoothstep(1.0, 1.25, hole));
+	c = mix(c, vec3(0.1, 0.105, 0.045), smoothstep(0.91, 1.02, r));
+	c = mix(c, vec3(0.016, 0.01, 0.007), smoothstep(0.99, 1.05, r)); // the corner
+	c = mix(mix(vec3(0.014, 0.016, 0.026), vec3(0.006), smoothstep(-0.5, 0.3, q.y)), c, smoothstep(0.96, 1.05, hole));
 	// the upper lid throws a shadow on it, and it is wet
-	c *= mix(0.42, 1.0, smoothstep(0.0, 0.42, under));
-	c += vec3(0.95, 1.0, 1.05) * (1.0 - smoothstep(0.09, 0.21, length(p - shine)));
-	c = mix(vec3(0.03, 0.027, 0.028), c, smoothstep(0.0, 0.1, min(under, over * 1.4)));
-	c = under > 0.0 ? c : lid * mix(0.16, 0.86, smoothstep(0.03, 0.2, -under));
-	return abs(p.x) > 1.0 || p.y > top || p.y < low ? around : c;
+	c *= mix(0.06, 1.0, smoothstep(0.0, 0.44, min(1.35 - length(p - vec2(0.06, -0.52)), lid)));
+	float glint = max(0.07, fine * 0.4);
+	c += vec3(0.98, 1.0, 1.03) * ((1.0 - smoothstep(glint * 0.8, glint * 1.2, length(p - shine))) + 0.6 * (1.0 - smoothstep(glint * 0.5, glint * 0.9, length(p - shine - vec2(0.2, 0.1)))) * (1.0 - smoothstep(0.05, 0.15, fine)));
+	return mix(dark, c, smoothstep(0.0, 0.05, inside));
 }
 void main() {
 	vec3 coat = pow(texture(uCoat, vCoat).rgb, vec3(2.2)), n = normalize(vOut), c = lit(coat * mix(1.0, 0.62, smoothstep(0.03, 0.2, vLong)), n, vOpen);
 	// Where this is, next to the eye on its side. All that needs to know what is beside it comes before the question if it is an eye.
 	float s = vRest.z > 0.0 ? 1.0 : -1.0, tuft = mix(0.86, 1.1, smoothstep(0.0, 0.9, texture(uHairs, vCoat * 5.5).r)); // short fur, where the layers have none
 	vec3 ahead = vec3(0.9901, 0.0436, 0.1339 * s), side = vec3(-0.134, 0.0, 0.991 * s), up = normalize(vec3(0.0, 1.0, 0.0) - ahead * ahead.y), d = vRest - AT * vec3(1.0, 1.0, s);
-	vec2 p = vec2(dot(d, side), dot(d, up)) / HALF, dx = dFdx(p), dy = dFdy(p);
-	// the fur above the eye, as far up as this is down
-	vec3 lid = pow(texture(uCoat, vCoat + UP * min(0.5 + max(upper(clamp(p.x, -0.95, 0.95)) - p.y, 0.0) * 1.5, 4.0)).rgb, vec3(2.2)) * 1.9;
-	if (vRest.x > 2.45 && dot(p, p) < 2.56) { // it is looked at in 16 places, as an eye is only a few dots wide
+	mat3 head = mat3(normalize(vec3(uHead[0].x, uHead[1].x, uHead[2].x)), normalize(vec3(uHead[0].y, uHead[1].y, uHead[2].y)), normalize(vec3(uHead[0].z, uHead[1].z, uHead[2].z)));
+	// Her lids stand out further than her eye. So that it stays round, it is where the line of sight meets the plane that it lies in.
+	vec3 from = transpose(head) * normalize(-vec3(uView[0].z, uView[1].z, uView[2].z));
+	vec2 p = (vec2(dot(d, side), dot(d, up)) - dot(d, ahead) * clamp(vec2(dot(from, side), dot(from, up)) / max(dot(from, ahead), 0.3), -0.7, 0.7)) / HALF, dx = dFdx(p), dy = dFdy(p);
+	if (vRest.x > 2.35 && dot(p, p) < 3.2) { // it is looked at in 16 places, as an eye is only a few dots wide
 		vec3 light = lit(vec3(0.46), normalize(mix(n, vec3(-0.25, 0.4, 0.88), 0.6)), 1.0), sum = vec3(0.0); // eyes catch the light from the front, more than from above
-		mat3 head = mat3(normalize(vec3(uHead[0].x, uHead[1].x, uHead[2].x)), normalize(vec3(uHead[0].y, uHead[1].y, uHead[2].y)), normalize(vec3(uHead[0].z, uHead[1].z, uHead[2].z)));
 		vec3 off = normalize(uGaze) - vec3(0.9986, 0.0, 0.0523 * s), h = transpose(head) * normalize(KEY + vec3(0.0, 0.0, 1.0));
-		vec2 looks = vec2(0.0, 0.04) + clamp(vec2(dot(off, side), dot(off, up)) * 0.85, -0.26, 0.26), shine = vec2(0.0, 0.08) + clamp(vec2(dot(h, side), dot(h, up)) * 0.6, -0.36, 0.36);
-		for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) sum += eye(p + dx * (float(i) - 1.5) * 0.25 + dy * (float(j) - 1.5) * 0.25, looks, shine, c / light * tuft, lid);
+		vec2 looks = clamp(vec2(dot(off, side), dot(off, up)) * 0.85, -0.26, 0.26), shine = vec2(0.0, 0.08) + clamp(vec2(dot(h, side), dot(h, up)) * 0.6, -0.36, 0.36);
+		float fine = max(length(dx), length(dy));
+		for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) sum += eye(p + dx * (float(i) - 1.5) * 0.25 + dy * (float(j) - 1.5) * 0.25, looks, shine, fine, c / light * tuft);
 		c = sum / 16.0 * light;
 	}
 	color = vec4(seen(c), 1.0);
