@@ -45,7 +45,7 @@ const FASTEST = 2800; // px/s
 const HIT = 80; // px/s. What hits harder than this wakes what it hits
 const PLAY = 0.37; // how far back the ball comes down that the cat is going to play with
 const SQUARE = 0.5, FLAT = 3, TALL = 3; // dm: how large the squares are in which the cat knows the floor. cm: what is flatter than that she walks over, and not around. And dm, how high the rest is for her
-const BESIDE = 6; // dm: how far the cat reaches to both sides at most
+const BESIDE = 6, REACHES = 1.6; // dm: how far the cat reaches to both sides at most, and what is higher than that she can't reach over
 const ASKS = 2; // how often one that came down on another looks for a better place
 const LIFTED = 40; // px that a thing in the hand is above the floor, as long as it is in front of that
 const DOTS = 3, MOST = 3.2e6; // dots to a px, and in all
@@ -543,9 +543,9 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 		}
 		for (const thing of order) paint(thing, shine);
 	}
-	// Does it stand in front of the cat, wherever she is on her way to the sides? Her toy and what is in the hand always are.
-	const isSure = (thing) => thing === toy?.thing || thing === hand?.thing;
-	const isAhead = (thing) => isSure(thing) || (!thing.laid && !thing.wears && !thing.door && -thing.back * deep() > cat.z + clamp((thing.x - room.width / 2) / unit(thing.back) - cat.x, -4, 4) * cat.slope);
+	// Does it stand in front of the cat, wherever she is on her way to the sides? Her toy and what is in the hand always are. When she turns around her head swings to the front, over what is low. But what is too high for that stays in front of her, if she walks behind it.
+	const isSure = (thing) => thing === toy?.thing || thing === hand?.thing, isTall = ({ long, shape: { box } }) => (long * box[1]) / 10 > REACHES;
+	const isAhead = (thing) => isSure(thing) || (!thing.laid && !thing.wears && !thing.door && -thing.back * deep() > (isTall(thing) ? cat.stands[1] : cat.z + clamp((thing.x - room.width / 2) / unit(thing.back) - cat.x, -4, 4) * cat.slope));
 	const isHigher = (thing) => isSure(thing) || top(thing) < floor.line(-(cat.z + Math.abs(cat.slope) * BESIDE) / deep()); // than her paws, in the picture
 	// shine: the light of the tears
 	function paint(thing, shine) {
@@ -722,7 +722,7 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 			}
 			return { size: SQUARE, left, columns, rows, high, cloth, things: stands };
 		},
-		before(front, { x = 0, z = 0, slope = 0 } = {}) { cat = front && { front, x, z, slope }; if (cat && room && !raf) draw(true); },
+		before(front, { x = 0, z = 0, slope = 0, stands = [x, z] } = {}) { cat = front && { front, x, z, slope, stands }; if (cat && room && !raf) draw(true); },
 		wake, // when a tear opens
 		rouse, // for the tests, as is what follows
 		clear() { for (const { garment } of things) garment?.end(); things = []; toy = null; row = THINGS.map((_, k) => k); },

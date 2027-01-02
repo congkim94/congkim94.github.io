@@ -11,7 +11,7 @@ import { anyWay, come, falling } from "./comes.js?v=5";
 import { FALLS, STEP, createEngine, loadEngine } from "./engine.js?v=4";
 import { createGarments } from "./garments.js?v=10";
 import { loadModel, shape } from "./models.js?v=6";
-import { createPaint } from "./paint.js?v=7";
+import { createPaint } from "./paint.js?v=8";
 import { about, axes, between, cross, dot, mixed, plus, spun, after, times, turned } from "./space.js?v=1";
 import { AHEAD, createView } from "./view.js?v=2";
 
@@ -26,7 +26,7 @@ const HANGS = 0.42, PAST = 0.15; // m that clothes in the hand are above the flo
 const PLAY = 0.37; // how far back the ball comes down that the cat is going to play with (0 at the front, 1 at the wall)
 const TOYS = ["ball", "cap", "manta", "passport", "sony"], WEAKER = 0.35, LOW = 0.18; // what is light enough for her to play with, how much slower than a ball the others get, and how high it can lie, m
 const SQUARE = 0.05, HIGHER = 2; // m: how large the squares are in which she knows the floor, and from how high up it is looked at for that
-const STANDS = 0.1, BESIDE = 0.6; // m: what is that high stands there, and she can smell at it. And how far she reaches to both sides at most
+const STANDS = 0.1, BESIDE = 0.6, TALL = 0.16; // m: what is that high stands there, and she can smell at it. How far she reaches to both sides at most, and what is higher than that she can't reach over
 const PUSHES = 0.05, MANY = 1; // m/s. What is slower than that doesn't move clothes that lie there. And how many clothes can move at the same time without less work on each
 const BEATS = 12, GOT = 0.004, GIVESUP = 0.4; // steps: how often it is looked who lies on whom, and how high the clothes are that still move. And m that something that lies on them can be off before it is moved. And seconds that something tries to get out of them, before it is under them
 const CALM = 0.02, TREMBLES = [[0.006, 0.8], [0.02, 2.4]]; // m/s: what is slower than that wasn't pushed. And m and seconds: what hasn't got further than that for so long lies still. A shoe may rock on soft clothes for ever, and that goes further
@@ -334,13 +334,28 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	const shines = () => (motionOk ? glow() : { much: 0, x: 0, y: 0 }); // the light of the tears, which goes again by itself
 	const isStill = () => lamp === (things.length ? 1 : 0) && !shines().much && !hand && things.every(rests);
 
-	// What of a thing is in front of the cat? low and high: between which places it is. ahead: 0 is nothing of it that can be seen in her window, 1 is some of it, and 2 is all of it, as of her toy.
-	// hides: it reaches higher in the picture than her paws, so that it can hide some of her. Where she is on her way to the sides makes no difference, as it isn't drawn again when she only goes there.
-	function inFront(thing, low, high) {
-		const { x, z, slope, foot } = cat, isToy = thing === toy?.thing;
-		if (!isToy && high[2] < z + Math.min((low[0] - x) * slope, (high[0] - x) * slope)) return { ahead: 0 };
-		const top = Math.min(...reaches(thing).map((one) => view.sees(one)[1]));
-		return top > foot ? { ahead: 0 } : { ahead: isToy ? 2 : 1, hides: isToy || top < view.sees([x, 0, z + Math.abs(slope) * BESIDE])[1] };
+	// Is she behind something, as seen from above? all: its corners. What counts is what of it is right in front of her or behind her, or its end that is nearest to her.
+	function isBehind(all) {
+		const [x, z] = cat.stands, ends = all.map((one) => one[0]), at = clamp(x, Math.min(...ends), Math.max(...ends));
+		let back = Infinity, front = -Infinity;
+		for (const [p, , q] of all) for (const [u, , v] of all) if (p <= at && u >= at) { const one = u > p ? q + ((v - q) * (at - p)) / (u - p) : q; back = Math.min(back, one); front = Math.max(front, one); }
+		return z < Math.min((back + front) / 2, back + 0.05);
+	}
+	// What of each thing is in front of the cat? ahead: 0 is nothing that can be seen in her window, 1 is what of it is nearer than the wall (paint.js), and clothes where they are high, and 2 is all of it: her toy, and what she is
+	// behind of, if she can't reach over that. hides: it can hide some of her, as it reaches higher in the picture than her paws. Where she is on her way to the sides makes no difference, as it isn't drawn again when she only goes there.
+	function rank(some) {
+		const { x, z, slope, foot, stands } = cat, paws = view.sees([x, 0, z + Math.abs(slope) * BESIDE])[1], wallAt = ({ low, high }) => z + Math.min((low[0] - x) * slope, (high[0] - x) * slope);
+		let back = stands[1]; // what is further back than all that is in front of her can't be in front of that
+		for (const one of some) {
+			const { thing, high } = one, isToy = thing === toy?.thing;
+			Object.assign(one, { ahead: 1, hides: false });
+			if (!isToy && high[2] < Math.min(stands[1], wallAt(one))) continue; // it is behind her
+			const isCloth = Boolean(thing.garment), all = reaches(thing), top = Math.min(...all.map((at) => view.sees(at)[1])), isHigh = (isCloth ? high[1] : Math.max(...all.map((at) => at[1]))) > TALL;
+			const isAll = isToy || (!isCloth && isHigh && isBehind(all)), isNear = high[2] > wallAt(one) || (isCloth && isHigh && high[2] > stands[1]);
+			Object.assign(one, { ahead: top > foot ? 0 : isAll ? 2 : 1, hides: isAll || (isNear && top < paws) });
+			if (one.ahead > 1) back = Math.min(back, ...all.map((at) => at[2]));
+		}
+		for (const one of some) if (one.high[2] < Math.min(back, wallAt(one))) one.ahead = 0;
 	}
 
 	// part: how much of the next step is over already
@@ -358,14 +373,15 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 			if (garment) {
 				garment.show(view, part, door);
 				const [low, high] = garment.edges(), middle = plus(times(low, 0.5), high, 0.5);
-				return { ...seen, net: garment.net, came: thing.came, place: null, turn: null, gives: [garment.net.light, garment.net.light], far: 0.2 * clamp(-middle[2] / view.deep, 0, 1), away: view.depth(middle), ...(cat && inFront(thing, low, high)) };
+				return { ...seen, thing, low, high, net: garment.net, came: thing.came, place: null, turn: null, gives: [garment.net.light, garment.net.light], far: 0.2 * clamp(-middle[2] / view.deep, 0, 1), away: view.depth(middle) };
 			}
 			const now = was ? plus(was, plus(at, was, -1), part) : at, how = axes(was ? mixed(wasTurned, turn, part) : turn);
 			if (flip) for (const k of [0, 1, 2]) how[k] *= -1;
-			return { ...seen, net: models[name].net, turn: how, place: [...how.map((one) => one * model.reach), ...now], gives: [model.key, model.key * model.rim], far: 0.2 * clamp(-now[2] / view.deep, 0, 1), away: view.depth(now), ...(cat && inFront(thing, now.map((v) => v - model.far), now.map((v) => v + model.far))) };
+			return { ...seen, thing, low: now.map((v) => v - model.far), high: now.map((v) => v + model.far), net: models[name].net, turn: how, place: [...how.map((one) => one * model.reach), ...now], gives: [model.key, model.key * model.rim], far: 0.2 * clamp(-now[2] / view.deep, 0, 1), away: view.depth(now) };
 		}).sort((a, b) => b.away - a.away);
 		const how = { view, some: all, spots, glow: shine.much > 0.01 ? [...view.onWall([shine.x, shine.y], -view.deep + 0.1), shine.much * 1.5] : [0, 0, 0, 0] };
 		if (cat) { // first what is in front of her
+			rank(all);
 			const isAny = paint.draw({ ...how, hasMoved, wall: cat });
 			cat.front.copy(isAny ? canvas : null);
 			if (!hasMoved && (!isAny || paint.again())) return; // all of it is as it was drawn last
@@ -511,8 +527,8 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 			}
 			return { size: SQUARE * 10, left: left * 10, columns, rows, high, cloth, things: stands };
 		},
-		// She is there now. What is in front of this upright plane is drawn once more, over her (cat-front.js). It goes through x and z, and comes nearer by so much to the right (slope). foot: how far down her window goes, px. null: she isn't there any more
-		before(front, { x = 0, z = 0, slope = 0, foot = Infinity } = {}) { cat = front && { front, x: x / 10, z: z / 10, slope, foot }; if (cat && view && !raf) draw(); },
+		// She is there now. What is in front of this upright plane is drawn once more, over her (cat-front.js). It goes through x and z, and comes nearer by so much to the right (slope). foot: how far down her window goes, px. stands: where her hips are, x and z. null: she isn't there any more
+		before(front, { x = 0, z = 0, slope = 0, foot = Infinity, stands = [x, z] } = {}) { cat = front && { front, x: x / 10, z: z / 10, slope, foot, tall: TALL, stands: stands.map((one) => one / 10) }; if (cat && view && !raf) draw(); },
 		wake, // when a tear opens
 		// for the tests: what follows
 		clear() { for (const one of clothes()) lift(one); for (const { body, garment } of things) { if (body) engine.remove(body); if (garment) paint.forget(garment.net); } things = []; toy = null; row = THINGS.map((_, k) => k); },
