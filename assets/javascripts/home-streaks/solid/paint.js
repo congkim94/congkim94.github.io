@@ -151,6 +151,13 @@ void main() { gl_Position = vec4(aAt * 2.0 - 1.0, 0.0, 1.0); }`, `#version 300 e
 precision mediump float;
 uniform sampler2D uPicture; out vec4 color;
 void main() { color = texelFetch(uPicture, ivec2(gl_FragCoord.xy), 0); }`];
+// Where something is in front of the cat: see draw(). uCloth: of clothes only where they are higher than that, and nearer, m
+const MASK = [`#version 300 es
+layout(location = 0) in vec3 aAt; uniform mat4x3 uPlace; uniform mat4 uView; out vec3 vAt;
+void main() { vAt = uPlace * vec4(aAt, 1.0); gl_Position = uView * vec4(vAt, 1.0); }`, `#version 300 es
+precision highp float;
+in vec3 vAt; uniform vec2 uCloth; out vec4 color;
+void main() { if (vAt.y < uCloth.x || vAt.z < uCloth.y) discard; color = vec4(0.0); }`];
 // The wall that only hides what is behind it: see draw()
 const WALL = [`#version 300 es
 layout(location = 0) in vec2 aAt; uniform mat4 uView; uniform vec3 uWall;
@@ -262,7 +269,7 @@ export function createPaint(canvas, { light, dark, back }) {
 
 	async function build() {
 		isReady = false;
-		programs = Object.fromEntries(Object.entries({ MIRROR, CAST, FLOOR, SOFT, GROUNDED, SPOT, AGAIN, WALL, SOLID: THING(false), CLOTH: THING(true) }).map(([name, text]) => [name, program(text)]));
+		programs = Object.fromEntries(Object.entries({ MIRROR, CAST, FLOOR, SOFT, GROUNDED, SPOT, AGAIN, MASK, WALL, SOLID: THING(false), CLOTH: THING(true) }).map(([name, text]) => [name, program(text)]));
 		sharpest = gl.getExtension("EXT_texture_filter_anisotropic");
 		kept = new Map();
 		last = null;
@@ -385,6 +392,30 @@ export function createPaint(canvas, { light, dark, back }) {
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 	}
 
+	// Puts up the wall in front of the cat, with what is in front of it cut out of it, see draw()
+	function putUp(some, { matrix }, { x, z, slope, tall, stands }) {
+		gl.colorMask(false, false, false, false);
+		gl.enable(gl.STENCIL_TEST);
+		gl.depthFunc(gl.ALWAYS);
+		gl.depthMask(false);
+		gl.stencilFunc(gl.ALWAYS, 1, 255);
+		gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+		for (const { net, place, ahead, high } of some) {
+			if (ahead < 2 && !(net.isCloth && high[1] > tall)) continue;
+			use(programs.MASK, { uView: matrix, uPlace: place || STILL, uCloth: ahead > 1 ? [-FAR, -FAR] : [tall, stands[1] + 0.05] });
+			gl.bindVertexArray(net.parts.all);
+			draw(net.parts, net.casts || [0, net.parts.solid]);
+		}
+		gl.depthFunc(gl.LESS);
+		gl.depthMask(true);
+		gl.stencilFunc(gl.NOTEQUAL, 1, 255);
+		use(programs.WALL, { uView: matrix, uWall: [x, z, slope] });
+		rectangle();
+		gl.disable(gl.STENCIL_TEST);
+		gl.clear(gl.STENCIL_BUFFER_BIT);
+		gl.colorMask(true, true, true, true);
+	}
+
 	const buffer = (kind, data, how = gl.STATIC_DRAW) => { const made = gl.createBuffer(); gl.bindBuffer(kind, made); gl.bufferData(kind, data, how); return made; };
 	const point = (at, size, kind, isPart = false) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, kind, isPart, 0, 0); };
 	// The pictures of what a thing looks like, or its cloth, with smaller ones of them for when it is further away. They are only handed over once, and stay there.
@@ -449,8 +480,8 @@ export function createPaint(canvas, { light, dark, back }) {
 		// view: see view.js. some: all there is, from the one that is furthest away to the nearest. Each has its net, where it is (place, and turn, how it is turned),
 		// how many came before it (came, for clothes), and how it is lit (gives, and lit, far and door as in stage.js), and how far it has got since the last picture (moved, m). hasMoved: if not, the shadows are as they were, and isHalf: see cast().
 		// spots: light on the floor, each as where it is, how large, its color, how much, and how soon it gets less. glow: where a tear is, and how much light comes out of it
-		// wall: for what is in front of the cat: an upright plane there, see before() and inFront() in solids.js. Then only what is nearer than that is drawn, and nothing of the floor, but all of what is there: what lies over something else has to do that here, too. Each has ahead and hides for that.
-		// Says if something hides her. If not, nothing was drawn.
+		// wall: for what is in front of the cat: an upright plane there, see before() and rank() in solids.js. Then only what is nearer than that is drawn, and nothing of the floor. But the wall isn't there where something can be seen that is in front of her as a whole (ahead is 2), or clothes that are
+		// higher than she can reach (tall), in front of where she stands (stands): there all is drawn, also what is over that. So what is drawn is always the same as in the real picture. Says if something hides her (hides). If not, nothing was drawn.
 		draw({ view, some, hasMoved, isHalf = false, spots, glow, wall = null }) {
 			some = some.filter(({ net }) => kept.has(net.name)); // after the graphics were away, some of them have to be loaded again
 			for (const { net } of some) if (!net.parts) put(net); else if (net.isNew) { move(net); net.isNew = false; }
@@ -498,14 +529,8 @@ export function createPaint(canvas, { light, dark, back }) {
 				if (net.isCloth) mark *= 4;
 			};
 			const order = [...full.filter(({ net }) => !net.isCloth).reverse(), ...cloth, ...some.filter(isClear)];
-			if (wall) { // what is all in front of it comes before the wall, and that hides the rest as far as it is behind it
-				order.filter(({ ahead }) => ahead > 1).forEach(paint);
-				gl.colorMask(false, false, false, false);
-				use(programs.WALL, { uView: view.matrix, uWall: [wall.x, wall.z, wall.slope] });
-				rectangle();
-				gl.colorMask(true, true, true, true);
-			}
-			order.filter(({ ahead }) => !wall || ahead < 2).forEach(paint);
+			if (wall) putUp(order, view, wall);
+			order.forEach(paint);
 			for (const what of [gl.DEPTH_TEST, gl.SCISSOR_TEST]) gl.disable(what);
 			return true;
 		},

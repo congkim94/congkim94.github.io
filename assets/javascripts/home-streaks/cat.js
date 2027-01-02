@@ -4,7 +4,7 @@
 import { createBody } from "./cat-body.js?v=5";
 import { createMind } from "./cat-mind.js?v=7";
 import { createDrawing } from "./cat-draw.js?v=7";
-import { createFront } from "./cat-front.js?v=1";
+import { createFront } from "./cat-front.js?v=2";
 import { createWays } from "./cat-ways.js?v=1";
 import { CM } from "./floor.js?v=7";
 
@@ -26,7 +26,7 @@ export function createCat({ panel, things, signal }) {
 	const box = Object.assign(document.createElement("div"), { className: "home-split__cat", hidden: true }), canvas = document.createElement("canvas");
 	box.setAttribute("aria-hidden", "true");
 	box.append(canvas);
-	const front = createFront(box);
+	const front = createFront(box, panel);
 	things.canvas.after(box);
 
 	const unit = (z = lane) => 10 * CM * things.room().scale * things.floor(z).near; // px that a decimeter of her is there, next to the other things
@@ -72,10 +72,11 @@ export function createCat({ panel, things, signal }) {
 	}
 
 	// The upright plane along her near side: where that is at her middle, and how much nearer it is for each dm to the right. What is in front of it covers her.
+	// When she turns around that swings to the front, as her head does. Her hips stay where she walks (stands): so that tells what she is behind of, if it is too high to reach over.
 	function side() {
-		const { yaw, x, z, spread } = cat.body, s = Math.sin(yaw.x), c = Math.cos(yaw.x), leans = Math.abs(c) < 0.02 ? 0 : clamp(s / c, -1, 1) * Math.min(Math.abs(c) / 0.6, 1), slope = Math.sign(leans) * Math.max(Math.abs(leans) - 0.15, 0) * 1.18; // when she walks that is straight to the side
+		const { yaw, x, z, spread } = cat.body, [hipX, , hipZ] = cat.spot.hips, s = Math.sin(yaw.x), c = Math.cos(yaw.x), leans = Math.abs(c) < 0.02 ? 0 : clamp(s / c, -1, 1) * Math.min(Math.abs(c) / 0.6, 1), slope = Math.sign(leans) * Math.max(Math.abs(leans) - 0.15, 0) * 1.18; // when she walks that is straight to the side
 		const [ahead, behind] = REACHES.map((far, k) => (k ? -far : far) * (s - slope * c)); // how far her ends are in front of it, when she comes towards who looks at her
-		return { x, z: lane + z + Math.max(PAWS + KNEES * clamp(spread.x, 0, 1), ahead + 0.4, behind + 0.4), slope };
+		return { x, z: lane + z + Math.max(PAWS + KNEES * clamp(spread.x, 0, 1), ahead + 0.4, behind + 0.4), slope, stands: [hipX, lane + hipZ] };
 	}
 
 	const load = () => (files ||= Promise.all([
@@ -165,6 +166,7 @@ export function createCat({ panel, things, signal }) {
 		cancelAnimationFrame(raf);
 		clearTimeout(timer);
 		things.before(null);
+		front.copy(null);
 		things.play(null);
 		box.hidden = true;
 		raf = 0;
@@ -182,7 +184,7 @@ export function createCat({ panel, things, signal }) {
 		files = Promise.reject(new Error("no cat")); // and she doesn't come back
 		files.catch(() => {});
 	}
-	const resized = new ResizeObserver(() => { cut = null; if (ways) survey(); wake(); }), shown = new IntersectionObserver(([{ isIntersecting }]) => { isSeen = isIntersecting; wake(); });
+	const resized = new ResizeObserver(() => { front.fit(); cut = null; if (ways) survey(); wake(); }), shown = new IntersectionObserver(([{ isIntersecting }]) => { isSeen = isIntersecting; wake(); });
 	resized.observe(panel);
 	shown.observe(panel);
 	document.addEventListener("visibilitychange", wake, { signal });
