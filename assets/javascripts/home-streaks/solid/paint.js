@@ -1,7 +1,7 @@
 // Draws the hard things and the clothes as they stand and lie in the room (view.js), on the graphics chip. They are lit like the pictures of them on a
 // phone, by the same four lamps (models/streaks/kit.py). For each of MANY places that light comes from there is a small picture of what stands in
 // its way, so that a shadow is soft like in a room: sharp where a thing stands, and wider the higher something is above it.
-import { LIGHT, SHOWN } from "../stage.js?v=2";
+import { LIGHT, SHOWN } from "../stage.js?v=3";
 import { createPrograms } from "../gl.js?v=1";
 import { cross, dot, plus, unit } from "./space.js?v=1";
 import { FAR, NEAR } from "./view.js?v=2";
@@ -192,7 +192,7 @@ void main() {
 	${isCloth ? `
 	vec3 cloth = texture(uLook, vec3(vUv, 0.0), -0.4).rgb, faces = texture(uLook, vec3(vUv, 1.0)).xyz * 2.0 - 1.0, n = normalize(vOut);
 	cloth *= cloth * uTone;
-	float within = gl_FrontFacing ? 0.0 : uWithin;
+	float within = gl_FrontFacing ? 0.0 : uWithin, thin = dot(cloth, vec3(mix(0.12, 0.34, within))); // how much light comes through it, and from one fold to the next: the more, the lighter it is. Inside it that goes back and forth, too
 	// Which way the cloth faces there goes by how its picture lies on it (Christian Schüler).
 	vec3 x = dFdx(vAt), y = dFdy(vAt), a_ = cross(y, n), b_ = cross(n, x);
 	vec2 p = dFdx(vUv), q = dFdy(vUv);
@@ -209,7 +209,7 @@ void main() {
 	float facing = clamp(dot(n, to), 0.02, 1.0);
 	vec3 back = reflect(-to, n), flat_ = mix(vec3(0.04), cloth, metal);
 	vec2 open = open(vAt + n * ${isCloth ? "0.009, n, 0.009" : "0.005, n, 0.006"}, noise() * 6.2831853);
-	${isCloth ? "open = mix(open, vec2(1.0), dot(cloth, vec3(0.12)) * (1.0 - within)); // some of it comes through the cloth, and from one fold to the next: the more, the lighter it is" : ""}
+	${isCloth ? "open = mix(open, vec2(1.0), thin);" : ""}
 	vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
 	float a = min(r.x * r.x, exp2(-9.28 * facing)) * r.x + r.y;
 	vec2 gives = vec2(-1.04, 1.04) * a + r.zw; // how much of the light is mirrored
@@ -445,23 +445,28 @@ export function createPaint(canvas, { light, dark, back }) {
 		// view: see view.js. some: all there is, from the one that is furthest away to the nearest. Each has its net, where it is (place, and turn, how it is turned),
 		// how many came before it (came, for clothes), and how it is lit (gives, and lit, far and door as in stage.js). hasMoved: if not, the shadows are as they were.
 		// spots: light on the floor, each as where it is, how large, its color, how much, and how soon it gets less. glow: where a tear is, and how much light comes out of it
-		// wall: for what is in front of the cat: an upright plane there, see before() in solids.js. Then only the things that cover her are drawn, as far as they are nearer than that, and nothing of the floor. covers: 1 for these, and 2 for what is all in front of it. Says if there are any. If not, nothing was drawn.
+		// wall: for what is in front of the cat: an upright plane there, see before() and inFront() in solids.js. Then only what is nearer than that is drawn, and nothing of the floor, but all of what is there: what lies over something else has to do that here, too. Each has ahead and hides for that.
+		// Says if something hides her. If not, nothing was drawn.
 		draw({ view, some, hasMoved, spots, glow, wall = null }) {
 			some = some.filter(({ net }) => kept.has(net.name)); // after the graphics were away, some of them have to be loaded again
 			for (const { net } of some) if (!net.parts) put(net); else if (net.isNew) { move(net); net.isNew = false; }
 			if (hasMoved) cast(some.filter(({ shade }) => shade > 0));
-			if (wall) some = some.filter(({ covers }) => covers);
-			if (!some.length && wall) return false;
+			if (wall) some = some.filter(({ ahead }) => ahead);
+			if (wall && !some.some(({ hides }) => hides)) return false;
 			gl.viewport(0, 0, canvas.width, canvas.height);
 			gl.depthMask(true);
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
 			gl.enable(gl.BLEND);
 			const size = [view.width, view.height];
 			if (!wall) {
+				if (last) last.isNow = false;
 				for (const [x, y, wide, high, color, much, soft] of spots) { use(programs.SPOT, { uSize: size, uBox: [x, y, wide, high], uColor: [...color, much], uSoft: soft }); rectangle(); }
 				look(0, gl.TEXTURE_2D, ground[1].made);
 				use(programs.GROUNDED, { uPicture: 0, uView: view.matrix, uGround: spot });
 				rectangle();
+			} else { // what is lower than her window can't be seen
+				gl.enable(gl.SCISSOR_TEST);
+				gl.scissor(0, Math.max(Math.floor((1 - wall.foot / view.height) * canvas.height), 0), canvas.width, canvas.height);
 			}
 			gl.enable(gl.DEPTH_TEST);
 			look(1, gl.TEXTURE_2D_ARRAY, shades);
@@ -490,25 +495,26 @@ export function createPaint(canvas, { light, dark, back }) {
 			};
 			const order = [...full.filter(({ net }) => !net.isCloth).reverse(), ...cloth, ...some.filter(isClear)];
 			if (wall) { // what is all in front of it comes before the wall, and that hides the rest as far as it is behind it
-				order.filter(({ covers }) => covers > 1).forEach(paint);
+				order.filter(({ ahead }) => ahead > 1).forEach(paint);
 				gl.colorMask(false, false, false, false);
 				use(programs.WALL, { uView: view.matrix, uWall: [wall.x, wall.z, wall.slope] });
 				rectangle();
 				gl.colorMask(true, true, true, true);
 			}
-			order.filter(({ covers }) => !wall || covers < 2).forEach(paint);
-			gl.disable(gl.DEPTH_TEST);
+			order.filter(({ ahead }) => !wall || ahead < 2).forEach(paint);
+			for (const what of [gl.DEPTH_TEST, gl.SCISSOR_TEST]) gl.disable(what);
 			return true;
 		},
-		// Keeps all that was drawn last, and puts it back. That is a lot less work than to draw it once more. again: says if there was something.
+		// Keeps all that was drawn last, and puts it back. That is a lot less work than to draw it once more. isNow: nothing else was drawn since then. again: says if there was something.
 		keep() {
 			const { width, height } = canvas;
 			if (last?.width !== width || last.height !== height) { gl.deleteTexture(last?.made ?? null); last = { made: picture(width, height), width, height }; }
 			look(0, gl.TEXTURE_2D, last.made);
 			gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+			last.isNow = true;
 		},
 		again() {
-			if (!last || last.width !== canvas.width || last.height !== canvas.height) return false;
+			if (!last?.isNow || last.width !== canvas.width || last.height !== canvas.height) return false;
 			gl.viewport(0, 0, last.width, last.height);
 			gl.disable(gl.BLEND);
 			look(0, gl.TEXTURE_2D, last.made);

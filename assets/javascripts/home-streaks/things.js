@@ -2,16 +2,16 @@
 // floor (floor.js). What is flat falls over and lies there, clothes come to lie in their own way (clothes.js), and the rest stands. Each of
 // them comes once, and stays. They are pictures (models/streaks) that the graphics chip
 // draws (stage.js), and circles when they bump into each other.
-import { HEAVY, MADE, THINGS } from "./made.js?v=2";
+import { HEAVY, MADE, THINGS } from "./made.js?v=3";
 import { shapes } from "./shapes.js?v=13";
-import { after, back as backTo, closest, createLies, nearest, smooth } from "./lies.js?v=8";
+import { after, back as backTo, closest, createLies, nearest, smooth } from "./lies.js?v=9";
 import { createClothes } from "./clothes.js?v=7";
 import { createCloth } from "./cloth.js?v=11";
-import { createStage } from "./stage.js?v=2";
+import { createStage } from "./stage.js?v=3";
 import { cover } from "./dots.js?v=1";
 import { CM, RISES, TILT, createFloor, seats } from "./floor.js?v=7";
-import { SLOWS, edge, gathers } from "./through.js?v=6";
-import { SLIDES, SLIMMEST, arrive, lasting, lowest, sideways } from "./arrive.js?v=10";
+import { SLOWS, edge, gathers } from "./through.js?v=7";
+import { SLIDES, SLIMMEST, arrive, lasting, lowest, sideways } from "./arrive.js?v=11";
 
 const FLOOR = { grips: 0.5, dulls: 0 };
 const heft = (kg) => kg ** 0.6; // the bike is 180 times as heavy as a ball. That much would crush the pile, so it is less here
@@ -45,7 +45,7 @@ const FASTEST = 2800; // px/s
 const HIT = 80; // px/s. What hits harder than this wakes what it hits
 const PLAY = 0.37; // how far back the ball comes down that the cat is going to play with
 const SQUARE = 0.5, FLAT = 3, TALL = 3; // dm: how large the squares are in which the cat knows the floor. cm: what is flatter than that she walks over, and not around. And dm, how high the rest is for her
-const WINDOW = 6; // dm: what is further to the side of the cat than that isn't seen in front of her
+const BESIDE = 6; // dm: how far the cat reaches to both sides at most
 const ASKS = 2; // how often one that came down on another looks for a better place
 const LIFTED = 40; // px that a thing in the hand is above the floor, as long as it is in front of that
 const DOTS = 3, MOST = 3.2e6; // dots to a px, and in all
@@ -528,12 +528,12 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 		if (stage.isLost()) return;
 		const { width } = room, order = inOrder(), shine = shines();
 		for (const thing of order) if (thing.garment) dress(thing); // before the rest, as their shadows are worked out apart from that
-		if (cat) { // first what stands in front of her. What lies there is lower down in the picture
-			const some = order.filter((thing) => thing === toy?.thing || thing === hand?.thing || (!thing.laid && !thing.wears && !thing.door && isAhead(thing)));
-			if (some.length) stage.start();
-			for (const thing of some) paint(thing, shine, true);
-			cat.front.copy(some.length ? canvas : null);
-			if (isSame && !some.length) return;
+		if (cat) { // first what stands in front of her, from the first one on that hides some of her. What lies there is lower down in the picture. So that, and all the rest, is only seen where it is over one of those
+			const from = order.findIndex((thing) => isAhead(thing) && isHigher(thing));
+			if (from >= 0) stage.start();
+			if (from >= 0) for (const thing of order.slice(from)) { stage.on(isAhead(thing) ? 1 : 2); paint(thing, shine); }
+			cat.front.copy(from >= 0 ? canvas : null);
+			if (isSame && from < 0) return;
 		}
 		stage.start();
 		stage.spot(width / 2, floor.line(0.45), width * 0.78, floor.rise() * 1.15, WARM, 0.075 * lamp, 2.2);
@@ -543,17 +543,16 @@ export function createThings({ panel, after: before, ledge, under, light, dark, 
 		}
 		for (const thing of order) paint(thing, shine);
 	}
-	// Is it in front of the cat, not far to one side, and not all of it lower in the picture than her paws?
-	function isAhead(thing) {
-		const { x, back, reach } = thing, aside = (x - room.width / 2) / unit(back) - cat.x;
-		return -back * deep() > cat.z + clamp(aside, -4, 4) * cat.slope && Math.abs(aside) < WINDOW + reach / unit(0) && top(thing) < floor.line(-(cat.z + Math.abs(cat.slope) * WINDOW) / deep());
-	}
-	// shine: the light of the tears. isAlone: without its shadow
-	function paint(thing, shine, isAlone = false) {
+	// Does it stand in front of the cat, wherever she is on her way to the sides? Her toy and what is in the hand always are.
+	const isSure = (thing) => thing === toy?.thing || thing === hand?.thing;
+	const isAhead = (thing) => isSure(thing) || (!thing.laid && !thing.wears && !thing.door && -thing.back * deep() > cat.z + clamp((thing.x - room.width / 2) / unit(thing.back) - cat.x, -4, 4) * cat.slope);
+	const isHigher = (thing) => isSure(thing) || top(thing) < floor.line(-(cat.z + Math.abs(cat.slope) * BESIDE) / deep()); // than her paws, in the picture
+	// shine: the light of the tears
+	function paint(thing, shine) {
 		const { x, y, back, door } = thing;
 		if (door && door.waits > 0) return;
 		// It is still a little pale when it comes, and what is further back gets less light.
-		const how = { lit: shine.much * 0.13 * Math.exp(-Math.hypot(x - shine.x, y - shine.y) / 330) + 0.08 * (1 - slow(thing.out / 0.4)), far: 0.24 * back, door: door && edge(door) }, comes = isAlone ? 0 : door ? clamp(door.gone / door.lasts, 0, 1) : 1;
+		const how = { lit: shine.much * 0.13 * Math.exp(-Math.hypot(x - shine.x, y - shine.y) / 330) + 0.08 * (1 - slow(thing.out / 0.4)), far: 0.24 * back, door: door && edge(door) }, comes = door ? clamp(door.gone / door.lasts, 0, 1) : 1;
 		if (thing.garment) return thing.garment.draw(thing.laid ? footOf(thing) : floor.line(back), comes * (hand?.thing === thing ? 0.7 : 1), { ...how, edge: rim(thing, thing.garment.box()) });
 		const down = fallen(thing);
 		if (comes) shade(thing, comes * (thing.laid ? 1 - smooth(thing.tips / (Math.PI / 2)) : 1));

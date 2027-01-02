@@ -1,11 +1,11 @@
 // The clothes in the room of the solid things. In a tear each is as it hangs, and turns over. Once it is out it is live cloth (weave.js): it falls, and is steered a little in the air, so that it comes to lie the way
 // that somebody would lay it down. Where something is in its way it bends over that. What is seen of it: dress.js.
 // In meters and seconds (view.js).
-import { MADE } from "../made.js?v=2";
-import { gathers } from "../through.js?v=6";
+import { MADE } from "../made.js?v=3";
+import { gathers } from "../through.js?v=7";
 import { createBed, layers, topsOf } from "./beds.js?v=2";
 import { createDress, loadDress } from "./dress.js?v=5";
-import { STEP } from "./engine.js?v=3";
+import { STEP } from "./engine.js?v=4";
 import { about, after, axes, plus } from "./space.js?v=1";
 import { AHEAD, RIGHT, UP } from "./view.js?v=2";
 import { WEIGHT, createWeave, shaped, threads } from "./weave.js?v=5";

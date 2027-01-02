@@ -127,7 +127,7 @@ export function createStage(canvas, { light, dark, back }) {
 	if (!gl) return null;
 	const colors = { uLight: rgb(light), uDark: rgb(dark) };
 	const { program, use } = createPrograms(gl);
-	let programs = null, square = null, pictures = new Map(), nets = new Set(), room = { width: 1, height: 1, dots: 1 }, sharpest = null, deep = null;
+	let programs = null, square = null, pictures = new Map(), nets = new Set(), room = { width: 1, height: 1, dots: 1 }, sharpest = null, deep = null, on = 0; // on: see on()
 
 	function build() {
 		programs = Object.fromEntries(Object.entries({ SPOT, PICTURE, CLOTH, ABOVE, BLUR, UNDER }).map(([name, text]) => [name, program(text)]));
@@ -176,7 +176,7 @@ export function createStage(canvas, { light, dark, back }) {
 		gl.bindTexture(gl.TEXTURE_2D, its.made);
 		return its;
 	}
-	const over = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+	const blend = (isOn) => gl.blendFunc(isOn ? gl.DST_ALPHA : gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // isOn: only where there is something already
 	const base = () => ({ uSize: [room.width, room.height] });
 	// how: lit, far and door. door: what comes out of a tear: n, at, wide and rim, see LIGHT
 	const light_ = ({ lit = 0, far = 0, door = null }) => ({ ...colors, uLit: [lit, far], uOpen: door ? 1 : 0, ...(door && { uDoor: [...door.n, ...door.at], uRim: door.rim, uWide: door.wide }) });
@@ -204,18 +204,22 @@ export function createStage(canvas, { light, dark, back }) {
 			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 			gl.viewport(0, 0, canvas.width, canvas.height);
 			gl.clear(gl.COLOR_BUFFER_BIT);
-			over();
+			on = 0;
 		},
+		// For what comes next, until it is wiped again. 1: its shadow only falls on what is there already, and 2: nothing of it can be seen but on that.
+		on(how) { on = how; },
 		// A soft spot of light or shadow. x and y: its middle, wide and high: how far it goes from there. soft: how soon it gets less
 		spot(x, y, wide, high, [r, g, b], much, soft = 2) {
 			if (much < 0.004) return;
+			blend(on > 0);
 			use(programs.SPOT, { ...base(), uBox: [x, y, wide, high], uColor: [r, g, b, much], uSoft: soft });
 			rectangle();
 		},
 		// map: where it goes, as [a, b, c, d, e, f] from a place in it, 0 to 1. next: what it turns into: { one, onto, part }. edge: the light on its outline.
-		// soft: above 0 only its shadow.
-		picture(one, map, { much = 1, next = null, edge = null, soft = 0, ...how } = {}) {
+		// soft: above 0 only its shadow. isShade: it is the picture of one.
+		picture(one, map, { much = 1, next = null, edge = null, soft = 0, isShade = false, ...how } = {}) {
 			if (much < 0.004) return;
+			blend(on > (soft || isShade ? 0 : 1));
 			const { pad, roomy: [rx, ry], dots } = shown(0, one), its = next && shown(1, next.one);
 			lay(map, { uFrom: [-rx, -ry, 1 + rx * 2, 1 + ry * 2], uPad: pad, uMuch: much, uSoft: soft ? Math.max(Math.log2(dots * 0.022), 0.01) : 0, uMix: next ? next.part : 0, uOnto: next ? next.onto : SAME, uPadNext: its ? its.pad : pad, uEdge: edge || NONE }, how);
 		},
@@ -274,6 +278,7 @@ export function createStage(canvas, { light, dark, back }) {
 			gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, deep);
 			gl.viewport(0, 0, wide, high);
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+			blend(false);
 			gl.enable(gl.DEPTH_TEST);
 			gl.frontFace(gl.CW);
 			shown(0, net.one);
@@ -301,7 +306,6 @@ export function createStage(canvas, { light, dark, back }) {
 			gl.blendFunc(gl.ONE, gl.ZERO);
 			use(programs.BLUR, { uPicture: 0 });
 			rectangle();
-			over();
 			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 			gl.viewport(0, 0, canvas.width, canvas.height);
 		},
@@ -311,6 +315,7 @@ export function createStage(canvas, { light, dark, back }) {
 			if (!net.parts || much < 0.004) return;
 			gl.activeTexture(gl.TEXTURE0);
 			gl.bindTexture(gl.TEXTURE_2D, net.parts.soft);
+			blend(on > 0);
 			use(programs.UNDER, { ...base(), uPicture: 0, uMap: map, uMuch: much });
 			rectangle();
 		},
@@ -318,6 +323,7 @@ export function createStage(canvas, { light, dark, back }) {
 		cloth(net, { much = 1, edge = null, ...how }) {
 			if (!net.parts || much < 0.004) return;
 			const { box: [x, y, w, h], part: [wide, high] } = net;
+			blend(on > 1);
 			gl.activeTexture(gl.TEXTURE0);
 			gl.bindTexture(gl.TEXTURE_2D, net.parts.whole);
 			lay([w, 0, 0, h, x, y], { uFrom: [0, 0, 1, 1], uPad: [0, 0, wide, high], uMuch: much, uSoft: 0, uMix: 0, uOnto: SAME, uPadNext: [0, 0, 1, 1], uEdge: edge || NONE }, how);

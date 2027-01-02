@@ -2,7 +2,7 @@
 // off. When nothing has fallen for a while she comes back, and plays among the things that lie there. What she does is in cat-mind.js, where she can go in cat-ways.js, how she moves in
 // cat-body.js, and how she looks in cat-draw.js. She is drawn live, as often as the screen can show it.
 import { createBody } from "./cat-body.js?v=5";
-import { createMind } from "./cat-mind.js?v=6";
+import { createMind } from "./cat-mind.js?v=7";
 import { createDrawing } from "./cat-draw.js?v=7";
 import { createFront } from "./cat-front.js?v=1";
 import { createWays } from "./cat-ways.js?v=1";
@@ -12,7 +12,7 @@ const BODY = "/assets/images/streaks/cat.bin?v=6", COAT = "/assets/images/streak
 const WIDE = 9, HIGH = 7.6, UNDER = 1.8; // what her canvas shows, dm, and how much of that is below her feet, as she comes nearer when she turns around. It goes where she goes
 const DOWN = 0.5; // how far from above she is seen, radians, as the floor is (floor.js)
 const STEP = 1 / 110; // seconds. Between two pictures she is worked out in steps no longer than this
-const BESIDE = 0.5, MOVED = 0.12; // dm: how much nearer a ball is than she is, and how far she has to get nearer or further back before it is looked at again what is in front of her
+const BESIDE = 0.5, MOVED = 0.12, SPARE = 4; // dm: how much nearer a ball is than she is, and how far she has to get nearer or further back before it is looked at again what is in front of her. And px that it is looked at further down than her window goes, as that moves a little until then
 const PAWS = 0.5, KNEES = 0.45, REACHES = [2.5, 1.7]; // dm: how far her paws are to the side of her middle, how much further her knees are when she sits, and how far she reaches to the front and to the back
 const AGAIN = 500, LEAVES = 4.5; // ms: how often it is looked at how things lie, when they move. And dm outside of the panel where she can't be seen any more
 const NEAR = 4; // dm from her middle: what falls there falls on her
@@ -126,7 +126,7 @@ export function createCat({ panel, things, signal }) {
 		canvas.style.transform = `translate3d(${left}px, ${top}px, 0)`;
 		front.place(left, top, WIDE * most, HIGH * most);
 		const now = side();
-		if (!cut || Math.abs(now.z + (cut.x - now.x) * now.slope - cut.z) > MOVED || Math.abs(now.slope - cut.slope) > MOVED / 2) things.before(front, (cut = now));
+		if (!cut || Math.abs(now.z + (cut.x - now.x) * now.slope - cut.z) > MOVED || Math.abs(now.slope - cut.slope) > MOVED / 2) things.before(front, { ...(cut = now), foot: top + HIGH * most + SPARE });
 		const under = legs.map(({ points }) => { const [x, y, z_] = points.at(-1), high = ground(x, z_); return [x, z_, 0.5, 0.26, 0.5 * clamp(1.15 - (y - high) * 0.9, 0, 1), high]; }), high = (body.rises.hip.x + body.rises.top.x) / 2;
 		drawing.draw(cat.matrices, {
 			x: (left + (WIDE / 2) * most - width / 2) / most / big, z: body.z, big, fur: body.fur.x, pupil: body.pupil.x, lids: mind.lids(), gaze: [body.eyeYaw.x, body.eyePitch.x],

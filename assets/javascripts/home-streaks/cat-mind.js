@@ -9,6 +9,7 @@ const PAW = 2.45, SPRINGS = [4.6, 7.4], CLOSE = 3; // how far ahead of its middl
 const BEHIND = 3.4; // how far behind it the ball is when it turns around. That takes it 2 back
 const SEAT = 1.9, AROUND = 3; // the room it needs on both sides when it sits, and in front of its line when it turns around
 const ROUNDS = 5, AGAIN = 3; // how often it plays with the ball, the first time and after someone moved it
+const RAISED = [36, 5, 3, 2, 0, -2, -4, -4, -4]; // how it holds its tail when it turns around, see HELD in cat-body.js
 const SEES = 1.7, LEANS = 0.95; // how far ahead it looks for its way, and how far from straight on it goes, radians
 const LIKES = { ball: 5, toy: 3, cloth: 4, smell: 1.6, stroll: 0.5, bed: 0 }; // what it would rather do. It doesn't do the same twice when there is something else
 const PLAYS = [3, 5], LIES = [9, 16], LONGER = 1.6, LONGEST = 50, DOZES = [18, 7]; // how many things it does among what lies there, before it lies down, and for how long that is, seconds: each time a little longer. When that is longer than so much it dozes off, so long after it lay down
@@ -67,6 +68,7 @@ export function createMind(cat, world) {
 	// --- Turns around, towards who looks at it. Its head goes first, then its front paws walk around its hind legs, so that its
 	// back bends, and its hips come last. A paw is put down where the body will be over it, and not where the body is.
 	// When each leg is lifted and comes down, as parts of the turn: the front one on the inside, the other one, the hind one on the outside, and the other.
+	// Its tail is up for that, to keep its balance. So it can also be seen while it points away from who looks at it.
 	const PACES = [[[0.02, 0.18], [0.32, 0.47], [0.6, 0.74]], [[0.16, 0.33], [0.46, 0.61], [0.74, 0.9]], [[0.25, 0.4], [0.58, 0.73]], [[0.42, 0.57], [0.77, 0.93]]];
 	function* turn(side, isQuick = false) {
 		const goal = facing(side), from = body.yaw.x, front = body.front.x, inside = Math.sign(goal - from), lasts = isQuick ? 0.74 : 1.2;
@@ -84,7 +86,7 @@ export function createMind(cat, world) {
 				cat.lift(leg, (lands - lifted) * lasts, leg.isFore ? 0.42 : 0.3, belongs(leg, over), leg.isFore ? at(over).front : at(over).yaw);
 			}
 			t += yield {
-				speed: 0, yaw: goal, at: at(Math.min(u, 1)), held: { ...HELD.stalk, hip: 1.96 - deep * 0.08, top: 2.08 - deep * 0.14, head: 2.24, round: 7 }, quick: 12,
+				speed: 0, yaw: goal, at: at(Math.min(u, 1)), held: { ...HELD.stalk, hip: 1.96 - deep * 0.08, top: 2.08 - deep * 0.14, head: 2.24, round: 7, tail: RAISED }, quick: 12,
 				look: ball && [ball.x, ball.y, Math.max(spot.headAt[2], 0) + 0.35], follows: true, pupil: 0.6, roll: inside * deep * 0.1, tailTurn: -inside * deep * 0.2,
 			};
 		}
