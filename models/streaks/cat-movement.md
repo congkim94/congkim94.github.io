@@ -18,6 +18,8 @@ and where it is in the code.
 | When it stalks it is low, puts its paws down evenly, and has three of them on the floor most of the time [6]. | `HELD.stalk`, `HELD.crouch` |
 | A jump begins with a crouch. The push takes about 150 ms, from folded to stretched [7]. Then it flies: nothing but gravity moves it. | `pounce()`, `fly()` |
 | It lands on its front paws, which give way, and its hind paws land behind them. | `alight()` |
+| To jump up on something it steps under itself with its hind paws, looks at where it is going to be, rears up, and pushes off. Its front paws come down first, while its back is still stretched. Then the back bends, and the hind paws land close behind them [10, 11]. | `climb()`, `jump()` |
+| To come down it goes to the edge, looks for where it can land, and lets its front paws go first. When what it is up on goes away, it falls with its legs under it. | `climb()`, `slip()` |
 | To reach for something it lifts its paw with the elbow, and strikes from the shoulder. The wrist opens at the end [8]. | `tap()` |
 | When something frightens it, its back goes round, and the fur on its back and its tail stands up. Then it runs. | `fright()` |
 | Before it lies down on something soft it kneads that with its front paws, one after the other. When it gets up again it stretches: its front paws far ahead, its chest low and its hips up. | `knead()`, `lie()`, `stretch()` |
@@ -35,3 +37,5 @@ The walk, the trot and the gallop were laid next to Muybridge's pictures of a ca
 7. Hindlimb muscular activity, kinetics and kinematics of cats jumping to their maximum achievable heights. https://ncbi.nlm.nih.gov/pubmed/7241037
 8. Kinematic analysis of reaching in the cat. https://experts.umn.edu/en/publications/kinematic-analysis-of-reaching-in-the-cat/
 9. Speed-Dependent Turning Strategies in Quadrupedal Locomotion: Insights from Computational Modeling (2026, on mice). https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12871115/
+10. Kinetic analysis of felines landing from different heights. https://peerj.com/articles/8007 (only its summary was read)
+11. Contributions of Limb Joints to Energy Absorption during Landing in Cats. https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6721424/ (only its summary was read)

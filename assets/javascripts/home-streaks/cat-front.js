@@ -3,7 +3,7 @@
 // A canvas that gets another size, or that wasn't there, is empty for one picture on some phones, and then all of her could be seen through what is in front of her. So this one is always there,
 // and as sharp as the things can ever be, also while they have fewer dots.
 // box: where it goes. Both versions of the things draw it, with copy().
-import { cover } from "./dots.js?v=1";
+import { cover } from "./dots.js?v=2";
 
 const DOTS = 3, MOST = 3.2e6; // to a px, and in all: no version of the things has more
 const SPARE = 4; // px that are drawn over and under the window, as she moves on a little before it is drawn again

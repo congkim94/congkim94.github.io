@@ -2,9 +2,9 @@
 // cracks under its tip (cursor-cracks.js). On a press it tears along the crack, and the arrow trembles on. Who has torn it once knows, and then it fades.
 //
 // It is only loaded where there is a mouse. Without it, and wherever it can't be drawn, the pointer of the system is there.
-import { motionOk } from "./cursor-surface.js?v=3";
-import { createArrow } from "./cursor-arrow.js?v=3";
-import { createCracks } from "./cursor-cracks.js?v=3";
+import { motionOk } from "./cursor-surface.js?v=4";
+import { createArrow } from "./cursor-arrow.js?v=4";
+import { createCracks } from "./cursor-cracks.js?v=4";
 
 const CATCHES = 450; // ms after the hand has let go until the surface cracks again, as the tear closes until then
 const AGAIN = 120; // ms until it is looked again if the letters are back on the page, see below

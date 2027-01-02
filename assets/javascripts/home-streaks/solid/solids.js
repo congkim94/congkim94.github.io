@@ -3,7 +3,7 @@
 // as things.js, which has pictures of them for a computer or a phone that can't do this.
 // In meters (view.js) and seconds. What has to do with the panel is in px.
 import { HEAVY, MADE, THINGS } from "../made.js?v=3";
-import { cover } from "../dots.js?v=1";
+import { cover } from "../dots.js?v=2";
 import { CM, createFloor } from "../floor.js?v=7";
 import { SLOWS, edge } from "../through.js?v=7";
 import { IN, above, isSame, kindOf, stop } from "./beds.js?v=2";
@@ -31,6 +31,7 @@ const HANGS = 0.42, PAST = 0.15; // m that clothes in the hand are above the flo
 const PLAY = 0.37; // how far back the ball comes down that the cat is going to play with (0 at the front, 1 at the wall)
 const TOYS = ["ball", "cap", "manta", "passport", "sony"], WEAKER = 0.35, LOW = 0.18; // what is light enough for her to play with, how much slower than a ball the others get, and how high it can lie, m
 const SQUARE = 0.05, HIGHER = 2; // m: how large the squares are in which she knows the floor, and from how high up it is looked at for that
+const BEARS = 1, STEADY = 0.1, THIN = 0.03, DOWN = [0, -1, 0]; // kg: what is that heavy bears her, when it is no faster than that, m/s. And what lies on it may be that thick, m
 const STANDS = 0.1, BESIDE = 0.6, TALL = 0.16; // m: what is that high stands there, and she can smell at it. How far she reaches to both sides at most, and what is higher than that she can't reach over
 const PUSHES = 0.05, MANY = 1; // m/s. What is slower than that doesn't move clothes that lie there. And how many clothes can move at the same time without less work on each. On a phone that is only the one in the hand
 const RARELY = 4; // steps. A phone works out its clothes once for each picture, when it is too slow to do that more often, but no less often than that. So it doesn't fall further and further behind
@@ -354,6 +355,14 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		}
 		if (things.some((thing) => thing !== toy?.thing && !rests(thing))) stirs++;
 	}
+	// For the cat: what is hard there, from above, and whether that can bear her (firm: how high that is, or 0). A ball doesn't count
+	const isFirm = ({ name, door, body }) => MADE[name].kg >= BEARS && !door && hand?.thing.body !== body && Math.hypot(...list(body.linvel())) < STEADY;
+	function below(x, z) {
+		const from = [x, HIGHER, z], first = engine.first(from, DOWN), hit = first?.owner.name === "ball" ? engine.first(from, DOWN, first.owner.body) : first;
+		if (!hit || hit.owner.name === "ball") return { high: 0, firm: 0 };
+		const next = isFirm(hit.owner) ? hit : engine.first(from, DOWN, hit.owner.body);
+		return { high: HIGHER - hit.far, firm: next && isFirm(next.owner) && next.far - hit.far < THIN ? HIGHER - next.far : 0 };
+	}
 	const shines = () => (motionOk ? glow() : { much: 0, x: 0, y: 0 }); // the light of the tears, which goes again by itself
 	const isStill = () => lamp === (things.length ? 1 : 0) && !shines().much && !hand && things.every(rests);
 
@@ -367,13 +376,13 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 	// What of each thing is in front of the cat? ahead: 0 is nothing that can be seen in her window, 1 is what of it is nearer than the wall (paint.js), and clothes where they are high, and 2 is all of it: her toy, and what she is
 	// behind of, if she can't reach over that. hides: it can hide some of her, as it reaches higher in the picture than her paws. Where she is on her way to the sides makes no difference, as it isn't drawn again when she only goes there.
 	function rank(some) {
-		const { x, z, slope, foot, stands } = cat, paws = view.sees([x, 0, z + Math.abs(slope) * BESIDE])[1], wallAt = ({ low, high }) => z + Math.min((low[0] - x) * slope, (high[0] - x) * slope);
+		const { x, z, slope, foot, stands, tall, high: up } = cat, paws = view.sees([x, up, z + Math.abs(slope) * BESIDE])[1], wallAt = ({ low, high }) => z + Math.min((low[0] - x) * slope, (high[0] - x) * slope);
 		let back = stands[1]; // what is further back than all that is in front of her can't be in front of that
 		for (const one of some) {
 			const { thing, high } = one, isToy = thing === toy?.thing;
 			Object.assign(one, { ahead: 1, hides: false });
 			if (!isToy && high[2] < Math.min(stands[1], wallAt(one))) continue; // it is behind her
-			const isCloth = Boolean(thing.garment), all = reaches(thing), top = Math.min(...all.map((at) => view.sees(at)[1])), isHigh = (isCloth ? high[1] : Math.max(...all.map((at) => at[1]))) > TALL;
+			const isCloth = Boolean(thing.garment), all = reaches(thing), top = Math.min(...all.map((at) => view.sees(at)[1])), isHigh = (isCloth ? high[1] : Math.max(...all.map((at) => at[1]))) > tall;
 			const isAll = isToy || (!isCloth && isHigh && isBehind(all)), isNear = high[2] > wallAt(one) || (isCloth && isHigh && high[2] > stands[1]);
 			Object.assign(one, { ahead: top > foot ? 0 : isAll ? 2 : 1, hides: isAll || (isNear && top < paws) });
 			if (one.ahead > 1) back = Math.min(back, ...all.map((at) => at[2]));
@@ -520,7 +529,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		// --- For the cat. She knows the floor in decimeters: x from its middle, y up, and z to the front, where it ends at 0.
 		room: () => room,
 		year: () => room.corner,
-		floor: (z) => { const back = -z / 10 / view.deep; return { y: floor.line(back), near: floor.near(back) }; }, // where that is seen, px, and how large things look there
+		floor: (z, high = 0) => { const [, y, unit] = view.sees([0, high / 10, z / 10]); return { y, near: unit / view.px }; }, // where that is seen, or what is so high over it, px, and how large things look there
 		deep: () => view.deep * 10,
 		isStill: () => !raf,
 		stirs: () => stirs,
@@ -547,7 +556,7 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 		},
 		// What lies there, as seen from above: see cat-ways.js
 		survey() {
-			const half = (room.reach.half * view.depth([0, 0, -view.deep])) / view.depth([0, 0, 0]), columns = Math.ceil((half * 2) / SQUARE), rows = Math.ceil(view.deep / SQUARE), left = (-columns * SQUARE) / 2, high = new Float32Array(columns * rows), cloth = new Uint8Array(columns * rows), stands = [];
+			const half = (room.reach.half * view.depth([0, 0, -view.deep])) / view.depth([0, 0, 0]), columns = Math.ceil((half * 2) / SQUARE), rows = Math.ceil(view.deep / SQUARE), left = (-columns * SQUARE) / 2, high = new Float32Array(columns * rows), firm = new Float32Array(columns * rows), cloth = new Uint8Array(columns * rows), stands = [];
 			const each = (at, what) => { // all squares that are below these places
 				const ends = (k, which) => which(...at.map((one) => one[k])), [c0, c1] = [ends(0, Math.min), ends(0, Math.max)].map((x) => clamp(Math.floor((x - left) / SQUARE), 0, columns - 1)), [r0, r1] = [ends(2, Math.max), ends(2, Math.min)].map((z) => clamp(Math.floor(-z / SQUARE), 0, rows - 1));
 				for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) what(r * columns + c, left + (c + 0.5) * SQUARE, -(r + 0.5) * SQUARE);
@@ -556,13 +565,17 @@ export function createSolids({ panel, after: before, ledge, under, light, dark, 
 			for (const { garment } of clothes().filter(isThere)) each(garment.edges(), (k, x, z) => { const one = garment.highAt(x, z) * 10; if (one > high[k]) { high[k] = one; cloth[k] = 1; } });
 			for (const thing of solids().filter((one) => isThere(one) && one.name !== "ball")) {
 				const at = reaches(thing), tops = at.map((one) => one[1]);
-				each(at, (k, x, z) => { const hit = engine.first([x, HIGHER, z], [0, -1, 0]), one = hit && hit.owner.name !== "ball" ? (HIGHER - hit.far) * 10 : 0; if (one > high[k]) { high[k] = one; cloth[k] = 0; } });
-				if (Math.max(...tops) > STANDS) stands.push({ left: Math.min(...at.map(([x]) => x)) * 10, right: Math.max(...at.map(([x]) => x)) * 10, z: thing.at[2] * 10 });
+				each(at, (k, x, z) => { const one = below(x, z); firm[k] = one.firm * 10; if (one.high * 10 > high[k]) { high[k] = one.high * 10; cloth[k] = 0; } });
+				if (Math.max(...tops) < STANDS) continue;
+				const z = thing.at[2], [middle, unit] = [0, 0.1].map((x) => view.sees([x, 0, z])[0]), sides = at.map((one) => (view.sees(one)[0] - middle) / (unit - middle)); // it looks wider than it is, as its upper end is nearer to who looks at it
+				stands.push({ left: Math.min(...sides), right: Math.max(...sides), z: z * 10 });
 			}
-			return { size: SQUARE * 10, left: left * 10, columns, rows, high, cloth, things: stands };
+			return { size: SQUARE * 10, left: left * 10, columns, rows, high, cloth, firm, things: stands };
 		},
-		// She is there now. What is in front of this upright plane is drawn once more, over her (cat-front.js). It goes through x and z, and comes nearer by so much to the right (slope). foot: how far down her window goes, px. stands: where her hips are, x and z. null: she isn't there any more
-		before(front, { x = 0, z = 0, slope = 0, foot = Infinity, stands = [x, z] } = {}) { cat = front && { front, x: x / 10, z: z / 10, slope, foot, tall: TALL, stands: stands.map((one) => one / 10) }; if (cat && view && !raf) draw(); },
+		// How high what bears her is at this place, or 0
+		bears: (x, z) => below(x / 10, z / 10).firm * 10,
+		// She is there now. What is in front of this upright plane is drawn once more, over her (cat-front.js). It goes through x and z, and comes nearer by so much to the right (slope). foot: how far down her window goes, px. stands: where her hips are, x and z. high: how high what she has jumped up on is. null: she isn't there any more
+		before(front, { x = 0, z = 0, slope = 0, foot = Infinity, stands = [x, z], high = 0 } = {}) { cat = front && { front, x: x / 10, z: z / 10, slope, foot, high: high / 10, tall: high / 10 + TALL, stands: stands.map((one) => one / 10) }; if (cat && view && !raf) draw(); },
 		wake, // when a tear opens
 		// for the tests: what follows
 		clear() { for (const one of clothes()) lift(one); for (const { body, garment } of things) { if (body) engine.remove(body); if (garment) paint.forget(garment.net); } things = []; toy = null; row = THINGS.map((_, k) => k); },
