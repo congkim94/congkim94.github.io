@@ -1,7 +1,7 @@
 // Draws the panel of the home page as a plain surface with light behind it. Where it is pulled it tears
 // (pull.js), and the light comes out. Nothing is drawn while it is whole.
-import { createPull, MOST, POINTS, ROWS, STAYS } from "./pull.js?v=12";
-import { BEAM, BEAMS, BESIDE, CLOSE, OPENINGS, PUSH, SQUARES, inShader, parts, reaches } from "./opening.js?v=2";
+import { createPull, MOST, POINTS, ROWS, STAYS } from "./pull.js?v=13";
+import { BEAM, BEAMS, BESIDE, CLOSE, OPENINGS, PUSH, SQUARES, inShader, parts, reaches } from "./opening.js?v=3";
 import { CHANCE, NOISES } from "./ragged.js?v=2";
 import { createWords } from "./words.js?v=6";
 import { cover } from "./dots.js?v=1";
@@ -10,12 +10,14 @@ export { parts };
 
 // The light is a little out of focus, so it is drawn with fewer dots than the screen has, and with fewer
 // still if that is too much. The grain lies over it in the dots of the screen, as in home-flame/scene.js.
-const DOTS = [1.5, 1], FINEST = 3, BEAM_DOTS = 0.5; // and its beams with half as many again
-const GRAIN = [0.062, 0.092], ON_PHONE = 0.8, COARSE = 0.26;
+const DOTS = [1.5, 1], BEAM_DOTS = 0.5; // and its beams with half as many again
+export const FINEST = 3, COARSE = 0.26;
+const GRAIN = [0.062, 0.092], ON_PHONE = 0.8;
 const TOO_SLOW = 24; // frames a second
 const NEAR = 66; // px from the letters, where a tear begins to push them aside
 const LATEST = 0.1; // seconds that go by from one frame to the next, at most
 const phone = window.matchMedia("(max-width: 549px)"); // as in the stylesheet
+export const grain = () => GRAIN.map((one) => one * (phone.matches ? ON_PHONE : 1)); // how strong it is
 
 const QUAD = `#version 300 es
 out vec2 vUv;
@@ -185,7 +187,7 @@ export function mountStreaks({ canvas, words: chosen, colors, signal }) {
 			gl.drawArrays(gl.TRIANGLES, 0, values.squares * 6);
 		}
 		drawOn([], canvas.width, canvas.height);
-		put(gl, finish, { uPicture: 0, uGrains: 1, uTorn: 4, uLetters: 5, uPrinted: printed ? 1 : 0, uInk: tones[parts.indexOf("ink")], uSize: [size.width, size.height], uGrain: GRAIN.map((one) => one * (phone.matches ? ON_PHONE : 1)) });
+		put(gl, finish, { uPicture: 0, uGrains: 1, uTorn: 4, uLetters: 5, uPrinted: printed ? 1 : 0, uInk: tones[parts.indexOf("ink")], uSize: [size.width, size.height], uGrain: grain() });
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 	}
 	// The light that goes out from the tears, and what the openings need to know.
@@ -263,7 +265,7 @@ export function mountStreaks({ canvas, words: chosen, colors, signal }) {
 	});
 	measure();
 	return {
-		press(at) { prepare(); pull.press(at); wake(); },
+		press(at, way) { prepare(); pull.press(at, way); wake(); }, // way: see pull.js
 		drag(at) { pull.drag(at); wake(); },
 		door: (...how) => pull.door(...how), // where something can come through
 		glow: () => pull.glow(),

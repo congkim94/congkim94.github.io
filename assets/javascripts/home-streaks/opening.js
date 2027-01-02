@@ -1,6 +1,6 @@
 // What the graphics chip draws of the tears (pull.js), in two steps. First the light that goes out from them, one piece of a tear at a time: that has no edges, so few dots
 // are enough. Then the openings, in squares that only look at the pieces that come near to them (see squares() in pull.js).
-import { APART, MOST, POINTS } from "./pull.js?v=12";
+import { APART, MOST, POINTS } from "./pull.js?v=13";
 import { GIVES, RAGGED } from "./ragged.js?v=2";
 
 export const parts = ["room", "smoke", "haze", "hot", "gold", "white", "ink"]; // --flame-… of the theme: darker to hotter, then the words
@@ -10,6 +10,17 @@ export const PUSH = 12; // px that the surface is pushed aside, at most
 const READABLE = "4.9"; // to 1, the contrast of the words with the light behind them. A little over 4.5, for the grain
 const BRIGHTEST = "2.0"; // the most light that the picture of it can hold
 
+export const TONE = `uniform vec3 ${parts.map(inShader).join(", ")};
+// From how much light there is to a color: that of the surface, then of light that comes through it, then of
+// the light itself.
+vec3 tone(vec3 surface, vec3 light) {
+	vec3 c = mix(surface, uSmoke, smoothstep(0.03, 0.28, light));
+	c = mix(c, uHaze, 0.8 * smoothstep(0.16, 0.42, light));
+	c = mix(c, uHot, smoothstep(0.32, 0.62, light));
+	c = mix(c, uGold, smoothstep(0.55, 0.92, light));
+	return mix(c, uWhite, smoothstep(0.84, 1.25, light));
+}
+`;
 const TEARS = `#version 300 es
 precision highp float;
 precision highp int;
@@ -85,8 +96,7 @@ void main() {
 	gl_Position = onScreen(vPx);
 }`;
 export const OPENINGS = `${TEARS}${RAGGED}uniform float uTime;
-uniform vec3 ${parts.map(inShader).join(", ")};
-uniform sampler2D uBeams, uWords; // the light, and words.js
+${TONE}uniform sampler2D uBeams, uWords; // the light, and words.js
 flat in int vFirst;
 in vec2 vPx;
 layout(location = 0) out vec4 color;
@@ -96,15 +106,6 @@ float beyond(vec2 px, vec2 lamp, float grain) {
 	vec2 view = px - lamp;
 	float mist = noise(px / 30.0 + vec2(uTime * 0.30, grain)), rays = noise(vec2(atan(view.y, view.x) * 34.0 + grain, uTime * 0.16));
 	return 1.02 + 0.4 * mist * mist + 0.5 * rays * rays * rays;
-}
-// From how much light there is to a color: that of the surface, then of light that comes through it, then of
-// the light itself.
-vec3 tone(vec3 surface, vec3 light) {
-	vec3 c = mix(surface, uSmoke, smoothstep(0.03, 0.28, light));
-	c = mix(c, uHaze, 0.8 * smoothstep(0.16, 0.42, light));
-	c = mix(c, uHot, smoothstep(0.32, 0.62, light));
-	c = mix(c, uGold, smoothstep(0.55, 0.92, light));
-	return mix(c, uWhite, smoothstep(0.84, 1.25, light));
 }
 // How bright it is to the eye, as contrast is measured.
 vec3 linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
