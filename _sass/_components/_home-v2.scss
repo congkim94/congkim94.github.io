@@ -2247,7 +2247,7 @@ body.home-split .home-split {
 	z-index: 1;
 }
 
-// The flame on the panel, edge to edge (home-split-flame.js).
+// What is drawn on the panel, edge to edge (home-split-streaks.js).
 .home-split__shader {
 	position: absolute;
 	z-index: 0;
@@ -2274,7 +2274,7 @@ body.home-split .home-split {
 	z-index: 1;
 }
 
-// Bottom of the intro panel: room for the flame, with the year in the lower
+// Bottom of the intro panel: room for the things of Rift, with the year in the lower
 // right corner. The margins undo the panel's padding.
 .home-split__foot {
 	position: relative;
@@ -2486,7 +2486,7 @@ body.home-split .home-split {
 	}
 
 	// The panel is as tall as the window and clips. In a short window this gives up
-	// height, and there is less of the flame.
+	// height, and there is less room for the things.
 	.home-split__foot {
 		flex: 0 1 289px;
 		min-height: 120px;
@@ -2499,7 +2499,7 @@ body.home-split .home-split {
 		margin-top: 32px;
 	}
 
-	// The panel is wide here, so the flame is larger and needs more room.
+	// The panel is wide here, so the things are larger and need more room.
 	.home-split__foot {
 		height: 360px;
 	}

@@ -1,60 +1,86 @@
-// Rift: the panel is plain, until someone presses it and tears it open. In the colors of the page's theme (_themes.scss).
+// Rift: the panel is plain, until someone presses it and tears it open. In the colors of the page (_pearl.scss).
 // The further it is torn, the more things fall out. When the page opens a small tear shows that it can be done, and
-// the cat comes to play with what falls out of that.
-import { mountStreaks, parts } from "./home-streaks/scene.js?v=18";
-import { createThings } from "./home-streaks/things.js?v=30";
-import { createCat } from "./home-streaks/cat.js?v=16";
+// the cat comes to play with what falls out of that. Later she comes when nothing has fallen for a while, and plays among all that lies there.
+import { mountStreaks, parts } from "./home-streaks/scene.js?v=21";
+import { createCat } from "./home-streaks/cat.js?v=21";
 
-// signal: ends it, when another experience takes its place (experiences.js).
-export function enter({ panel, canvas, signal }) {
+// On a computer the things are solid: they lean on each other, and lie on top of each other. That takes more than a phone should have to load and to
+// work out, so that has pictures of them. So does a computer that can't do it. Both do the same for the panel.
+const isComputer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+async function makeThings(how) {
+	if (isComputer) {
+		let solids = null;
+		try {
+			solids = (await import("./home-streaks/solid/solids.js?v=13")).createSolids(how);
+			if (solids) { await solids.load(); return solids; }
+		} catch { solids?.end(); }
+	}
+	return (await import("./home-streaks/things.js?v=37")).createThings(how);
+}
+
+const SOON = 800, LATER = 5000; // ms after the ball of the hint until the cat comes, and after the last thing that fell
+
+function enter(panel, canvas) {
 	const words = panel.querySelector(".home-split__copy");
 	const style = getComputedStyle(document.documentElement), colors = parts.map((part) => style.getPropertyValue(`--flame-${part}`).trim());
 	const WORDS = {
 		blocks: ".home-split__name a, .home-split__copy p, .home-split__contact-icon, .home-split__year",
 		icons: ".home-split__contact-icon",
-		still: ".experiences__button",
 	};
-	const streaks = mountStreaks({ canvas, words: WORDS, colors, signal });
+	const streaks = mountStreaks({ canvas, words: WORDS, colors });
 
 	if (!streaks) return;
 
 	panel.classList.add("is-lit");
-	const things = createThings({
+	const motionOk = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+	let things = null, cat = null, calling = 0; // until they are there it can be torn, and nothing falls out
+	const loaded = makeThings({
 		panel, after: canvas, under: words, ledge: panel.querySelector(".home-split__year"),
 		light: colors[parts.indexOf("white")], dark: colors[parts.indexOf("room")], glow: () => streaks.glow(),
-		motionOk: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, signal,
+		motionOk,
+	}).then((made) => {
+		things = made;
+		cat = createCat({ panel, things });
+		Object.assign(window, { __streaks: streaks, __things: things, __cat: cat });
+		return things.load();
 	});
-	const loaded = things.load();
-	const cat = createCat({ panel, before: things.canvas, things, signal });
-	Object.assign(window, { __streaks: streaks, __things: things, __cat: cat });
+
+	// The cat runs away from what falls, and comes back when nothing more does.
+	const startle = (at) => {
+		cat.flee(at);
+		clearTimeout(calling);
+		if (!motionOk) return;
+		cat.load().catch(() => {}); // without her it goes on just the same
+		calling = setTimeout(() => cat.come(), LATER);
+	};
 
 	// One for every so many px that are torn.
 	const FIRST = 58, EVERY = 96;
 	let torn = 0, before = null, when = 0, way = [0, 0]; // way: how fast the hand goes, px/s
-	const tear = (at) => { torn = EVERY - FIRST; before = at; when = performance.now(); way = [0, 0]; streaks.press(at); things.wake(); };
+	const tear = (at, slit) => { torn = EVERY - FIRST; before = at; when = performance.now(); way = [0, 0]; streaks.press(at, slit); things?.wake(); }; // slit: how it lies that opens first
 	const tearOn = (at) => {
 		const now = performance.now(), passed = Math.max((now - when) / 1000, 0.004), part = 1 - Math.exp(-passed / 0.05);
 		way = way.map((one, k) => one + ((at[k] - before[k]) / passed - one) * part);
 		when = now;
 		torn += Math.hypot(at[0] - before[0], at[1] - before[1]);
-		if (torn >= EVERY && things.drop(streaks.door, way)) {
+		if (torn >= EVERY && things?.drop(streaks.door, way)) {
 			torn = Math.min(torn - EVERY, EVERY - 1); // no more than one at a time
-			if (drawing) cat.come();
-			else cat.flee(at);
+			if (drawing) cat.come(SOON);
+			else startle(at);
 		}
 		before = at;
 		streaks.drag(at);
-		things.wake();
+		things?.wake();
 	};
 
 	const place = ({ clientX, clientY }) => { const edge = canvas.getBoundingClientRect(); return [clientX - edge.left, clientY - edge.top]; };
 	// Links keep their press. So does everything when the panel isn't drawn, as in a contrast mode.
-	const isTaken = (target) => target.closest("a, button, input, label, .experiences") || !canvas.offsetWidth;
+	const isTaken = (target) => target.closest("a, button") || !canvas.offsetWidth;
 
 	// The hint: a small tear is drawn in the empty part of the panel, a little uphill, and closes again. It waits
 	// until the page holds still and that part can be seen. Someone who presses first doesn't need it.
 	const LONG = 112, DRAWN = 0.95, WAIT = 700; // px, seconds and ms
-	let known = window.matchMedia("(prefers-reduced-motion: reduce)").matches, waiting = 0, drawing = 0;
+	let known = !motionOk, waiting = 0, drawing = 0;
 	const hintSoon = () => { if (!known) waiting = setTimeout(() => loaded.then(() => { if (waiting) hint(); }), WAIT); };
 	const stopHint = () => {
 		clearTimeout(waiting);
@@ -71,7 +97,7 @@ export function enter({ panel, canvas, signal }) {
 		if (document.hidden || !seen || !document.body.classList.contains("is-landed")) return hintSoon();
 		const at = (t) => [from[0] + LONG * t, from[1] - 26 * t - 13 * Math.sin(t * Math.PI)];
 		let gone = 0, last = performance.now();
-		cat.load().catch(() => {}); // without her it goes on just the same
+		cat.load().catch(() => {});
 		tear(at(0));
 		const draw = (now) => {
 			gone += Math.min(Math.max(now - last, 0) / 1000, 0.1);
@@ -87,31 +113,59 @@ export function enter({ panel, canvas, signal }) {
 		};
 		drawing = requestAnimationFrame(draw);
 	}
-	window.addEventListener("scroll", () => { if (waiting) { clearTimeout(waiting); hintSoon(); } }, { passive: true, signal });
-	signal?.addEventListener("abort", () => { known = true; clearTimeout(waiting); cancelAnimationFrame(drawing); waiting = 0; cursor(""); });
+	window.addEventListener("scroll", () => { if (waiting) { clearTimeout(waiting); hintSoon(); } }, { passive: true });
 	hintSoon();
 
+	// Over the surface a mouse gets an arrow that shows what can be done there (cursor.js), until the first tear. It is loaded when one is moved there first.
+	const LEARNS = 60; // px. Who has torn it this far knows
+	let arrow = null, asked = false, spot = null, drawn = 0, isLearned = false; // spot: where the mouse is over the surface, or null. drawn: how far the hand has torn it now, px. isLearned: whether somebody has torn it
+	const point = (at) => {
+		spot = at;
+		if (arrow) return at ? arrow.move(at) : arrow.leave();
+		if (!at || asked || isLearned) return;
+		asked = true;
+		import("./home-streaks/cursor.js?v=3").then(({ createCursor }) => createCursor({ panel, surface: canvas, words: WORDS, colors })).then((made) => {
+			arrow = window.__arrow = made;
+			if (isLearned) arrow?.fade();
+			else if (spot && !pulling) arrow?.move(spot);
+		}).catch(() => {}); // without it the pointer of the system stays
+	};
+
 	// A press on a thing takes it, and then it can be carried and thrown. Anywhere else the surface tears.
-	let pulling = false, carrying = false;
+	let pulling = false, carrying = false, held = null; // held: where the hand was last
 	const cursor = (name) => { panel.classList.toggle("is-carrying", name === "carrying"); panel.classList.toggle("is-over", name === "over"); };
 	const press = (event, isFinger = false) => {
 		stopHint();
+		drawn = 0;
 		pulling = true;
-		carrying = things.take(place(event), isFinger);
+		held = place(event);
+		carrying = Boolean(things?.take(held, isFinger));
+		if (carrying || isFinger) point(null);
 		if (carrying) { cursor("carrying"); cat.wake(); }
-		else tear(place(event));
+		else tear(held, isFinger ? undefined : arrow?.press(held));
 	};
-	const pull = (event) => (carrying ? things.carry(place(event)) : tearOn(place(event)));
+	const pull = (event) => {
+		const from = held;
+		held = place(event);
+		if (carrying) return things.carry(held);
+		drawn += Math.hypot(held[0] - from[0], held[1] - from[1]);
+		tearOn(held);
+		arrow?.drag(held);
+	};
 	const release = (stays) => {
 		if (!pulling) return;
 		if (carrying) {
-			things.letGo();
+			if (things.letGo() && cat.isUnder(held)) startle(held);
 			cursor("");
 			pulling = carrying = false;
 			return hintSoon();
 		}
 		pulling = false;
 		streaks.release(stays);
+		isLearned ||= drawn > LEARNS && stays !== 0;
+		if (isLearned) arrow?.fade();
+		else arrow?.release();
+		if (held.some((one, k) => one < 0 || one > [panel.clientWidth, panel.clientHeight][k])) point(null); // it was let go outside
 		if (stays === 0) hintSoon();
 		else known = true;
 	};
@@ -120,34 +174,53 @@ export function enter({ panel, canvas, signal }) {
 	panel.addEventListener("pointerdown", (event) => {
 		if (event.pointerType === "touch" || event.button || isTaken(event.target)) return;
 		press(event);
-	}, { signal });
-	panel.addEventListener("mousedown", (event) => { if (!isTaken(event.target)) event.preventDefault(); }, { signal }); // or it would select the words it passes
-	window.addEventListener("pointermove", (event) => { if (pulling && event.pointerType !== "touch") pull(event); }, { signal });
-	panel.addEventListener("pointermove", (event) => { if (!pulling && event.pointerType !== "touch") cursor(!isTaken(event.target) && things.find(place(event)) ? "over" : ""); }, { signal });
-	panel.addEventListener("pointerleave", () => { if (!pulling) cursor(""); }, { signal });
-	window.addEventListener("pointerup", (event) => { if (event.pointerType !== "touch") release(); }, { signal });
-	window.addEventListener("pointercancel", (event) => { if (event.pointerType !== "touch") undo(); }, { signal });
+	});
+	panel.addEventListener("mousedown", (event) => { if (!isTaken(event.target)) event.preventDefault(); }); // or it would select the words it passes
+	window.addEventListener("pointermove", (event) => { if (pulling && event.pointerType !== "touch") pull(event); });
+	panel.addEventListener("pointermove", (event) => {
+		if (pulling || event.pointerType === "touch") return;
+		const at = place(event), taken = isTaken(event.target), isOver = !taken && Boolean(things?.find(at));
+		cursor(isOver ? "over" : "");
+		point(taken || isOver ? null : at);
+	});
+	panel.addEventListener("pointerleave", () => { if (!pulling) { cursor(""); point(null); } });
+	window.addEventListener("pointerup", (event) => { if (event.pointerType !== "touch") release(); });
+	window.addEventListener("pointercancel", (event) => { if (event.pointerType !== "touch") undo(); });
 
-	// A finger can also be there to scroll. It tears or carries when it goes across, or when it was held for a moment first.
-	const HELD = 170, MOVED = 7; // ms and px
-	let start = null, grips = false;
+	// A finger can also be there to scroll. It tears or carries when it goes across, or when it was held for a moment first. On a thing that is a very short
+	// moment, so that only a flick scrolls from there. Until it is clear what the finger wants, a thing that lies under it stays as it is.
+	const HELD = 170, TAKES = 65, LATE = 45, MOVED = 7; // ms, the same on a thing, how late a move can come when the page is busy, ms, and px
+	let start = null, stays = false, holding = 0; // stays: it is clear that the page doesn't scroll
+	const take = () => { clearTimeout(holding); if (!pulling) press(start, true); };
+	const leave = () => { clearTimeout(holding); start = null; };
 	panel.addEventListener("touchstart", ({ touches, target, timeStamp }) => {
+		leave();
 		if (touches.length > 1 || isTaken(target)) return undo();
-		start = { x: touches[0].clientX, y: touches[0].clientY, when: timeStamp };
-		grips = false;
-		press(touches[0], true);
-	}, { passive: true, signal });
+		const { clientX, clientY } = touches[0], lies = Boolean(things?.isLying(place(touches[0])));
+		start = { clientX, clientY, when: timeStamp };
+		stays = false;
+		if (lies) holding = setTimeout(take, TAKES + LATE);
+		else take();
+		start.takes = lies || carrying ? TAKES : HELD;
+	}, { passive: true });
 	panel.addEventListener("touchmove", (event) => {
-		if (!pulling) return;
-		if (!grips) {
-			const across = Math.abs(event.touches[0].clientX - start.x), down = Math.abs(event.touches[0].clientY - start.y);
+		if (!start) return;
+		const finger = event.touches[0];
+		if (!stays && event.timeStamp - start.when < start.takes) { // by its own time
+			const across = Math.abs(finger.clientX - start.clientX), down = Math.abs(finger.clientY - start.clientY);
 			if (Math.hypot(across, down) < MOVED) return;
-			if (down > across && event.timeStamp - start.when < HELD) return undo();
-			grips = true;
+			if (down > across) { leave(); return undo(); }
 		}
-		if (event.cancelable) event.preventDefault();
-		pull(event.touches[0]);
-	}, { passive: false, signal });
-	panel.addEventListener("touchend", () => release(), { signal });
-	panel.addEventListener("touchcancel", undo, { signal });
+		if (!event.cancelable) { leave(); return undo(); } // the page scrolls already, and it never does both
+		event.preventDefault();
+		stays = true;
+		take();
+		pull(finger);
+	}, { passive: false });
+	panel.addEventListener("touchend", () => { leave(); release(); });
+	panel.addEventListener("touchcancel", () => { leave(); undo(); });
 }
+
+const panel = document.querySelector(".home-split__panel"), canvas = panel.querySelector(".home-split__shader");
+getComputedStyle(canvas).opacity; // so that it fades in
+enter(panel, canvas);

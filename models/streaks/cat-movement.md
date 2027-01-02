@@ -14,12 +14,15 @@ and where it is in the code.
 | A paw that is down stays where it is. The body moves over it. | `leg.down`, `leg.toeAt` |
 | The head stays level while the body goes up and down. Eyes go first, and the head follows when they can't go any further [5]. | `aim()`, `pose()` |
 | What is behind it, it looks at over one shoulder, and for what is under its chin it only looks down. | `aim()` |
-| At a low speed, animals on four legs turn by bending their body [9]. The head goes first, the front paws walk around the hind ones, and the hips come last. A paw is put down where the body will be over it. | `turn()`, `bent()` |
+| At a low speed, animals on four legs turn by bending their body [9]. The head goes first, the front paws walk around the hind ones, and the hips come last. A paw is put down where the body will be over it. Its tail goes up meanwhile, or it would be hidden behind the body. | `turn()`, `bent()` |
 | When it stalks it is low, puts its paws down evenly, and has three of them on the floor most of the time [6]. | `HELD.stalk`, `HELD.crouch` |
 | A jump begins with a crouch. The push takes about 150 ms, from folded to stretched [7]. Then it flies: nothing but gravity moves it. | `pounce()`, `fly()` |
 | It lands on its front paws, which give way, and its hind paws land behind them. | `alight()` |
 | To reach for something it lifts its paw with the elbow, and strikes from the shoulder. The wrist opens at the end [8]. | `tap()` |
 | When something frightens it, its back goes round, and the fur on its back and its tail stands up. Then it runs. | `fright()` |
+| Before it lies down on something soft it kneads that with its front paws, one after the other. When it gets up again it stretches: its front paws far ahead, its chest low and its hips up. | `knead()`, `lie()`, `stretch()` |
+| What is soft, and could hide something, it jumps on, and digs in it. What is new it smells at first. | `dig()`, `sniff()` |
+| It walks over what is low. A paw goes up high enough for what is on its way before it gets there, its hips and its chest rise with the paws below them, and it goes slower. Around the rest it finds a way. | `clears()`, `rise()`, `climbs()`, `cat-ways.js` |
 
 The walk, the trot and the gallop were laid next to Muybridge's pictures of a cat from 1887 [2], one by one.
 

@@ -71,7 +71,7 @@ def shirt(s):
     for q, c in ((.5, '#cfc8ba'), (.6, '#ffffff'), (.9, '#ffffff')): p = e.elements.new(q); p.color = srgb(c)
     s.link(s.calc('FRACT', s.own('stripe')), r.inputs[0]); tone = r.outputs[0]; high = s.calc('ADD', s.calc('MULTIPLY', s.noise(9, (1.8,1,1.8)), .9), s.calc('MULTIPLY', s.noise(26, (1.6,1,1.6)), .4))
     if s.kind == 'outside': # its front has the collar, the ties and the pocket of shirt.py
-        wide, tall = s.calc('ADD', s.calc('MULTIPLY', x, 2.87), .02), s.calc('ADD', s.calc('MULTIPLY', y, 3.26), -1.767); ahead = s.times(s.ramp(z, .02, .05), s.less(s.ramp(side, .19, .215)), s.ramp(y, .06, .1))
+        wide, tall = s.calc('ADD', s.calc('MULTIPLY', x, 2.87), .02), s.calc('ADD', s.calc('MULTIPLY', s.calc('MAXIMUM', y, s.calc('ADD', s.calc('MULTIPLY', y, .16), .11)), 3.26), -1.767); ahead = s.times(s.ramp(z, .02, .05), s.less(s.ramp(side, .19, .215))) # its own hem isn't even: what is above that goes on down to where it is here
         tone = s.mixed(ahead, tone, s.picture('shirt_flat.png', 'sRGB', wide, tall)); high = s.mixed(ahead, high, s.calc('ADD', s.calc('MULTIPLY', s.picture('shirt_high.png', 'Non-Color', wide, tall), 3.), s.calc('MULTIPLY', high, .4)))
     return s.done(tone, high, .005, (520, .0004), .88, .15)
 
@@ -147,9 +147,10 @@ def within(p, shape): # which of some places are in an outline?
     x, y = p.T; r = np.zeros(len(p), bool)
     for (a, b), (c, d_) in zip(shape, shape[1:]+shape[:1]): r ^= ((b > y) != (d_ > y)) & (x < (c-a)*(y-b)/((d_-b) or 1e-12)+a)
     return r
-def piece(name, shape, lift, thick, m, back=0., fine=0, irons=0, front=9., on_=()):
+def piece(name, shape, lift, thick, m, back=0., fine=0, irons=0, front=9., into=()):
     """a piece of cloth that is sewn on. shape: its outline, as it is seen from in front at rest. lift: how far it is from the cloth under it. back and front: how
-    far it goes there. fine: how often its net is divided again. irons: how smooth it is ironed. on_: which of its sides, if it goes to the left, go on in another piece"""
+    far it goes there. fine: how often its net is divided again. irons: how smooth it is ironed. into: which of its sides, if it goes to the left,
+    are sewn into a seam"""
     import bmesh
     b = bmesh.new(); at_ = b.verts.layers.float_vector.new('at'); out = b.verts.layers.float_vector.new('out'); near = {}; shape = [tuple(map(float, p)) for p in shape]; sides = list(zip(shape, shape[1:]+shape[:1])); lo, hi = np.min(shape, 0)-.02, np.max(shape, 0)+.02
     on_it = (R[:,2] >= back-.03) & (R[:,:2] >= lo).all(1) & (R[:,:2] <= hi).all(1)
@@ -165,7 +166,7 @@ def piece(name, shape, lift, thick, m, back=0., fine=0, irons=0, front=9., on_=(
     for z in (back, front): cut((0, 0, z), (0, 0, 1), lambda c: np.abs(c[:,2]-z) < .02)
     bmesh.ops.delete(b, geom=those(lambda c: (c[:,2] <= back) | (c[:,2] >= front) | ~within(c[:,:2], shape)), context='FACES')
     if fine: bmesh.ops.subdivide_edges(b, edges=b.edges[:], cuts=1 if QUICK else fine, use_grid_fill=True)
-    b.verts.index_update(); rest = [x.co.copy() for x in b.verts]; far = lift(np.array([r[:2] for r in rest]))
+    b.verts.index_update(); rest = [x.co.copy() for x in b.verts]; ends = np.array([x.is_boundary for x in b.verts]); far = lift(np.array([r[:2] for r in rest]))
     for x, k in zip(b.verts, far): x.co = x[at_]+Vector(x[out]).normalized()*float(k)
     links = [] # of each point: the ones next to it that it is ironed with. Its edges stay straight, and its corners where they are
     for x in b.verts if irons else ():
@@ -174,8 +175,9 @@ def piece(name, shape, lift, thick, m, back=0., fine=0, irons=0, front=9., on_=(
     for _ in range(irons):
         for x, to in [(x, sum((q.co for q in others), Vector())/len(others)) for x, others in links]: x.co += (to-x.co)*.5
     q = bpy.data.meshes.new(name); b.to_mesh(q); b.free(); a = q.attributes.new('rest', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', np.array([r[:] for r in rest]).astype('f').ravel()); c = bpy.data.objects.new(name, q); bpy.context.collection.objects.link(c); q.materials.append(m)
+    at = np.array(rest); ends &= (np.min([beside(at[:,:2], side) for k, side in enumerate(sides) if k not in into], 0) > .003) & (at[:,1] > .003); a = q.attributes.new('seam', 'FLOAT', 'POINT'); a.data.foreach_set('value', np.linalg.norm(at[:,None]-at[ends], axis=2).min(1, initial=9).astype('f')) # how far it is to where it is sewn in, at one of these sides or behind that
     a = q.attributes.new('down', 'FLOAT', 'POINT'); a.data.foreach_set('value', np.ones(len(rest), 'f'))
-    a = q.attributes.new('rim', 'FLOAT', 'POINT'); a.data.foreach_set('value', np.min([beside(np.array([r[:2] for r in rest]), side) for k, side in enumerate(sides) if k not in on_], 0).astype('f')) # how far it is to where it ends
+    a = q.attributes.new('rim', 'FLOAT', 'POINT'); a.data.foreach_set('value', np.min([beside(np.array([r[:2] for r in rest]), side) for k, side in enumerate(sides) if k not in into], 0).astype('f')) # how far it is to where it ends
     s = c.modifiers.new('t', 'SOLIDIFY'); s.thickness = thick; s.offset = 1; s = c.modifiers.new('b', 'BEVEL'); s.width = thick*.3; s.segments = 2; s.limit_method = 'ANGLE'; add(c, None); return c
 def draw_seams(file, wide, low, lines): # lines: points, and how wide the seam is, mm
     from PIL import Image, ImageDraw, ImageFilter
@@ -197,10 +199,10 @@ if what == 'bomber':
     inner = [tuple(np.array(p)+np.array(q)) for p, q in zip(EDGE, ((.011, 0), (.011, 0), (.011, -.004), (.011, -.006)))]
     draw_seams('bomber_seams.png', 1.24, .08, [(one, 2.6) for one in SEAMS]+[(inner, -2.)]); a = d.attributes.new('down', 'FLOAT', 'POINT'); a.data.foreach_set('value', np.where(v[:,1] > NECK+.02, rim(funnel(*v.T)[1])-v[:,1], 1).astype('f'))
 if what == 'blazer':
-    ARMS = [[(.25,.765),(.25,.716),(.234,.638),(.2144,.5564),(.209,.49),(.24,.44)], [(-.25,.765),(-.2505,.7425),(-.2366,.6556),(-.2144,.558),(-.203,.5),(-.198,.38)]]
+    ARMS = [[(.25,.765),(.25,.716),(.234,.638),(.2144,.5564),(.2035,.5),(.2,.45),(.2,.418)], [(-.25,.765),(-.2505,.7425),(-.2366,.6556),(-.2144,.558),(-.203,.5),(-.2,.418)]]
     DARTS = [[(.101,.5458),(.091,.514),(.0487,.348)], [(.14,.246),(.1285,.177),(.1134,.115),(.1045,.0)], [(.199,.514),(.176,.41),(.153,.3145)], [(-.161,.12),(-.186,.0)]]; HOLES = [[(-.1335,.4445),(-.115,.439)], [(-.156,.3585),(-.1405,.349)], [(.1,.7355),(.115,.7215)]]
-    draw_all('blazer_seams.png', 1., .06, [(one, 2.2) for one in ARMS]+[(one, -.8) for one in DARTS]+[(one, -2.2) for one in HOLES], [([(x, y+.0024) for x, y in one], -1.2) for one in HOLES])
-    draw_all('blazer_back.png', 1., .06, [(one, 2.6) for one in ARMS]+[([(0,.83),(0,.0)], 2.2), ([(.13,.6),(.12,.3),(.125,.0)], 1.6), ([(-.13,.6),(-.12,.3),(-.125,.0)], 1.6), ([(-.1,.785),(0,.8),(.1,.785)], 2.5)], [([(.0035,.83),(.0035,.0)], 1.4)]); a = d.attributes.new('rim', 'FLOAT', 'POINT'); a.data.foreach_set('value', np.ones(len(v), 'f'))
+    draw_all('blazer_seams.png', 1., .06, [(one[:4], 2.2) for one in ARMS]+[(one, -.8) for one in DARTS]+[(one, -2.2) for one in HOLES], [([(x, y+.0024) for x, y in one], -1.2) for one in HOLES])
+    draw_all('blazer_back.png', 1., .06, [(one[:4], 2.6) for one in ARMS]+[([(0,.83),(0,.0)], 2.2), ([(.13,.6),(.12,.3),(.125,.0)], 1.6), ([(-.13,.6),(-.12,.3),(-.125,.0)], 1.6), ([(-.1,.785),(0,.8),(.1,.785)], 2.5)], [([(.0035,.83),(.0035,.0)], 1.4)]); a = d.attributes.new('rim', 'FLOAT', 'POINT'); a.data.foreach_set('value', np.ones(len(v), 'f'))
 if what == 'pants':
     LEFT, RIGHT = [(-.165,1.03),(-.17,.98),(-.171,.845),(-.177,.72),(-.186,.57),(-.183,.43),(-.168,.283),(-.15,.1875),(-.134,.0965),(-.121,.0)], [(.172,1.03),(.178,.95),(.183,.85),(.19,.76),(.212,.655),(.224,.535),(.223,.415),(.199,.25),(.178,.16),(.16,.085),(.14,.0)]
     shifted = lambda line, far: [(x+far, y) for x, y in line]; fly, stitch = [(.005,1.04),(.005,.9),(.006,.72)], [(.054,1.04),(.052,.84),(.045,.81),(.03,.788),(.013,.766)]; band = lambda line, a, b: shifted(line, a)+shifted(line, b)[::-1]
@@ -243,12 +245,12 @@ if what == 'blazer':
         d_, t_ = near(p, [(-.12,.462), (-.05,.49), (.03,.545)]); roll += (.004*bell(d_+.02, .014)-.004*bell(d_, .012))*soft(t_/.15)*soft((1-t_)/.6)
         return np.maximum(.006+roll+.006*soft(1-np.hypot(x+.02, y-.62)/.09)+.012*soft((.33-y)/.2)*soft((-.05-x)/.14), .0035) # never under the cloth that it lies on
     hem = [(-.157,.488), (-.167,.464), (-.178,.44), (-.187,.416), (-.24,.395), (-.24,.27), (-.2165,.238), (-.212,.205), (-.204,.175), (-.19,.15), (-.168,.127), (-.13,.1035), (-.0638,.0709), (.0248,.0372), (.1045,.0115), (.13,-.01), (.24,-.01)]
-    piece('panel', hem+ARMS[0][::-1]+[(.25,.8), (.085,.86), (.067,.83)]+ROLL[:0:-1], over, .0035, wool, -.005, 2, 9)
+    piece('panel', hem+[(.24,.405)]+ARMS[0][::-1]+[(.25,.8), (.085,.86), (.067,.83)]+ROLL[:0:-1], over, .0035, wool, -.005, 2, 9, into=range(len(hem)-1, len(hem)+10))
     rolls = lambda p: over(p)+.0035+.0085*soft(beside(p, ROLL)/.02)-.0045*soft(beside(p, ROLL)/.075)
     piece('lapel', [(-.157,.488), (-.13,.4895), (-.0638,.5316), (.0248,.5936), (.0868,.6468), (.122,.6955), (.14,.731), (.102,.7646), (.078,.785), (.0665,.792)]+ROLL[-2:0:-1], rolls, .0032, lapel, 0., 2, 8)
     LEFT_ = [(-.0585,.78), (-.0585,.762), (-.046,.7177), (-.024,.672), (-.002,.638), (.0,.6)]
     piece('under', LEFT_+[(-.0408,.6034), (-.0673,.6415), (-.0992,.7017), (-.1116,.732), (-.0957,.747), (-.0762,.767)], lambda p: .004+.007*soft(beside(p, LEFT_)/.018)-.004*soft(beside(p, LEFT_)/.05), .003, lapel, 0., 2, 8)
-    piece('band', [(-1,.797), (1,.797), (1,.842), (-1,.842)], flat_(.005), .0035, lapel, -9., 1, 2, 0.)
+    piece('band', [(-1,.797), (1,.797), (1,.842), (-1,.842)], flat_(.005), .0035, lapel, -9., 1, 2, 0., into=(0,))
     piece('collar', [(.102,.7646), (.1276,.767), (.108,.794), (.0886,.815), (.072,.842), (.05,.842), (.05,.8), (.0665,.792), (.078,.785)], lambda p: .003+(.0135-.006*soft((p[:,0]-.08)/.04))*soft(beside(p, [(.0635,.78), (.066,.815), (.0665,.842), (.08,.842)])/.011), .003, lapel, -.004, 2, 6)
     piece('collar', [(-.0957,.747), (-.0762,.767), (-.0585,.78), (-.05,.8), (-.05,.842), (-.07,.842), (-.0815,.813), (-.1063,.794), (-.1205,.7646)], lambda p: .003+(.0095-.004*soft((-p[:,0]-.08)/.04))*soft(beside(p, [(-.0605,.775), (-.064,.815), (-.0645,.842), (-.08,.842)])/.011), .003, lapel, -.004, 2, 6)
     piece('welt', [(.0284,.5555), (.1488,.5883), (.153,.6238), (.0354,.593)], lambda p: over(p)+.0035, .002, lapel, 0., 2, 9)

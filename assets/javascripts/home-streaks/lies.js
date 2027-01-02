@@ -1,10 +1,10 @@
 // How flat things look when they lie on the floor. They have pictures of their own for that (lying.js), as they are seen from
 // there, with the shadow that they throw. While one falls over its front turns into that, and both are on the same place all the
 // while, so that there is only one outline.
-import { lying } from "./lying.js?v=4";
-import { TILT } from "./floor.js?v=6";
+import { lying } from "./lying.js?v=5";
+import { TILT } from "./floor.js?v=7";
 
-const THIN = ["macbook", "passport", "pixel", "racket"], TURNS = [1.1, 0.5]; // radians that what is thin, and what isn't, can be turned away from its picture
+const THIN = ["macbook", "passport", "pixel", "racket", "racket_black"], TURNS = [1.1, 0.5]; // radians that what is thin, and what isn't, can be turned away from its picture
 
 const clamp = (x, low, high) => Math.min(Math.max(x, low), high);
 export const smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
@@ -53,7 +53,7 @@ export function createLies({ stage, loaded }) {
 	return {
 		async load() {
 			const picture = new Image();
-			picture.src = "/assets/images/streaks/lying.webp?v=4";
+			picture.src = "/assets/images/streaks/lying.webp?v=5";
 			await picture.decode().then(() => { sheet = picture; loaded(); }, () => {});
 		},
 		isLoaded: () => Boolean(sheet),
@@ -70,7 +70,7 @@ export function createLies({ stage, loaded }) {
 			return {
 				// how: what stage.picture() takes. dark: how much of its shadow there is
 				draw(how, dark) {
-					stage.picture(part(pose, "shade"), on(sw, sh, [ux, uy], big * 2), { much: dark * (how.much ?? 1) * smooth((fell - 0.3) / 0.6) });
+					stage.picture(part(pose, "shade"), on(sw, sh, [ux, uy], big * 2), { much: dark * smooth((fell - 0.3) / 0.6), isShade: true });
 					if (fell === 1) return stage.picture(part(pose, "at"), lies, how);
 					stage.picture(front, mixed(upright, after(lies, pose.onto), over), { ...how, next: { one: part(pose, "at"), onto: pose.onto, part: smooth((fell - 0.25) / 0.55) } });
 				},

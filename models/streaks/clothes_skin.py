@@ -3,24 +3,10 @@ OUT=<folder with hang.npz> PX=1408 SPP=32 python clothes_skin.py <what>. Writes 
 import sys, os, numpy as np
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here)
 from clothes import CLOTHES
-what = sys.argv[1]; it = CLOTHES[what]; LIMB = [(np.array(p), r) for p, r in it['limb']]
-AWAY = dict(blazer=24, bomber=20, shirt=24, pants=9)[what] # degrees that a sleeve or a leg is held away from the rest, so that nothing is in the way of anything
+from clothes_limbs import spread
+what = sys.argv[1]; it = CLOTHES[what]
 
-def onLimb(v, s):
-    """how far a place is from a sleeve or a leg, and how far along that it is"""
-    best, down, passed = np.full(len(v), 9.), np.zeros(len(v)), 0
-    for (p, r), (q, t) in zip(LIMB, LIMB[1:]):
-        p, q = p*(s,1,1), q*(s,1,1); w = q-p; far = np.linalg.norm(w); w = w/far; k = (v-p)@w; c = np.clip(k, 0, far); dist = np.linalg.norm(v-p-c[:,None]*w, axis=1)-(r+(t-r)*c/far); on = dist < best; best = np.where(on, dist, best); down = np.where(on, passed+(k if passed == 0 else c), down); passed += far
-    return best, down
-def spread(rest, at):
-    at = at.copy(); B = np.array(it['body'])
-    for s in (1, -1):
-        far, down = onLimb(rest, s); x, y, z = rest.T; a, b = np.interp(y, B[:,0], B[:,1]), np.interp(y, B[:,0], B[:,2]); k = it.get('square', 2); body = ((np.abs(x/a)**k+np.abs(z/b)**k)**(1/k)-1)*np.minimum(a, b)
-        much = np.clip((down+.01)/.11, 0, 1); much = much*much*(3-2*much)*((far < np.abs(body)+.004) & (x*s > 0))
-        if what == 'pants': much = np.clip((LIMB[0][0][1]-y)/.25+.15, 0, 1)*(x*s > 0)
-        pivot = LIMB[0][0]*(s,1,1); turn = np.radians(AWAY)*s*much; d = at-pivot; c, q = np.cos(turn), np.sin(turn); at = np.c_[d[:,0]*c-d[:,1]*q, d[:,0]*q+d[:,1]*c, d[:,2]]+pivot
-    return at
-kept = np.load(f"{os.environ['OUT']}/hang.npz"); rest, f = kept['rest'], kept['faces']; apart = spread(rest, kept['falls'][-1]); np.savez(f"{os.environ['OUT']}/apart.npz", rest=rest, faces=f, falls=np.array([apart]))
+kept = np.load(f"{os.environ['OUT']}/hang.npz"); rest, f = kept['rest'], kept['faces']; apart = spread(what, rest, kept['falls'][-1]); np.savez(f"{os.environ['OUT']}/apart.npz", rest=rest, faces=f, falls=np.array([apart]))
 sys.argv = ['clothes_look.py', what, f"{os.environ['OUT']}/apart.npz", '-1', what]; exec(open(f'{here}/clothes_look.py').read())
 
 # --- Laid flat: its front with the fronts of the sleeves, and its back. Cut where the one goes over into the other

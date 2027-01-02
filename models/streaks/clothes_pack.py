@@ -23,12 +23,9 @@ apart, inside = lit('lit_apart'), lit('lit_inside'); hangs = lit('lit_hang'); li
 even = lambda q: q*np.clip(.95*ref/np.percentile(q, 62), 1, 2.4); hangs = even(hangs) # upright it gets less, but it shouldn't change its color on its way down
 L = over(uv, apart[f]); hole = np.isnan(L); near = nd.distance_transform_edt(hole, return_distances=False, return_indices=True); L = L[tuple(near)]
 cloth = sheet[...,:3]/np.maximum(L, np.median(apart)*.25)[...,None]*ref; far = nd.distance_transform_edt(hole); cloth = np.where((far > 9)[...,None], np.median(cloth[~hole], 0), cloth)
-def shown(c): # as Blender shows it: AgX, punchy. The same is in stage.js
-    c = c@np.array([[.842479,.042328,.042376],[.078434,.878469,.078434],[.079224,.079166,.879143]]); c = np.clip((np.log2(np.maximum(c, 1e-6))+12.47393)/16.5, 0, 1); s, q = c*c, c**4
-    c = np.maximum(15.5*q*s-40.14*q*c+31.96*q-6.868*s*c+.4298*s+.1191*c-.00232, 0)**1.35; l = (c@(.2126,.7152,.0722))[...,None]; return np.clip((l+1.4*(c-l))@np.array([[1.196879,-.052897,-.052972],[-.098021,1.151903,-.098043],[-.09903,-.098961,1.151074]]), 0, 1)
 rgb = lambda color: np.array(color)/255
 mid = np.median(cloth[~hole], 0); LUM = np.array([.2126,.7152,.0722]); less = lambda c, t: (c@LUM)[...,None]+(c-(c@LUM)[...,None])*t # so that it has the color that it should have: more or less of it, and brighter or darker
-tone = least_squares(lambda t: shown(less(mid, t[0])*np.exp(t[1]))-rgb(color), np.array([1., 0])).x; cloth = np.maximum(less(cloth, tone[0]), 0)*np.exp(tone[1]); print('color', (shown(less(mid, tone[0])*np.exp(tone[1]))*255).round(), 'of it', tone[0].round(2), 'brighter', np.exp(tone[1]).round(2)); inner = np.exp(least_squares(lambda t: shown(np.exp(t))-rgb(lining), np.log(np.full(3, .05))).x)
+tone = least_squares(lambda t: shown(less(mid, t[0])*np.exp(t[1]))-rgb(color), np.array([1., 0])).x; cloth = np.maximum(less(cloth, tone[0]), 0)*np.exp(tone[1]); print('color', (shown(less(mid, tone[0])*np.exp(tone[1]))*255).round(), 'of it', tone[0].round(2), 'brighter', np.exp(tone[1]).round(2)); inner = linear(lining)
 top = np.percentile(cloth[~hole], 99.9, axis=0); im = Image.fromarray((np.clip(cloth/top, 0, 1)**.5*255).round().astype('uint8')); im.save(f'{out}/cloth-{what}.webp', quality=78, method=6)
 
 # --- Fewer points, which are enough at the size that it has on the page

@@ -1,6 +1,6 @@
 // How a thing comes through a tear (pull.js). It has been falling on the other side already, and goes on like that: nothing holds it,
 // and nothing draws it out.
-import { RIM } from "./stage.js?v=1";
+import { RIM } from "./stage.js?v=3";
 
 const EDGE = 14; // px from the middle of a tear to the edge that things come out from behind
 const CLEAR = 6; // px past that edge until it is out

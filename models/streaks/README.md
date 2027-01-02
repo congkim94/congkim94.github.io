@@ -5,12 +5,12 @@ They are drawn after the real products, and no product photo is in them. The sti
 
 1. `uv venv -p python3.11 blender && uv pip install -p blender/bin/python bpy==4.5.14 pillow numpy scipy`
 2. In this folder: `OUT=<folder> PX=330 SPP=64 <python> macbook.py`. `PX` is the longer side: ball 100, passport 160,
-   pixel 180, cap 270, manta 260, boot 280, roller 280, macbook 420, tabi 320, sony 340, aer 350, suitcase 420, racket 620, bike 860.
+   pixel 180, cap 270, manta 260, boot 280, roller 280, macbook 420, tabi 320, sony 340, aer 350, suitcase 420, racket and racket_black 620, bike 860.
    Clothes are made in another way, see below.
 3. `<python> shapes.py <folder> ../../assets/images/streaks ../../assets/javascripts/home-streaks/shapes.js` makes the
    pictures for the page and the circles they bump into each other with. It needs all of them, or else the names of those that are new.
 
-On the page they have the sizes of the real things next to each other, and next to the cat: 3.2 px to a centimeter (`THINGS` in `things.js` has how long
+On the page they have the sizes of the real things next to each other, and next to the cat: 3.2 px to a centimeter (`THINGS` in `made.js` has how long
 each of them is, and `floor.js` the scale). Where there is less room all of them get smaller, so that the bike still fits. It leans at the wall.
 
 ### How they look when they lie on the floor
@@ -22,7 +22,7 @@ What is flat falls over and lies there. The floor is seen from above, so those h
 
    | | `PX` | `LIGHT` | `LIE` |
    | --- | --- | --- | --- |
-   | racket | 376 | .95 | 62,118,-70,-125 |
+   | racket, racket_black | 376 | .95 | 62,118,-70,-125 |
    | tabi | 200 | 1.1 | 110,-75,150 |
    | tabi, `FLIP=1` | 200 | 1.1 | 75,-110,-150 |
    | sony | 216 | | 0,62,-58,170 |
@@ -54,7 +54,27 @@ and `pymeshlab` as well (and `apt install libopengl0` on a server). `QUICK=1` is
 | `clothes_keys.py` | the moments of that which the page needs to show the rest |
 | `clothes_fewer.py`, `clothes_pack.py` | as few points as are enough at that size, packed |
 
-`clothes_net.py` and `rounds.py` (the circles for when it bumps into something) are what they share. When a file changes, raise its `?v=` in `clothes.js`.
+`clothes_net.py`, `clothes_limbs.py` (where the sleeves and the legs are) and `rounds.py` (the circles for when it bumps into something) are what they share. When a file changes, raise `NEW` in `fabric.js`.
+
+### Solid ones, for computers
+
+On a computer the things aren't pictures. They are drawn live, stand in a room, and lean on each other (`solid/` in `home-streaks`). `solid.py` makes a light
+model out of each of the detailed ones: a net of a few thousand triangles, four pictures of its surface in one (its color, which way each place of it faces,
+how rough it is and how much of a metal, and its varnish, holes and fuzz), and up to twelve simple shapes without dents that it bumps into others with.
+
+1. `uv pip install -p <python> coacd xatlas`
+2. `OUT=<folder> <python> solid.py macbook`, and so on for each. It takes between 5 and 100 seconds
+3. Put `solid-….bin` and `solid-….webp` into `assets/images/streaks`, and raise `NEW` in `solid/models.js`
+
+The clothes are live cloth there, from when they are out of the tear on (`solid/weave.js`). So nothing is worked out of how they fall. `clothes_solid.py` makes these from the
+same shape and the same cloth as above, and `clothes_all.sh` runs it at the end:
+
+- an even net of few points, and where these are while it hangs, and while it lies ironed on the floor in three ways (`clothes_flat.py`). The page lets it come down into one of them,
+- what is sewn on, such as a lapel, a pocket or a button, as light models that ride on the cloth,
+- two pictures of the cloth in one: its color without any light on it, and which way each place of it faces.
+
+The page draws a finer net over the even one, which is round, and as thick as the cloth is (`solid/dress.js`). `clothes_fine.py` does the same, so that everything that is sewn on gets
+to its place. How large the patches are that keep their shape, and how firmly, is in `solid/garments.js`.
 
 ## The cat
 
