@@ -12,8 +12,10 @@
     <script>
       // What Rift needs starts to load at once.
       (function (rift) {
-        var isComputer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-        [rift.script].concat(rift.parts, isComputer ? rift.computers : rift.phones).forEach(function (href) { document.head.appendChild(Object.assign(document.createElement("link"), { rel: "modulepreload", href: href })); });
+        // A phone with little memory, or one that should load or move as little as it can, gets pictures of the things that fall out of Rift (home-split-streaks.js).
+        var isPhone = !window.matchMedia("(hover: hover) and (pointer: fine)").matches, connection = navigator.connection || {}, here = document.documentElement.dataset;
+        if (isPhone && (navigator.deviceMemory < 4 || connection.saveData || window.matchMedia("(prefers-reduced-motion: reduce)").matches)) here.things = "pictures";
+        [rift.script].concat(rift.parts, here.things ? rift.pictures : rift.solid).forEach(function (href) { document.head.appendChild(Object.assign(document.createElement("link"), { rel: "modulepreload", href: href })); });
       })({{ site.data.rift | jsonify }});
     </script>
     {% else %}

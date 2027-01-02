@@ -4,18 +4,19 @@
 import { mountStreaks, parts } from "./home-streaks/scene.js?v=21";
 import { createCat } from "./home-streaks/cat.js?v=21";
 
-// On a computer the things are solid: they lean on each other, and lie on top of each other. That takes more than a phone should have to load and to
-// work out, so that has pictures of them. So does a computer that can't do it. Both do the same for the panel.
-const isComputer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+// The things are solid: they lean on each other, and lie on top of each other. That is a lot to load and to work out, so a computer or a phone that
+// can't do it has pictures of them instead. Both do the same for the panel. Some phones are known to be too small for it, or should load or move as little
+// as they can: see default.html.
+const isPhone = !window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 async function makeThings(how) {
-	if (isComputer) {
+	if (document.documentElement.dataset.things !== "pictures") {
 		let solids = null;
 		try {
-			solids = (await import("./home-streaks/solid/solids.js?v=13")).createSolids(how);
+			solids = (await import("./home-streaks/solid/solids.js?v=14")).createSolids({ ...how, isPhone });
 			if (solids) { await solids.load(); return solids; }
 		} catch { solids?.end(); }
 	}
-	return (await import("./home-streaks/things.js?v=37")).createThings(how);
+	return (await import("./home-streaks/things.js?v=38")).createThings(how);
 }
 
 const SOON = 800, LATER = 5000; // ms after the ball of the hint until the cat comes, and after the last thing that fell
