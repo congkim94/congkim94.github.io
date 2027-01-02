@@ -5,9 +5,9 @@
 // clear. Nothing runs while there is nothing to see.
 import { cover } from "./dots.js?v=1";
 import { createPrograms } from "./gl.js?v=1";
-import { TONE, inShader, parts } from "./opening.js?v=3";
+import { TONE, inShader, parts } from "./opening.js?v=4";
 import { CHANCE, NOISES, RAGGED } from "./ragged.js?v=2";
-import { COARSE, FINEST, grain } from "./scene.js?v=19";
+import { COARSE, FINEST, grain } from "./scene.js?v=20";
 import { createWords } from "./words.js?v=6";
 
 const QUIET = 0.5; // how much of it there is while the pointer is on words, as somebody is reading then

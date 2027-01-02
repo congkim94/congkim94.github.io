@@ -9,6 +9,7 @@ export const POINTS = 288; // on each, one every APART px, and the last one unde
 export const APART = 16;
 export const ROWS = MOST + 8; // of points(): one for each tear, and the rest for squares()
 export const STAYS = 0; // seconds that it stays open when it is let go
+const AIM = [0.12, -1], BEHIND = 64; // where its light goes out to at first, and px that the lamp is behind it at least
 const SQUARE = 24, SQUARES = 900; // px to a side, or more where there would be more of them than this
 const BACK = 0.9; // radians. A stretch of a tear doesn't turn further than this, see squares()
 const OPEN = 5; // of MOST. When there are more, the oldest closes early
@@ -114,7 +115,7 @@ export function createPull() {
 			tears = [{
 				pressed: [...at], turn, running: false, tip: null, tipSpeed: [0, 0], held: true, stays: 0, gone: 0, tail: 0,
 				points: [-1, 0, 1].map((i) => point([at[0] + turn[0] * i * SLIT, at[1] + turn[1] * i * SLIT], (i + 1) * SLIT)),
-				aim: [0.12, -1], lamp: null, clock: 0, passes: [], chance: Math.floor(Math.random() * 4096),
+				aim: [...AIM], lamp: at.map((one, k) => one - AIM[k] * (SLIT * 1.6 + BEHIND)), clock: 0, passes: [], chance: Math.floor(Math.random() * 4096),
 			}, ...tears].slice(0, MOST);
 			for (const tear of tears.slice(OPEN)) tear.stays = 0;
 		},
@@ -179,9 +180,9 @@ export function createPull() {
 				for (const k of [0, 1]) tear.aim[k] += (across[k] * side - tear.aim[k]) * turn;
 				const sway = Math.min(size, 300) * 0.2 * Math.sin(tear.clock * 0.45);
 				const middle = [0, 1].map((k) => points.reduce((sum, one) => sum + one.at[k], 0) / points.length);
-				const deep = Math.max(...points.map((one) => far(one.at, middle))) * 1.6 + 64; // clear of all of it
+				const deep = Math.max(...points.map((one) => far(one.at, middle))) * 1.6 + BEHIND; // clear of all of it
 				const lamp = [middle[0] - tear.aim[0] * deep - tear.aim[1] * sway, middle[1] - tear.aim[1] * deep + tear.aim[0] * sway];
-				tear.lamp = tear.lamp ? tear.lamp.map((v, k) => v + (lamp[k] - v) * (1 - Math.exp(-elapsed / 0.25))) : lamp;
+				tear.lamp = tear.lamp.map((v, k) => v + (lamp[k] - v) * (1 - Math.exp(-elapsed / 0.25)));
 				fade(tear);
 			}
 			tears = tears.filter((tear) => tear.held || tear.gone < 1 || tear.passes.length);

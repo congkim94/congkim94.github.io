@@ -4,7 +4,7 @@
 //
 // The arrow is drawn here, and the one of the system is hidden meanwhile, so that all parts of it move together. Its tip stays exactly where the pointer
 // is, whatever the rest of it does.
-import { clamp, mix, motionOk, towards } from "./cursor-surface.js?v=1";
+import { clamp, mix, motionOk, towards } from "./cursor-surface.js?v=2";
 import { createPrograms } from "./gl.js?v=1";
 
 const ROOM = 64; // px from the pointer to each side of the canvas
@@ -20,6 +20,7 @@ const RESTS = [3.9, 0.82, 1.1], DRAWN = [6.6, 0.9, 1.25]; // how wide that is, p
 const TREMBLES = 1.75, TURNS = 0.06, SWELLS = 0.9; // px that its tail is shaken aside, radians around its tip, and px that its light gets wider and narrower
 const CALM = 0.3; // how much of all this there is while the pointer is on words, as somebody is reading then
 const TIRES = 30; // seconds without a move, and it rests until the next one
+const FADES = 0.4, GONE = 0.012; // how fast all of it dies down for good, seconds, and when there is so little left that the pointer of the system looks the same
 const isWindows = /win/i.test(navigator.userAgentData?.platform || navigator.platform || "");
 
 const VERTEX = `#version 300 es
@@ -98,7 +99,7 @@ export function createArrow({ panel, canvas, words, room }) {
 	let tip = null, seen = null, speed = [0, 0]; // where the pointer is on the screen, where it was for the last picture, and how fast it goes, px/s
 	let raf = 0, last = 0, clock = 0, still = 0, shown = false; // still: seconds without a move
 	let energy = 0, glows = 0, shakes = 0; // how much of all this there is now, how much more light there is as the hand tears, both 0 to 1, and how far it has just been shaken
-	let held = false, pulls = false, boxes = []; // whether the hand presses, whether it tears, and where the words are on the screen
+	let held = false, pulls = false, boxes = [], faded = null; // whether the hand presses, whether it tears, where the words are on the screen, and what to do when it has died down
 	const sway = [{ at: 0, speed: 0 }, { at: 0, speed: 0 }]; // how far its tail hangs behind, px
 	// A spring that goes back and forth so many times a second. calm: 1 when it doesn't overshoot.
 	function spring(one, goal, often, calm, passed) {
@@ -114,8 +115,8 @@ export function createArrow({ panel, canvas, words, room }) {
 		for (const k of [0, 1]) speed[k] = towards(speed[k], moved[k] / Math.max(passed, 0.001), 0.045, passed);
 		const fast = Math.hypot(...speed);
 		still = fast > 25 ? 0 : still + passed;
-		const goal = held ? 1 : still > TIRES ? 0 : reads ? CALM : 1;
-		energy = towards(energy, goal, 0.14, passed);
+		const goal = faded ? 0 : held ? 1 : still > TIRES ? 0 : reads ? CALM : 1;
+		energy = towards(energy, goal, faded ? FADES : 0.14, passed);
 		glows = towards(glows, pulls ? 1 : 0, pulls ? 0.13 : 0.3, passed);
 		const lag = Math.min(0.0075 * energy, 5.5 / Math.max(fast, 1));
 		for (const k of [0, 1]) spring(sway[k], -speed[k] * lag, 11, 0.34, passed);
@@ -140,6 +141,7 @@ export function createArrow({ panel, canvas, words, room }) {
 		const now = performance.now(), passed = clamp((now - last) / 1000, 0.001, 0.05);
 		last = now;
 		const goes = step(passed);
+		if (faded && energy < GONE) { raf = 0; return faded(); }
 		draw();
 		raf = goes ? requestAnimationFrame(tick) : 0;
 	}
@@ -169,6 +171,8 @@ export function createArrow({ panel, canvas, words, room }) {
 		drag([x, y]) { tip = place([x, y]); pulls = true; see(x >= 0 && y >= 0 && x < panel.clientWidth && y < panel.clientHeight); wake(); },
 		release() { held = pulls = false; still = 0; see(shown); wake(); },
 		leave() { show(false); },
+		// It dies down, and then it is done. Until then it goes along with the pointer.
+		fade(done) { if (!motionOk || !shown || document.hidden) return done(); held = pulls = false; faded = done; wake(); },
 		end() { cancelAnimationFrame(raf); raf = 0; show(false); gl.getExtension("WEBGL_lose_context")?.loseContext(); },
 		shakes: () => (raf && shown && !held ? shakes : null), // how far it has just been shaken, about -1 to 1, or nothing while it is at rest
 		look: () => ({ shown, energy, glows, shakes, runs: Boolean(raf) }),
